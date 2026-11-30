@@ -1270,6 +1270,8 @@ export default function Home() {
               <a href="/help" className="hover:text-corporate-600" data-testid="link-help">{t('home.footerHelp')}</a>
               <a href="#" className="hover:text-corporate-600">{t('home.footerContact')}</a>
               <a href="/privacy-policy" className="hover:text-corporate-600">{t('home.footerPrivacy')}</a>
+              <a href="/api/v1/agent/docs" target="_blank" rel="noopener noreferrer" className="hover:text-corporate-600" data-testid="link-agent-api-docs">{t('home.footerApiDocs', { defaultValue: 'API 문서' })}</a>
+              <a href="/api/v1/agent/integration-guide" target="_blank" rel="noopener noreferrer" className="hover:text-corporate-600" data-testid="link-agent-integration-guide">{t('home.footerIntegrationGuide', { defaultValue: '연동 가이드' })}</a>
             </div>
           </div>
         </div>
