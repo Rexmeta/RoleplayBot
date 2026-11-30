@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowLeft, MessageSquare, Mic, BarChart3, FileText, HelpCircle, ChevronRight } from "lucide-react";
+import { ArrowLeft, MessageSquare, Mic, BarChart3, FileText, HelpCircle, ChevronRight, Video, Plug, Mail } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -126,6 +126,34 @@ export default function HelpPage() {
             </CardContent>
           </Card>
 
+          <Card data-testid="card-help-live-avatar">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Video className="h-5 w-5 text-pink-600" />
+                라이브 아바타와 감정 표시
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-slate-600">
+                라이브 아바타를 켜면 음성 대화와 같은 화면에서 상대의 영상을 보며 대화할 수 있습니다. 시나리오에서 허용된 경우에만 사용할 수 있습니다.
+              </p>
+              <ul className="space-y-2 text-sm text-slate-600">
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                  <span><strong>조기 종료:</strong> 화면 상단의 조기 종료 버튼으로 대화를 끝내고 피드백을 받을 수 있습니다.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                  <span><strong>시나리오로 돌아가기:</strong> 종료 창에서 현재 시나리오 상세 화면으로 바로 돌아갈 수 있습니다.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                  <span><strong>감정 그래프:</strong> 상대의 분노·신뢰·혼란·관심 상태를 영상 위의 작은 막대로 보여줍니다.</span>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
+
           <Card data-testid="card-help-mypage">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -198,7 +226,33 @@ export default function HelpPage() {
                   네, 횟수 제한 없이 반복할 수 있습니다. 같은 시나리오라도 매번 다른 대화가 진행되므로 다양한 접근법을 연습해볼 수 있습니다.
                 </AccordionContent>
               </AccordionItem>
+              <AccordionItem value="item-6">
+                <AccordionTrigger>라이브 아바타 대화를 도중에 끝낼 수 있나요?</AccordionTrigger>
+                <AccordionContent>
+                  네. 화면 상단의 조기 종료 버튼을 누르면 대화가 종료되고 지금까지의 내용으로 피드백을 받을 수 있습니다. 종료 후에는 시나리오로 돌아가기를 눌러 시나리오 상세 화면으로 이동할 수 있습니다.
+                </AccordionContent>
+              </AccordionItem>
             </Accordion>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-6" id="contact" data-testid="card-help-contact">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5 text-slate-600" />
+              문의하기
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-slate-600">
+            <p>서비스 이용이나 개인정보 관련 문의는 <a className="text-blue-600 underline" href="mailto:privacy@mothle.com">privacy@mothle.com</a>으로 보내 주세요.</p>
+            <div className="flex items-start gap-2">
+              <Plug className="h-4 w-4 mt-0.5 text-slate-500 shrink-0" />
+              <p>
+                외부 시스템 연동(Agent API)을 원하시면{" "}
+                <a className="text-blue-600 underline" href="/api/v1/agent/docs" target="_blank" rel="noopener noreferrer">API 문서</a>와{" "}
+                <a className="text-blue-600 underline" href="/api/v1/agent/integration-guide" target="_blank" rel="noopener noreferrer">연동 가이드</a>를 확인해 주세요. API 키는 운영자를 통해 발급받습니다.
+              </p>
+            </div>
           </CardContent>
         </Card>
 

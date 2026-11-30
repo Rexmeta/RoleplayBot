@@ -35,6 +35,8 @@ export default function PrivacyPolicy() {
                 <li><strong>서비스 이용 과정에서 생성되는 정보:</strong>
                   <ul className="list-disc list-inside ml-6 mt-2 space-y-1">
                     <li>AI 캐릭터와의 대화 내용 및 음성 데이터</li>
+                    <li>라이브 아바타 사용 시 대화 자막과 세션 기록(영상·음성은 연결 제공업체를 통해 실시간 처리)</li>
+                    <li>외부 시스템(Agent API) 연동을 통해 진행된 대화 기록과 사용량</li>
                     <li>훈련 점수 및 AI 피드백 결과</li>
                     <li>서비스 이용 기록, 접속 로그</li>
                   </ul>
@@ -94,6 +96,10 @@ export default function PrivacyPolicy() {
                     <tr className="border-b border-slate-100">
                       <td className="py-2">ElevenLabs Inc.</td>
                       <td className="py-2">텍스트-음성 변환 (TTS) 서비스</td>
+                    </tr>
+                    <tr className="border-b border-slate-100">
+                      <td className="py-2">AvatarRouter 및 연결된 라이브 아바타 제공업체</td>
+                      <td className="py-2">라이브 아바타 영상 대화 세션 제공 (이용자가 라이브 아바타를 켠 경우에만)</td>
                     </tr>
                     <tr>
                       <td className="py-2">Neon Inc.</td>
