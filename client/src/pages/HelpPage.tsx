@@ -10,6 +10,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
+const PRODUCTION_ORIGIN = "https://augur.kr";
+
 function CodeBlock({ code, testId }: { code: string; testId: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -32,8 +34,7 @@ function CodeBlock({ code, testId }: { code: string; testId: string }) {
 }
 
 export default function HelpPage() {
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const apiBase = `${baseUrl}/api/v1/agent`;
+  const apiBase = `${PRODUCTION_ORIGIN}/api/v1/agent`;
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
@@ -162,7 +163,7 @@ export default function HelpPage() {
 
               <div className="space-y-2">
                 <p className="font-medium text-slate-800">1단계. Base URL 확인</p>
-                <p>모든 API 요청의 시작 주소입니다. 이 서비스의 주소가 자동으로 표시됩니다.</p>
+                <p>모든 API 요청의 시작 주소입니다. 운영 서버(augur.kr) 기준 주소입니다.</p>
                 <CodeBlock code={apiBase} testId="code-integration-base-url" />
               </div>
 
@@ -181,11 +182,11 @@ export default function HelpPage() {
               <ul className="space-y-2">
                 <li className="flex items-center gap-2">
                   <ChevronRight className="h-4 w-4 text-slate-400" />
-                  <a className="text-blue-600 underline" href="/api/v1/agent/integration-guide" target="_blank" rel="noopener noreferrer">전체 연동 가이드 (세션 시작, 결과 받기, 웹훅)</a>
+                  <a className="text-blue-600 underline" href={`${PRODUCTION_ORIGIN}/api/v1/agent/integration-guide`} target="_blank" rel="noopener noreferrer">전체 연동 가이드 (세션 시작, 결과 받기, 웹훅)</a>
                 </li>
                 <li className="flex items-center gap-2">
                   <ChevronRight className="h-4 w-4 text-slate-400" />
-                  <a className="text-blue-600 underline" href="/api/v1/agent/docs" target="_blank" rel="noopener noreferrer">API 문서 (직접 요청해 보기)</a>
+                  <a className="text-blue-600 underline" href={`${PRODUCTION_ORIGIN}/api/v1/agent/docs`} target="_blank" rel="noopener noreferrer">API 문서 (직접 요청해 보기)</a>
                 </li>
               </ul>
             </CardContent>
@@ -314,8 +315,8 @@ export default function HelpPage() {
               <Plug className="h-4 w-4 mt-0.5 text-slate-500 shrink-0" />
               <p>
                 외부 시스템 연동(Agent API)을 원하시면{" "}
-                <a className="text-blue-600 underline" href="/api/v1/agent/docs" target="_blank" rel="noopener noreferrer">API 문서</a>와{" "}
-                <a className="text-blue-600 underline" href="/api/v1/agent/integration-guide" target="_blank" rel="noopener noreferrer">연동 가이드</a>를 확인해 주세요. API 키는 운영자를 통해 발급받습니다.
+                <a className="text-blue-600 underline" href={`${PRODUCTION_ORIGIN}/api/v1/agent/docs`} target="_blank" rel="noopener noreferrer">API 문서</a>와{" "}
+                <a className="text-blue-600 underline" href={`${PRODUCTION_ORIGIN}/api/v1/agent/integration-guide`} target="_blank" rel="noopener noreferrer">연동 가이드</a>를 확인해 주세요. API 키는 운영자를 통해 발급받습니다.
               </p>
             </div>
           </CardContent>
