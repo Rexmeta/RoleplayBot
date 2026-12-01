@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, MessageSquare, Mic, BarChart3, FileText, HelpCircle, ChevronRight, Video, Plug, Mail } from "lucide-react";
+import { ArrowLeft, MessageSquare, Mic, BarChart3, FileText, HelpCircle, ChevronRight, Video, Plug, Mail, Copy, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,7 +10,30 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
+function CodeBlock({ code, testId }: { code: string; testId: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="relative">
+      <pre className="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 pr-12 overflow-x-auto whitespace-pre-wrap break-all" data-testid={testId}>{code}</pre>
+      <Button type="button" variant="ghost" size="icon" onClick={copy} aria-label="복사" className="absolute top-1 right-1 h-8 w-8 text-slate-300 hover:text-white hover:bg-slate-700">
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+      </Button>
+    </div>
+  );
+}
+
 export default function HelpPage() {
+  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const apiBase = `${baseUrl}/api/v1/agent`;
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
@@ -121,6 +145,47 @@ export default function HelpPage() {
                 <li className="flex items-center gap-2">
                   <ChevronRight className="h-4 w-4 text-slate-400" />
                   <span><strong>잘한 점:</strong> 대화에서 효과적이었던 부분 강조</span>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card id="integration" data-testid="card-help-integration">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Plug className="h-5 w-5 text-indigo-600" />
+                외부 서비스에서 롤플레이 연동하기
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5 text-sm text-slate-600">
+              <p>게임·사내 시스템 등 외부 서비스에서 이 롤플레이를 호출하려면 아래 3가지만 준비하면 됩니다.</p>
+
+              <div className="space-y-2">
+                <p className="font-medium text-slate-800">1단계. Base URL 확인</p>
+                <p>모든 API 요청의 시작 주소입니다. 이 서비스의 주소가 자동으로 표시됩니다.</p>
+                <CodeBlock code={apiBase} testId="code-integration-base-url" />
+              </div>
+
+              <div className="space-y-2">
+                <p className="font-medium text-slate-800">2단계. API 키 발급받기</p>
+                <p>운영자 또는 관리자에게 요청하면 시스템 관리 &gt; API 키 메뉴에서 발급해 줍니다. 시나리오 조회, 세션 생성, 결과 조회 권한이 필요하고, 웹페이지에 넣어 쓰려면 사용할 사이트 주소(허용 origin)도 함께 등록합니다. 키는 서버에만 보관하고 브라우저 코드에는 넣지 마세요.</p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="font-medium text-slate-800">3단계. 연결 확인하기</p>
+                <p>키를 Authorization 헤더에 넣어 시나리오 목록을 조회합니다. 목록이 나오면 연결 성공입니다.</p>
+                <CodeBlock code={`curl -H "Authorization: Bearer YOUR_API_KEY" \\\n  ${apiBase}/scenarios`} testId="code-integration-curl" />
+                <p>응답에서 사용할 scenarioId와 personaId를 정해 두세요. 이후 서버가 세션을 만들고 받은 플레이 링크를 사용자에게 보여주면 롤플레이가 시작되고, 끝나면 결과를 조회하거나 웹훅으로 받을 수 있습니다.</p>
+              </div>
+
+              <ul className="space-y-2">
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                  <a className="text-blue-600 underline" href="/api/v1/agent/integration-guide" target="_blank" rel="noopener noreferrer">전체 연동 가이드 (세션 시작, 결과 받기, 웹훅)</a>
+                </li>
+                <li className="flex items-center gap-2">
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                  <a className="text-blue-600 underline" href="/api/v1/agent/docs" target="_blank" rel="noopener noreferrer">API 문서 (직접 요청해 보기)</a>
                 </li>
               </ul>
             </CardContent>
