@@ -12,7 +12,7 @@ export const agentApiKeys = pgTable("agent_api_keys", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   keyHash: varchar("key_hash").notNull(),
-  keyPrefix: varchar("key_prefix", { length: 16 }).notNull(),
+  keyPrefix: varchar("key_prefix", { length: 32 }).notNull(),
   environment: varchar("environment", { length: 10 }).notNull().default("live"),
   ownerUserId: varchar("owner_user_id").notNull().references(() => users.id),
   organizationId: varchar("organization_id").notNull(),

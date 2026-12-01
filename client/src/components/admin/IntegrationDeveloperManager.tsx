@@ -49,19 +49,71 @@ function errorMessage(error: unknown): string {
   }
 }
 
+
+function ScenarioPoolCard() {
+  const { toast } = useToast();
+  const { data } = useQuery<{ pool: { mode: "all" } | { mode: "list"; ids: string[] }; scenarios: ScenarioOption[] }>({
+    queryKey: ["/api/admin/integration-developers/scenario-pool"],
+  });
+  const [mode, setMode] = useState<"all" | "list" | null>(null);
+  const [ids, setIds] = useState<string[] | null>(null);
+  const currentMode = mode ?? data?.pool.mode ?? "all";
+  const currentIds = ids ?? (data?.pool.mode === "list" ? data.pool.ids : []);
+  const scenarios = data?.scenarios ?? [];
+
+  const save = useMutation({
+    mutationFn: async () =>
+      (await apiRequest("PUT", "/api/admin/integration-developers/scenario-pool", currentMode === "all" ? { mode: "all" } : { mode: "list", ids: currentIds })).json(),
+    onSuccess: (res) => {
+      setMode(null);
+      setIds(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/integration-developers/scenario-pool"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/integration-developers"] });
+      toast({ title: "선택 가능 범위를 저장했습니다", description: res.trimmedAccounts ? `범위를 벗어난 선택을 정리한 회원: ${res.trimmedAccounts}명` : undefined });
+    },
+    onError: (e) => toast({ title: "저장 실패", description: errorMessage(e), variant: "destructive" }),
+  });
+
+  return (
+    <Card data-testid="card-integration-scenario-pool">
+      <CardHeader>
+        <CardTitle>회원이 선택할 수 있는 시나리오 범위</CardTitle>
+        <CardDescription>기본값은 전체 시나리오입니다. 범위를 좁히면 회원이 이미 고른 시나리오와 발급된 키에서도 범위 밖 시나리오가 제외됩니다.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" checked={currentMode === "all"} onChange={() => setMode("all")} />전체 시나리오</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={currentMode === "list"} onChange={() => setMode("list")} />지정한 시나리오만</label>
+        </div>
+        {currentMode === "list" && (
+          <div className="max-h-56 overflow-y-auto rounded-md border p-2 space-y-1">
+            {scenarios.map((s) => (
+              <label key={s.id} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={currentIds.includes(s.id)}
+                  onCheckedChange={(c) => setIds(c === true ? Array.from(new Set([...currentIds, s.id])) : currentIds.filter((x) => x !== s.id))}
+                />
+                <span>{s.title}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        <Button onClick={() => save.mutate()} disabled={save.isPending || (mode === null && ids === null)} data-testid="button-save-scenario-pool">저장</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function IntegrationDeveloperManager() {
   const { toast } = useToast();
   const [target, setTarget] = useState<DeveloperRow | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
   const [maxKeys, setMaxKeys] = useState(3);
   const [note, setNote] = useState("");
 
   const { data: rows = [], isLoading } = useQuery<DeveloperRow[]>({ queryKey: ["/api/admin/integration-developers"] });
-  const { data: scenarios = [] } = useQuery<ScenarioOption[]>({ queryKey: ["/api/scenarios"], enabled: !!target });
 
   const open = (row: DeveloperRow) => {
     setTarget(row);
-    setSelected(row.allowedScenarioIds);
     setMaxKeys(row.maxActiveKeys);
     setNote(row.reviewNote ?? "");
   };
@@ -70,7 +122,6 @@ export function IntegrationDeveloperManager() {
     mutationFn: async (body: { status?: Status }) =>
       (await apiRequest("PATCH", `/api/admin/integration-developers/${target!.userId}`, {
         ...body,
-        allowedScenarioIds: selected,
         maxActiveKeys: maxKeys,
         reviewNote: note,
       })).json(),
@@ -83,14 +134,13 @@ export function IntegrationDeveloperManager() {
     onError: (e) => toast({ title: "저장 실패", description: errorMessage(e), variant: "destructive" }),
   });
 
-  const toggle = (id: string, checked: boolean) =>
-    setSelected((prev) => (checked ? Array.from(new Set([...prev, id])) : prev.filter((x) => x !== id)));
-
   return (
+    <div className="space-y-6">
+    <ScenarioPoolCard />
     <Card data-testid="card-integration-developers">
       <CardHeader>
         <CardTitle>외부 서비스 연동 신청</CardTitle>
-        <CardDescription>가입 시 신청한 외부 서비스 담당자를 승인하고 사용할 시나리오를 정합니다. 승인된 담당자는 본인 키를 직접 만들 수 있습니다.</CardDescription>
+        <CardDescription>가입 시 신청한 외부 서비스 담당자를 승인합니다. 승인된 담당자는 아래 '선택 가능 범위' 안에서 시나리오를 직접 고르고 본인 키를 만듭니다.</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -105,7 +155,7 @@ export function IntegrationDeveloperManager() {
                   <p className="font-medium text-slate-800">{r.serviceName} <Badge variant="outline" className="ml-1">{STATUS_TEXT[r.status]}</Badge></p>
                   <p className="text-xs text-slate-500">{r.userName} · {r.email}</p>
                   {r.purpose && <p className="text-xs text-slate-600 max-w-xl">{r.purpose}</p>}
-                  <p className="text-xs text-slate-500">시나리오 {r.allowedScenarioIds.length}개 · 사용 중인 키 {r.activeKeyCount}/{r.maxActiveKeys}개</p>
+                  <p className="text-xs text-slate-500">선택한 시나리오 {r.allowedScenarioIds.length}개 · 사용 중인 키 {r.activeKeyCount}/{r.maxActiveKeys}개</p>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => open(r)} data-testid={`button-review-${r.userId}`}>검토</Button>
               </li>
@@ -121,17 +171,6 @@ export function IntegrationDeveloperManager() {
             <DialogDescription>{target?.userName} · {target?.email}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-1">
-              <Label>사용할 수 있는 시나리오 ({selected.length}개 선택)</Label>
-              <div className="max-h-48 overflow-y-auto rounded-md border p-2 space-y-1">
-                {scenarios.map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 text-sm">
-                    <Checkbox checked={selected.includes(s.id)} onCheckedChange={(c) => toggle(s.id, c === true)} />
-                    <span>{s.title}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
             <div className="space-y-1">
               <Label htmlFor="max-keys">동시에 쓸 수 있는 키 수</Label>
               <Input id="max-keys" type="number" min={1} max={20} value={maxKeys} onChange={(e) => setMaxKeys(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} />
@@ -157,5 +196,6 @@ export function IntegrationDeveloperManager() {
         </DialogContent>
       </Dialog>
     </Card>
+    </div>
   );
 }

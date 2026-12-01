@@ -8,6 +8,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, storage } from "../storage";
+import { scenarios } from "@shared/schema";
 import {
   agentApiKeys,
   agentKeyScenarios,
@@ -37,12 +38,58 @@ const originsSchema = z.object({ origins: z.array(z.string().url()).max(20) });
 
 const reviewSchema = z.object({
   status: z.enum(INTEGRATION_DEVELOPER_STATUSES).optional(),
-  allowedScenarioIds: z.array(z.string()).max(500).optional(),
   maxActiveKeys: z.number().int().min(1).max(20).optional(),
   reviewNote: z.string().max(500).optional(),
 });
 
 const MAX_RATE_LIMIT_PER_MINUTE = 60;
+
+// Admin-defined pool of scenarios members may pick from. Absent setting = every scenario (initial default).
+const POOL_CATEGORY = "integration";
+const POOL_KEY = "selectable_scenarios";
+type ScenarioPool = { mode: "all" } | { mode: "list"; ids: string[] };
+
+const poolSchema = z.union([
+  z.object({ mode: z.literal("all") }),
+  z.object({ mode: z.literal("list"), ids: z.array(z.string()).max(1000) }),
+]);
+
+async function getPool(): Promise<ScenarioPool> {
+  const setting = await storage.getSystemSetting(POOL_CATEGORY, POOL_KEY);
+  if (!setting) return { mode: "all" };
+  try {
+    const parsed = poolSchema.safeParse(JSON.parse(setting.value));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // fall through to the safe, explicit error below
+  }
+  throw createHttpError(500, "연동 시나리오 범위 설정을 읽을 수 없습니다. 관리자에게 문의해 주세요.");
+}
+
+async function listAllScenarios() {
+  return db
+    .select({ id: scenarios.id, title: scenarios.title })
+    .from(scenarios)
+    .where(eq(scenarios.isDeleted, false));
+}
+
+async function listSelectableScenarios() {
+  const [pool, all] = await Promise.all([getPool(), listAllScenarios()]);
+  if (pool.mode === "all") return all;
+  const allowed = new Set(pool.ids);
+  return all.filter((sc) => allowed.has(sc.id));
+}
+
+async function setKeyScenarios(ownerUserId: string, scenarioIds: string[]) {
+  const ownKeys = await db.select({ id: agentApiKeys.id }).from(agentApiKeys)
+    .where(and(eq(agentApiKeys.ownerUserId, ownerUserId), isNull(agentApiKeys.revokedAt)));
+  for (const k of ownKeys) {
+    await db.delete(agentKeyScenarios).where(eq(agentKeyScenarios.agentKeyId, k.id));
+    if (scenarioIds.length > 0) {
+      await db.insert(agentKeyScenarios).values(scenarioIds.map((scenarioId) => ({ agentKeyId: k.id, scenarioId })));
+    }
+  }
+}
 
 export async function createIntegrationApplication(userId: string, input: z.infer<typeof integrationApplicationSchema>) {
   const [row] = await db
@@ -111,6 +158,29 @@ integrationRouter.get("/keys", asyncHandler(async (req: any, res) => {
   res.json({ keys: keys.map(publicKey), allowedScenarioCount: account.allowedScenarioIds.length });
 }));
 
+integrationRouter.get("/scenarios", asyncHandler(async (req: any, res) => {
+  const account = await getAccount(req.user.id);
+  if (!account) throw createHttpError(403, "외부 서비스 연동을 신청하지 않은 계정입니다.");
+  const selectable = await listSelectableScenarios();
+  const ok = new Set(selectable.map((sc) => sc.id));
+  res.json({ scenarios: selectable, selectedIds: account.allowedScenarioIds.filter((id) => ok.has(id)) });
+}));
+
+integrationRouter.put("/scenarios", asyncHandler(async (req: any, res) => {
+  const account = await getAccount(req.user.id);
+  if (!account) throw createHttpError(403, "외부 서비스 연동을 신청하지 않은 계정입니다.");
+  const parsed = z.object({ scenarioIds: z.array(z.string()).max(1000) }).safeParse(req.body);
+  if (!parsed.success) throw Object.assign(createHttpError(400, "Invalid input"), { details: parsed.error.flatten() });
+  const selectable = new Set((await listSelectableScenarios()).map((sc) => sc.id));
+  const ids = Array.from(new Set(parsed.data.scenarioIds));
+  if (ids.some((id) => !selectable.has(id))) {
+    throw createHttpError(400, "선택할 수 없는 시나리오가 포함되어 있습니다.");
+  }
+  await db.update(integrationDevelopers).set({ allowedScenarioIds: ids }).where(eq(integrationDevelopers.userId, account.userId));
+  await setKeyScenarios(account.userId, ids);
+  res.json({ selectedIds: ids });
+}));
+
 integrationRouter.post("/keys", asyncHandler(async (req: any, res) => {
   const account = await getAccount(req.user.id);
   if (!account || account.status !== "approved") {
@@ -118,6 +188,12 @@ integrationRouter.post("/keys", asyncHandler(async (req: any, res) => {
   }
   const parsed = createKeySchema.safeParse(req.body);
   if (!parsed.success) throw Object.assign(createHttpError(400, "Invalid input"), { details: parsed.error.flatten() });
+
+  const selectable = new Set((await listSelectableScenarios()).map((sc) => sc.id));
+  const scenarioIds = account.allowedScenarioIds.filter((id) => selectable.has(id));
+  if (scenarioIds.length === 0) {
+    throw createHttpError(400, "사용할 시나리오를 먼저 1개 이상 선택해 주세요.");
+  }
 
   const activeKeys = await db
     .select({ id: agentApiKeys.id, expiresAt: agentApiKeys.expiresAt })
@@ -151,11 +227,9 @@ integrationRouter.post("/keys", asyncHandler(async (req: any, res) => {
     })
     .returning();
 
-  if (account.allowedScenarioIds.length > 0) {
-    await db.insert(agentKeyScenarios).values(
-      account.allowedScenarioIds.map((scenarioId) => ({ agentKeyId: newKey.id, scenarioId })),
-    );
-  }
+  await db.insert(agentKeyScenarios).values(
+    scenarioIds.map((scenarioId) => ({ agentKeyId: newKey.id, scenarioId })),
+  );
 
   await db.insert(auditLogs).values({
     actorUserId: req.user.id,
@@ -233,25 +307,70 @@ adminIntegrationRouter.get("/", isSystemAdmin, asyncHandler(async (_req, res) =>
   })));
 }));
 
+adminIntegrationRouter.get("/scenario-pool", isSystemAdmin, asyncHandler(async (_req, res) => {
+  const [pool, all] = await Promise.all([getPool(), listAllScenarios()]);
+  res.json({ pool, scenarios: all });
+}));
+
+adminIntegrationRouter.put("/scenario-pool", isSystemAdmin, asyncHandler(async (req: any, res) => {
+  const parsed = poolSchema.safeParse(req.body);
+  if (!parsed.success) throw Object.assign(createHttpError(400, "Invalid input"), { details: parsed.error.flatten() });
+  const all = await listAllScenarios();
+  const known = new Set(all.map((sc) => sc.id));
+  const pool: ScenarioPool = parsed.data.mode === "all"
+    ? { mode: "all" }
+    : { mode: "list", ids: Array.from(new Set(parsed.data.ids)).filter((id) => known.has(id)) };
+
+  await storage.upsertSystemSetting({
+    category: POOL_CATEGORY,
+    key: POOL_KEY,
+    value: JSON.stringify(pool),
+    description: "외부 서비스 연동 회원이 선택할 수 있는 시나리오 범위",
+    updatedBy: req.user.id,
+  });
+
+  // Members' saved choices and their active keys must never exceed the new pool.
+  let trimmedAccounts = 0;
+  if (pool.mode === "list") {
+    const allowed = new Set(pool.ids);
+    const accounts = await db.select().from(integrationDevelopers);
+    for (const acc of accounts) {
+      const kept = acc.allowedScenarioIds.filter((id) => allowed.has(id));
+      if (kept.length !== acc.allowedScenarioIds.length) {
+        await db.update(integrationDevelopers).set({ allowedScenarioIds: kept }).where(eq(integrationDevelopers.userId, acc.userId));
+        await setKeyScenarios(acc.userId, kept);
+        trimmedAccounts += 1;
+      }
+    }
+  }
+
+  await db.insert(auditLogs).values({
+    actorUserId: req.user.id,
+    organizationId: req.user.organizationId ?? req.user.id,
+    action: "integration_developer.scenario_pool_updated",
+    targetType: "integration_developer",
+    targetId: "scenario_pool",
+    metadata: { mode: pool.mode, count: pool.mode === "list" ? pool.ids.length : undefined, trimmedAccounts },
+    ip: req.ip ?? null,
+    userAgent: req.headers["user-agent"] ?? null,
+  });
+  res.json({ pool, trimmedAccounts });
+}));
+
 adminIntegrationRouter.patch("/:userId", isSystemAdmin, asyncHandler(async (req: any, res) => {
   const parsed = reviewSchema.safeParse(req.body);
   if (!parsed.success) throw Object.assign(createHttpError(400, "Invalid input"), { details: parsed.error.flatten() });
   const account = await getAccount(req.params.userId);
   if (!account) throw createHttpError(404, "Integration developer not found");
 
-  const { status, allowedScenarioIds, maxActiveKeys, reviewNote } = parsed.data;
+  const { status, maxActiveKeys, reviewNote } = parsed.data;
   const update: Partial<typeof integrationDevelopers.$inferInsert> = {
     reviewedByUserId: req.user.id,
     reviewedAt: new Date(),
   };
   if (status) update.status = status;
-  if (allowedScenarioIds) update.allowedScenarioIds = Array.from(new Set(allowedScenarioIds));
   if (maxActiveKeys) update.maxActiveKeys = maxActiveKeys;
   if (reviewNote !== undefined) update.reviewNote = reviewNote;
-
-  if (status === "approved" && (allowedScenarioIds ?? account.allowedScenarioIds).length === 0) {
-    throw createHttpError(400, "승인하려면 사용할 수 있는 시나리오를 1개 이상 선택해 주세요.");
-  }
 
   const [updated] = await db.update(integrationDevelopers).set(update)
     .where(eq(integrationDevelopers.userId, account.userId)).returning();
@@ -261,27 +380,13 @@ adminIntegrationRouter.patch("/:userId", isSystemAdmin, asyncHandler(async (req:
     revokedKeys = await revokeActiveKeys(account.userId, req.user.id, `Integration account ${status}`);
   }
 
-  // Keep existing keys in step with the account's scenario allowlist.
-  if (allowedScenarioIds) {
-    const ownKeys = await db.select({ id: agentApiKeys.id }).from(agentApiKeys)
-      .where(and(eq(agentApiKeys.ownerUserId, account.userId), isNull(agentApiKeys.revokedAt)));
-    for (const k of ownKeys) {
-      await db.delete(agentKeyScenarios).where(eq(agentKeyScenarios.agentKeyId, k.id));
-      if (update.allowedScenarioIds && update.allowedScenarioIds.length > 0) {
-        await db.insert(agentKeyScenarios).values(
-          update.allowedScenarioIds.map((scenarioId) => ({ agentKeyId: k.id, scenarioId })),
-        );
-      }
-    }
-  }
-
   await db.insert(auditLogs).values({
     actorUserId: req.user.id,
     organizationId: req.user.organizationId ?? req.user.id,
     action: "integration_developer.reviewed",
     targetType: "integration_developer",
     targetId: account.userId,
-    metadata: { status, scenarioCount: allowedScenarioIds?.length, maxActiveKeys, revokedKeys },
+    metadata: { status, maxActiveKeys, revokedKeys },
     ip: req.ip ?? null,
     userAgent: req.headers["user-agent"] ?? null,
   });

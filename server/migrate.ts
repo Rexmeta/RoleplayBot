@@ -1834,6 +1834,14 @@ export async function runMigrations(): Promise<void> {
         console.warn('⚠️ Failed to create integration_developers table:', err);
       }
 
+      // Generated key prefixes ("rpb_live_" + 8 hex = 17 chars) exceed the original varchar(16).
+      try {
+        await client.query(`ALTER TABLE "agent_api_keys" ALTER COLUMN "key_prefix" TYPE varchar(32)`);
+        console.log('✅ agent_api_keys.key_prefix widened to 32');
+      } catch (err) {
+        console.warn('⚠️ Failed to widen agent_api_keys.key_prefix:', err);
+      }
+
       // Create agent_key_alerts table for low real-token-rate in-app notifications
       try {
         await client.query(`

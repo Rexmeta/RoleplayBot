@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Copy, KeyRound, Loader2, Plug, ShieldOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -108,6 +109,69 @@ function ApplyForm() {
   );
 }
 
+function ScenarioPicker() {
+  const { toast } = useToast();
+  const { data, isLoading } = useQuery<{ scenarios: { id: string; title: string }[]; selectedIds: string[] }>({
+    queryKey: ["/api/integration/scenarios"],
+  });
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const current = selected ?? data?.selectedIds ?? [];
+  const scenarios = data?.scenarios ?? [];
+  const dirty = selected !== null;
+
+  const save = useMutation({
+    mutationFn: async () => (await apiRequest("PUT", "/api/integration/scenarios", { scenarioIds: current })).json(),
+    onSuccess: () => {
+      setSelected(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/integration/scenarios"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/integration/keys"] });
+      toast({ title: "사용할 시나리오를 저장했습니다", description: "이미 만든 키에도 바로 적용됩니다." });
+    },
+    onError: (e) => toast({ title: "저장 실패", description: errorMessage(e), variant: "destructive" }),
+  });
+
+  const toggle = (id: string, checked: boolean) =>
+    setSelected(checked ? Array.from(new Set([...current, id])) : current.filter((x) => x !== id));
+
+  return (
+    <Card data-testid="card-integration-scenarios">
+      <CardHeader>
+        <CardTitle>연동에 사용할 시나리오</CardTitle>
+        <CardDescription>외부 서비스에서 불러올 시나리오를 직접 고르세요. 관리자가 허용한 범위 안에서만 선택할 수 있습니다.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {isLoading ? (
+          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+        ) : scenarios.length === 0 ? (
+          <p className="text-sm text-slate-500">현재 선택할 수 있는 시나리오가 없습니다.</p>
+        ) : (
+          <>
+            <div className="flex items-center justify-between text-sm text-slate-600">
+              <span>{current.length}개 선택 / 전체 {scenarios.length}개</span>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(scenarios.map((sc) => sc.id))}>전체 선택</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSelected([])}>선택 해제</Button>
+              </div>
+            </div>
+            <div className="max-h-64 overflow-y-auto rounded-md border p-2 space-y-1" data-testid="list-integration-scenarios">
+              {scenarios.map((sc) => (
+                <label key={sc.id} className="flex items-center gap-2 text-sm py-0.5">
+                  <Checkbox checked={current.includes(sc.id)} onCheckedChange={(c) => toggle(sc.id, c === true)} />
+                  <span>{sc.title}</span>
+                </label>
+              ))}
+            </div>
+            <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending} data-testid="button-save-scenarios">
+              {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              선택 저장
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function KeyManager({ account }: { account: Account }) {
   const { toast } = useToast();
   const [name, setName] = useState("");
@@ -121,6 +185,8 @@ function KeyManager({ account }: { account: Account }) {
   const keys = data?.keys ?? [];
   const live = keys.filter((k) => k.isActive && (!k.expiresAt || new Date(k.expiresAt) > new Date()));
   const atLimit = live.length >= account.maxActiveKeys;
+  const approved = account.status === "approved";
+  const hasScenarios = (data?.allowedScenarioCount ?? 0) > 0;
 
   const create = useMutation({
     mutationFn: async () => {
@@ -165,10 +231,12 @@ function KeyManager({ account }: { account: Account }) {
             </div>
           </div>
           <p className="text-xs text-slate-500">허용 사이트 주소는 롤플레이 화면을 내 웹페이지에 넣어 쓸 때만 필요합니다. 여러 개는 공백이나 쉼표로 구분하세요.</p>
-          <Button onClick={() => create.mutate()} disabled={!name.trim() || create.isPending || atLimit} data-testid="button-create-key">
+          <Button onClick={() => create.mutate()} disabled={!name.trim() || create.isPending || atLimit || !approved || !hasScenarios} data-testid="button-create-key">
             {create.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             새 API 키 만들기
           </Button>
+          {!approved && <p className="text-sm text-amber-700">관리자 승인 후에 키를 만들 수 있습니다.</p>}
+          {approved && !hasScenarios && <p className="text-sm text-amber-700">위에서 사용할 시나리오를 먼저 선택하고 저장해 주세요.</p>}
           {atLimit && <p className="text-sm text-amber-700">사용 중인 키가 한도에 도달했습니다. 쓰지 않는 키를 폐기해 주세요.</p>}
 
           {isLoading ? (
@@ -269,6 +337,7 @@ export default function IntegrationPage() {
                 <CardContent className="text-sm text-slate-600">관리자 메모: {account.reviewNote}</CardContent>
               )}
             </Card>
+            <ScenarioPicker />
             <KeyManager account={account} />
           </>
         )}

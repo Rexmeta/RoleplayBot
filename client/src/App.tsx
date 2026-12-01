@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -42,6 +42,12 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
   return <Component />;
 }
 
+function consumeRedirectAfterAuth(): string {
+  const target = sessionStorage.getItem("redirectAfterAuth");
+  sessionStorage.removeItem("redirectAfterAuth");
+  return target && target.startsWith("/") && !target.startsWith("//") ? target : "/home";
+}
+
 function ProtectedRouter() {
   const { isAuthenticated, isLoading } = useAuth();
 
@@ -73,6 +79,7 @@ function ProtectedRouter() {
   // 인증된 사용자는 기존 라우트들로
   return (
     <Switch>
+      <Route path="/auth">{() => <Redirect to={consumeRedirectAfterAuth()} replace />}</Route>
       <Route path="/" component={Intro} />
       <Route path="/home" component={Home} />
       <Route path="/mypage" component={MyPage} />
