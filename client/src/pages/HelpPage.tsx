@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { PRODUCTION_ORIGIN } from "@/lib/integrationInfo";
 import { ArrowLeft, MessageSquare, Mic, BarChart3, FileText, HelpCircle, ChevronRight, Video, Plug, Mail, Copy, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-
-const PRODUCTION_ORIGIN = "https://augur.kr";
 
 function CodeBlock({ code, testId }: { code: string; testId: string }) {
   const [copied, setCopied] = useState(false);
@@ -169,7 +168,7 @@ export default function HelpPage() {
 
               <div className="space-y-2">
                 <p className="font-medium text-slate-800">2단계. API 키 발급받기</p>
-                <p>운영자 또는 관리자에게 요청하면 시스템 관리 &gt; API 키 메뉴에서 발급해 줍니다. 시나리오 조회, 세션 생성, 결과 조회 권한이 필요하고, 웹페이지에 넣어 쓰려면 사용할 사이트 주소(허용 origin)도 함께 등록합니다. 키는 서버에만 보관하고 브라우저 코드에는 넣지 마세요.</p>
+                <p>회원가입 때 "외부 서비스 연동" 항목을 선택하거나, 가입 후 <a className="text-blue-600 underline" href="/integration">외부 서비스 연동 페이지</a>에서 신청하세요. 관리자가 승인하면 같은 페이지에서 API 키를 직접 만들고 폐기할 수 있습니다. 웹페이지에 넣어 쓰려면 사용할 사이트 주소(허용 origin)도 등록합니다. 키는 서버에만 보관하고 브라우저 코드에는 넣지 마세요.</p>
               </div>
 
               <div className="space-y-2">

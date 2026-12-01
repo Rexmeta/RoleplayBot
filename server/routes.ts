@@ -39,6 +39,7 @@ import createSimulationRouter from "./routes/simulation";
 import agentApiRouter from "./routes/agentApi";
 import { agentPlayPageRouter, agentPlayApiRouter } from "./routes/agentPlay";
 import adminAgentKeysRouter from "./routes/adminAgentKeys";
+import { integrationRouter, adminIntegrationRouter } from "./routes/integrationDevelopers";
 import createSubscriptionsRouter from "./routes/subscriptions";
 import createHrAnalyticsRouter from "./routes/hrAnalytics";
 import createStoreRouter from "./routes/store";
@@ -357,6 +358,8 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use('/api/v1/agent', agentApiRouter);
   // Admin routes for API key management (JWT + admin/operator required)
   app.use('/api/admin/agent-keys', isAuthenticated, adminAgentKeysRouter);
+  app.use('/api/integration', isAuthenticated, integrationRouter);
+  app.use('/api/admin/integration-developers', isAuthenticated, adminIntegrationRouter);
 
   // ================================
   // Existing sub-routes

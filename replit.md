@@ -57,6 +57,7 @@ Preferred communication style: Simple, everyday language.
   - `store.ts` — `store_packs`, `store_entitlements`, `store_entitlement_audit_log`
   - `contentx.ts` — versioned ContentX assessment-scenario package validation contract
   - `agentApi.ts` — `agent_api_keys`, `agent_key_scenarios`, `agent_sessions`, `agent_idempotency_keys`, `agent_usage_daily`, `agent_key_alerts`, `audit_logs`, `agent_webhooks`, `agent_webhook_deliveries`
+  - `integrationDevelopers.ts` — `integration_developers` (self-service external-service developer accounts; admin approval and scenario allowlist before key issuance)
   - `i18n.ts` — `supported_languages`, `scenario_translations`, `persona_translations`, `category_translations`, `evaluation_criteria_set_translations`, `evaluation_dimension_translations`
   - `settings.ts` — `system_settings`
   - `sessions.ts` — `sessions` (JWT session store)
@@ -241,6 +242,7 @@ External integrations can interact with the system via API key authentication (n
 - **Swagger UI**: `/api/v1/agent/docs`
 - **OpenAPI spec**: `/api/v1/agent/openapi.json` (dynamic — sets `servers[0].url` from `AGENT_API_PUBLIC_URL` env var or inferred from request headers)
 - **Admin key management**: `/api/admin/agent-keys` (JWT + admin/operator required), UI at `/system-admin`
+- **Self-service access**: Users may apply at sign-up or at `/integration`; admins approve and set the scenario allowlist in `/system-admin` (연동 신청). Approved developers create/revoke only their own keys (fixed scopes `scenarios:read`, `personas:read`, `sessions:create`, `sessions:read`; 60/min; max 3 live keys). Routes: `server/routes/integrationDevelopers.ts` (`/api/integration`, `/api/admin/integration-developers`).
 - **Usage tracking**: Per-key daily aggregation in `agent_usage_daily`; alert thresholds in `agent_key_alerts`
 - **Webhook system**: Outbound webhooks configured in `agent_webhooks`; delivery log in `agent_webhook_deliveries`
 - **Idempotency**: `agent_idempotency_keys` table prevents duplicate operations

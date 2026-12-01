@@ -14,3 +14,4 @@ export * from "./store";
 export * from "./contentx";
 export * from "./cultureMap";
 export * from "./personaAvatar";
+export * from "./integrationDevelopers";

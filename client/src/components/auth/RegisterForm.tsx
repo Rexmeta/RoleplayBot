@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
@@ -55,6 +57,10 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
   const [categoryError, setCategoryError] = useState<string>("");
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<string>("");
+  const [wantsIntegration, setWantsIntegration] = useState(false);
+  const [integrationService, setIntegrationService] = useState("");
+  const [integrationPurpose, setIntegrationPurpose] = useState("");
+  const [integrationError, setIntegrationError] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState<string>(i18n.language || 'ko');
 
   const registerSchema = z.object({
@@ -126,12 +132,17 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
       setCategoryError(t('auth.categoryRequired'));
       return;
     }
+    if (wantsIntegration && !integrationService.trim()) {
+      setIntegrationError(t('auth.integrationServiceRequired', '서비스 이름을 입력해주세요.'));
+      return;
+    }
     try {
       setIsLoading(true);
       const categoryToSubmit = selectedCategoryId;
       const companyToSubmit = selectedCompanyId && selectedCompanyId.length > 0 ? selectedCompanyId : undefined;
       const organizationToSubmit = selectedOrganizationId && selectedOrganizationId.length > 0 ? selectedOrganizationId : undefined;
-      await registerUser(data.email, data.password, data.name, categoryToSubmit, companyToSubmit, organizationToSubmit, selectedLanguage);
+      await registerUser(data.email, data.password, data.name, categoryToSubmit, companyToSubmit, organizationToSubmit, selectedLanguage,
+        wantsIntegration ? { serviceName: integrationService.trim(), purpose: integrationPurpose.trim() } : undefined);
       i18n.changeLanguage(selectedLanguage);
       localStorage.setItem('preferredLanguage', selectedLanguage);
       toast({
@@ -367,6 +378,53 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
               <p className="text-sm text-red-500" data-testid="error-confirm-password">
                 {errors.confirmPassword.message}
               </p>
+            )}
+          </div>
+
+          <div className="space-y-3 rounded-md border border-slate-200 p-3" data-testid="section-integration-access">
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="integration-access"
+                checked={wantsIntegration}
+                onCheckedChange={(v) => { setWantsIntegration(v === true); setIntegrationError(""); }}
+                data-testid="checkbox-integration-access"
+              />
+              <div className="space-y-1">
+                <Label htmlFor="integration-access" className="cursor-pointer">
+                  {t('auth.integrationAccess', '외부 서비스에서 롤플레이를 연동해 사용하려고 합니다')}
+                </Label>
+                <p className="text-xs text-slate-500">
+                  {t('auth.integrationAccessHint', '관리자 승인 후 API 키를 만들 수 있습니다. 가입은 바로 완료됩니다.')}
+                </p>
+              </div>
+            </div>
+            {wantsIntegration && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="integration-service">{t('auth.integrationService', '연동할 서비스 이름')} <span className="text-red-500">*</span></Label>
+                  <Input
+                    id="integration-service"
+                    value={integrationService}
+                    maxLength={100}
+                    onChange={(e) => { setIntegrationService(e.target.value); setIntegrationError(""); }}
+                    placeholder={t('auth.integrationServicePlaceholder', '예: OO게임, 사내 교육 포털')}
+                    data-testid="input-integration-service"
+                  />
+                  {integrationError && <p className="text-sm text-red-500" data-testid="error-integration-service">{integrationError}</p>}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="integration-purpose">{t('auth.integrationPurpose', '사용 목적 (선택)')}</Label>
+                  <Textarea
+                    id="integration-purpose"
+                    value={integrationPurpose}
+                    maxLength={1000}
+                    rows={3}
+                    onChange={(e) => setIntegrationPurpose(e.target.value)}
+                    placeholder={t('auth.integrationPurposePlaceholder', '어떤 용도로 연동하는지 간단히 적어주세요.')}
+                    data-testid="input-integration-purpose"
+                  />
+                </div>
+              </div>
             )}
           </div>
 

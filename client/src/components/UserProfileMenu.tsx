@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { User, LogOut, History, Settings, BarChart3, UserCog, ShieldCheck, Globe } from "lucide-react";
+import { User, LogOut, History, Settings, BarChart3, UserCog, ShieldCheck, Globe, Plug } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,6 +139,14 @@ export function UserProfileMenu() {
             {t('menu.profileEdit')}
           </DropdownMenuItem>
           
+          <DropdownMenuItem
+            onClick={() => window.location.href = '/integration'}
+            data-testid="menu-integration"
+          >
+            <Plug className="w-4 h-4 mr-2" />
+            {t('menu.integration', '외부 서비스 연동')}
+          </DropdownMenuItem>
+
           <DropdownMenuSub>
             <DropdownMenuSubTrigger data-testid="menu-language">
               <Globe className="w-4 h-4 mr-2" />

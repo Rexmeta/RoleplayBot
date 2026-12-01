@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // 회원가입 mutation
   const registerMutation = useMutation({
-    mutationFn: async ({ email, password, name, categoryId, companyId, organizationId, preferredLanguage }: {
+    mutationFn: async ({ email, password, name, categoryId, companyId, organizationId, preferredLanguage, integrationAccess }: {
       email: string;
       password: string;
       name: string;
@@ -84,13 +84,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       companyId?: string;
       organizationId?: string;
       preferredLanguage?: string;
+      integrationAccess?: { serviceName: string; purpose: string };
     }) => {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ email, password, name, categoryId, companyId, organizationId, preferredLanguage }),
+        body: JSON.stringify({ email, password, name, categoryId, companyId, organizationId, preferredLanguage, integrationAccess }),
       });
       
       if (!response.ok) {
@@ -164,8 +165,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loginMutation.mutateAsync({ email, password, rememberMe });
   };
 
-  const register = async (email: string, password: string, name: string, categoryId?: string, companyId?: string, organizationId?: string, preferredLanguage?: string) => {
-    await registerMutation.mutateAsync({ email, password, name, categoryId, companyId, organizationId, preferredLanguage });
+  const register = async (email: string, password: string, name: string, categoryId?: string, companyId?: string, organizationId?: string, preferredLanguage?: string, integrationAccess?: { serviceName: string; purpose: string }) => {
+    await registerMutation.mutateAsync({ email, password, name, categoryId, companyId, organizationId, preferredLanguage, integrationAccess });
   };
 
   const logout = async () => {

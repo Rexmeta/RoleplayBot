@@ -18,6 +18,7 @@ import ConversationView from "@/pages/ConversationView";
 import FeedbackView from "@/pages/FeedbackView";
 import ParticipantHistory from "@/pages/ParticipantHistory";
 import HelpPage from "@/pages/HelpPage";
+import IntegrationPage from "@/pages/IntegrationPage";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import AboutPage from "@/pages/AboutPage";
 import NotFound from "@/pages/not-found";
@@ -75,6 +76,7 @@ function ProtectedRouter() {
       <Route path="/" component={Intro} />
       <Route path="/home" component={Home} />
       <Route path="/mypage" component={MyPage} />
+      <Route path="/integration" component={IntegrationPage} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/analytics/hr" component={HRAnalytics} />
       <Route path="/chat/:conversationId" component={ConversationView} />

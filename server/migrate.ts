@@ -1812,6 +1812,28 @@ export async function runMigrations(): Promise<void> {
         console.warn('⚠️ Failed to add estimated_request_count column to agent_usage_daily:', err);
       }
 
+      // Self-service integration developer accounts (admin-approved before keys can be issued)
+      try {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS "integration_developers" (
+            "user_id" varchar PRIMARY KEY NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+            "service_name" varchar(100) NOT NULL,
+            "purpose" text NOT NULL DEFAULT '',
+            "status" varchar(20) NOT NULL DEFAULT 'pending',
+            "allowed_scenario_ids" text[] NOT NULL DEFAULT '{}'::text[],
+            "max_active_keys" integer NOT NULL DEFAULT 3,
+            "reviewed_by_user_id" varchar REFERENCES "users"("id"),
+            "reviewed_at" timestamp,
+            "review_note" text,
+            "created_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE INDEX IF NOT EXISTS "idx_integration_developers_status" ON "integration_developers"("status");
+        `);
+        console.log('✅ integration_developers table created/verified');
+      } catch (err) {
+        console.warn('⚠️ Failed to create integration_developers table:', err);
+      }
+
       // Create agent_key_alerts table for low real-token-rate in-app notifications
       try {
         await client.query(`

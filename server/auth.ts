@@ -4,6 +4,7 @@ import type { Express, RequestHandler } from "express";
 import { storage } from "./storage";
 import { z } from "zod";
 import { redis, redisAvailable } from "./redisClient";
+import { integrationApplicationSchema, createIntegrationApplication } from "./routes/integrationDevelopers";
 
 /**
  * Detect whether an error originates from the database layer (pg / network).
@@ -158,6 +159,7 @@ const registerSchema = z.object({
   companyId: z.string().uuid().optional(),  // 소속 회사
   organizationId: z.string().uuid().optional(),  // 소속 조직
   preferredLanguage: z.enum(['ko', 'en', 'ja', 'zh']).optional().default('ko'),
+  integrationAccess: integrationApplicationSchema.optional(),
 });
 
 // 로그인 스키마
@@ -307,7 +309,7 @@ export function setupAuth(app: Express) {
   // 회원가입
   app.post("/api/auth/register", async (req, res) => {
     try {
-      const { email, password, name, categoryId, companyId, organizationId, preferredLanguage } = registerSchema.parse(req.body);
+      const { email, password, name, categoryId, companyId, organizationId, preferredLanguage, integrationAccess } = registerSchema.parse(req.body);
 
       // 이미 존재하는 사용자 확인
       const existingUser = await storage.getUserByEmail(email);
@@ -345,6 +347,11 @@ export function setupAuth(app: Express) {
         await storage.adminUpdateUser(user.id, { role: 'admin' });
         finalRole = 'admin';
         console.log(`🔑 First user ${email} automatically set as admin`);
+      }
+
+      // 외부 서비스 연동 신청 (관리자 승인 전에는 API 키를 만들 수 없음)
+      if (integrationAccess) {
+        await createIntegrationApplication(user.id, integrationAccess);
       }
 
       // JWT 토큰 생성
