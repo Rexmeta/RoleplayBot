@@ -89,11 +89,11 @@
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.3",
     "framer-motion": "^11.13.1",
-    "glob": "^14.0.2",
+    "glob": "^14.0.7",
     "google-auth-library": "^10.5.0",
     "happy-dom": "^21.0.4",
     "html2pdf.js": "^0.14.0",
-    "i18next": "^25.7.4",
+    "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.2.0",
     "input-otp": "^1.4.2",
     "ioredis": "^5.10.1",
@@ -162,7 +162,7 @@
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.1",
     "typescript": "5.6.3",
-    "vite": "^8.3.5"
+    "vite": "^8.3.8"
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8"
