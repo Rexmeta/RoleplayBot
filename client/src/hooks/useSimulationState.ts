@@ -129,6 +129,7 @@ export function useSimulationState({ personaRunId, enabled = true, onIncident }:
       if (!personaRunId) return null;
       const res = await fetch(`/api/simulation/${personaRunId}/state`, {
         credentials: 'include',
+        headers: localStorage.getItem('authToken') ? { Authorization: `Bearer ${localStorage.getItem('authToken')}` } : {},
       });
       if (!res.ok) return null;
       const data = await res.json();

@@ -157,12 +157,13 @@ export default function createScenariosRouter(isAuthenticated: any) {
     }
     const user = (req as any).user;
     const isAdminOrOperator = user && (user.role === 'admin' || user.role === 'operator');
-    if (!isAdminOrOperator && !(scenario as any).isPublic) {
+    const playBound = (req as any).playBinding?.playScenarioId === scenario.id;
+    if (!isAdminOrOperator && !playBound && !(scenario as any).isPublic) {
       throw createHttpError(404, "Scenario not found");
     }
 
     // Enforce store entitlements for non-admins (includes plan-tier qualification)
-    if (!isAdminOrOperator && (scenario as any).storeListed && (scenario as any).storePackId) {
+    if (!isAdminOrOperator && !playBound && (scenario as any).storeListed && (scenario as any).storePackId) {
       const orgId = user?.assignedOrganizationId ?? user?.organizationId ?? null;
       const packId = (scenario as any).storePackId;
       const entitled = await storage.isOrgEntitledToPack(orgId, packId);

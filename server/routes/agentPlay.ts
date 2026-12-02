@@ -20,7 +20,8 @@ import { conversationAvatarSessions } from "../services/liveAvatar/conversationS
 import { AvatarIdentityError } from "../services/liveAvatar/delegatedIdentity";
 import { readFile } from "fs/promises";
 import path from "path";
-import { renderPlayPage, renderPlayErrorPage } from "../views/agentPlayPage";
+import { renderPlayErrorPage } from "../views/agentPlayPage";
+import { bindPlayProxyUser } from "../services/agentPlayProxy";
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export const agentPlayPageRouter = Router();
@@ -37,8 +38,9 @@ agentPlayPageRouter.get("/_assets/livekit-client.mjs", async (_req, res) => {
   }
 });
 
-agentPlayPageRouter.get("/:token", async (req, res) => {
-  const nonce = randomBytes(16).toString("base64");
+// 대화창 화면은 앱의 롤플레이 화면(SPA)이다. 여기서는 임베드 허용 출처 헤더만 붙이고 SPA로 넘긴다.
+// 페이지 GET은 링크를 소비하지 않는다(미리보기 봇이 일회용 링크를 쓰지 못하게). 소비는 redeem POST에서 한다.
+agentPlayPageRouter.get("/:token", async (req, res, next) => {
   let ctx = null;
   try {
     ctx = await peekLinkToken(req.params.token);
@@ -47,27 +49,16 @@ agentPlayPageRouter.get("/:token", async (req, res) => {
   }
   const origins = ctx ? sanitizeOrigins(ctx.key.allowedOrigins) : [];
   // No configured origin → the page cannot be framed anywhere.
-  const frameAncestors = origins.length > 0 ? origins.join(" ") : "'none'";
-  res.setHeader("Content-Security-Policy", [
-    "default-src 'none'",
-    `script-src 'nonce-${nonce}' 'self'`,
-    `style-src 'nonce-${nonce}'`,
-    // 마이크 음성(WebSocket)과 라이브 아바타 영상(LiveKit 서버) 연결.
-    "connect-src 'self' wss: https:",
-    "media-src 'self' blob: mediastream:",
-    "base-uri 'none'",
-    "form-action 'none'",
-    `frame-ancestors ${frameAncestors}`,
-  ].join("; "));
+  res.setHeader("Content-Security-Policy", `frame-ancestors ${origins.length > 0 ? origins.join(" ") : "'none'"}`);
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
-  res.type("html");
   if (!ctx) {
-    res.status(410).send(renderPlayErrorPage(nonce));
+    const nonce = randomBytes(16).toString("base64");
+    res.setHeader("Content-Security-Policy", `default-src 'none'; style-src 'nonce-${nonce}'; frame-ancestors 'none'`);
+    res.status(410).type("html").send(renderPlayErrorPage(nonce));
     return;
   }
-  res.send(renderPlayPage(nonce, ctx.session.language));
+  next();
 });
 
 // ── API ──────────────────────────────────────────────────────────────────────
@@ -96,8 +87,11 @@ agentPlayApiRouter.post("/redeem", async (req: any, res) => {
       const sel = await conversationAvatarSessions.selection(key.ownerUserId, session.personaRunId);
       liveAvatar = Boolean(sel.configured && sel.blockers.length === 0 && String(sel.personaId) === String(session.personaId));
     } catch { liveAvatar = false; }
+    // 앱 화면이 쓰는 임시 사용자와 이 대화에만 쓰는 제한 토큰.
+    const proxy = await bindPlayProxyUser(session, new Date(link.accessExpiresAt));
     res.setHeader("Cache-Control", "no-store");
     res.json({
+      appToken: proxy.token,
       liveAvatar,
       personaRunId: session.personaRunId,
       scenarioId: session.scenarioId,

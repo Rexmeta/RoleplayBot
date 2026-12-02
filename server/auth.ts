@@ -1,3 +1,4 @@
+import { isPlayRequestAllowed } from "./services/agentPlayScope";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import type { Express, RequestHandler } from "express";
@@ -175,10 +176,17 @@ export function generateToken(userId: string, rememberMe: boolean = false) {
   return jwt.sign({ userId }, getJwtSecret(), { expiresIn });
 }
 
+// 외부 연결 대화창 전용 토큰: 한 개의 대화(playRunId)에만 쓸 수 있고 허용 목록 밖의 API는 거부된다.
+export function generatePlayToken(userId: string, binding: { playRunId: string; playScenarioId: string; playSessionId: string }, expiresInSec: number) {
+  return jwt.sign({ userId, ...binding }, getJwtSecret(), { expiresIn: Math.max(60, Math.floor(expiresInSec)) });
+}
+
+export interface VerifiedToken { userId: string; playRunId?: string; playScenarioId?: string; playSessionId?: string }
+
 // JWT 토큰 검증
-export function verifyToken(token: string): { userId: string } | null {
+export function verifyToken(token: string): VerifiedToken | null {
   try {
-    const decoded = jwt.verify(token, getJwtSecret()) as { userId: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as VerifiedToken;
     return decoded;
   } catch (error) {
     return null;
@@ -206,7 +214,7 @@ export const optionalAuth: RequestHandler = async (req: any, res, next) => {
       : req.cookies?.token;
     if (token) {
       const decoded = verifyToken(token);
-      if (decoded) {
+      if (decoded && (!decoded.playRunId || isPlayRequestAllowed(req.originalUrl || req.url, decoded, req.method))) {
         const user = await storage.getUser(decoded.userId);
         if (user) req.user = user;
       }
@@ -232,6 +240,10 @@ export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
     if (!decoded) {
       return res.status(401).json({ message: "유효하지 않은 토큰입니다" });
     }
+    if (decoded.playRunId && !isPlayRequestAllowed(req.originalUrl || req.url, decoded, req.method)) {
+      return res.status(403).json({ message: "외부 대화창에서는 사용할 수 없는 요청입니다", code: "play_scope_denied" });
+    }
+    if (decoded.playRunId) req.playBinding = decoded;
 
     const user = await storage.getUser(decoded.userId);
     if (!user) {

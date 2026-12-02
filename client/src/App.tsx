@@ -33,6 +33,7 @@ import PersonaSceneCreatePage from "@/pages/PersonaSceneCreatePage";
 import PersonaSceneDetailPage from "@/pages/PersonaSceneDetailPage";
 import HRAnalytics from "@/pages/HRAnalytics";
 import GuestDemoPage from "@/pages/GuestDemoPage";
+import PlayPage from "@/pages/PlayPage";
 
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
   const { user } = useAuth();
@@ -119,6 +120,7 @@ function App() {
           <Toaster />
           <Switch>
             <Route path="/guest-demo" component={GuestDemoPage} />
+            <Route path="/play/:token" component={PlayPage} />
             <Route component={ProtectedRouter} />
           </Switch>
         </TooltipProvider>

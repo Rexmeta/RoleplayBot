@@ -475,6 +475,10 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
         const jwt = (await import('jsonwebtoken')).default;
         const decoded = jwt.verify(token, JWT_SECRET) as any;
         userId = decoded.userId;
+        // 외부 대화창 전용 토큰은 묶인 대화·시나리오에만 사용할 수 있다.
+        if (decoded.playRunId && (decoded.playRunId !== conversationId || decoded.playScenarioId !== scenarioId)) {
+          throw new Error('대화창 접근 토큰이 유효하지 않습니다.');
+        }
       }
       console.log(`✅ User authenticated: ${userId}${playCtx ? ' (play access)' : ''}`);
     } catch (error) {
