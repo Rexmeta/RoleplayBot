@@ -18,6 +18,7 @@ import {
   INTEGRATION_DEVELOPER_SCOPES,
   INTEGRATION_DEVELOPER_STATUSES,
 } from "@shared/schema";
+import { getMemberAccessibleCategoryIds } from "../services/scenarioAccess";
 import { isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { generateAgentApiKey, computeExpiryDate } from "../utils/agentApiKey";
@@ -66,18 +67,44 @@ async function getPool(): Promise<ScenarioPool> {
   throw createHttpError(500, "연동 시나리오 범위 설정을 읽을 수 없습니다. 관리자에게 문의해 주세요.");
 }
 
+const scenarioColumns = {
+  id: scenarios.id,
+  title: scenarios.title,
+  categoryId: scenarios.categoryId,
+  isPublic: scenarios.isPublic,
+  isExternalPublic: scenarios.isExternalPublic,
+};
+
+/** Scenarios the admin pool card can choose from (excludes the always-on external set). */
 async function listAllScenarios() {
-  return db
-    .select({ id: scenarios.id, title: scenarios.title })
-    .from(scenarios)
-    .where(eq(scenarios.isDeleted, false));
+  const rows = await db.select(scenarioColumns).from(scenarios).where(eq(scenarios.isDeleted, false));
+  return rows.filter((sc) => !sc.isExternalPublic).map(({ id, title }) => ({ id, title }));
 }
 
-async function listSelectableScenarios() {
-  const [pool, all] = await Promise.all([getPool(), listAllScenarios()]);
-  if (pool.mode === "all") return all;
-  const allowed = new Set(pool.ids);
-  return all.filter((sc) => allowed.has(sc.id));
+/** Always-on scenarios offered to every external connection. */
+async function listExternalPublicScenarios() {
+  const rows = await db
+    .select({ id: scenarios.id, title: scenarios.title })
+    .from(scenarios)
+    .where(and(eq(scenarios.isExternalPublic, true), eq(scenarios.isDeleted, false)));
+  return rows;
+}
+
+/** Scenarios this member may pick: inside the admin pool AND permitted through their organization. */
+async function listSelectableScenarios(userId: string) {
+  const [pool, rows, user] = await Promise.all([
+    getPool(),
+    db.select(scenarioColumns).from(scenarios).where(eq(scenarios.isDeleted, false)),
+    storage.getUser(userId),
+  ]);
+  const accessible = await getMemberAccessibleCategoryIds(user);
+  const poolIds = pool.mode === "list" ? new Set(pool.ids) : null;
+  const categorySet = accessible === null ? null : new Set(accessible);
+  return rows
+    .filter((sc) => !sc.isExternalPublic && sc.isPublic)
+    .filter((sc) => !poolIds || poolIds.has(sc.id))
+    .filter((sc) => !categorySet || (sc.categoryId !== null && categorySet.has(sc.categoryId)))
+    .map(({ id, title }) => ({ id, title }));
 }
 
 async function setKeyScenarios(ownerUserId: string, scenarioIds: string[]) {
@@ -161,9 +188,13 @@ integrationRouter.get("/keys", asyncHandler(async (req: any, res) => {
 integrationRouter.get("/scenarios", asyncHandler(async (req: any, res) => {
   const account = await getAccount(req.user.id);
   if (!account) throw createHttpError(403, "외부 서비스 연동을 신청하지 않은 계정입니다.");
-  const selectable = await listSelectableScenarios();
+  const [selectable, included] = await Promise.all([listSelectableScenarios(req.user.id), listExternalPublicScenarios()]);
   const ok = new Set(selectable.map((sc) => sc.id));
-  res.json({ scenarios: selectable, selectedIds: account.allowedScenarioIds.filter((id) => ok.has(id)) });
+  res.json({
+    scenarios: selectable,
+    selectedIds: account.allowedScenarioIds.filter((id) => ok.has(id)),
+    included,
+  });
 }));
 
 integrationRouter.put("/scenarios", asyncHandler(async (req: any, res) => {
@@ -171,7 +202,7 @@ integrationRouter.put("/scenarios", asyncHandler(async (req: any, res) => {
   if (!account) throw createHttpError(403, "외부 서비스 연동을 신청하지 않은 계정입니다.");
   const parsed = z.object({ scenarioIds: z.array(z.string()).max(1000) }).safeParse(req.body);
   if (!parsed.success) throw Object.assign(createHttpError(400, "Invalid input"), { details: parsed.error.flatten() });
-  const selectable = new Set((await listSelectableScenarios()).map((sc) => sc.id));
+  const selectable = new Set((await listSelectableScenarios(req.user.id)).map((sc) => sc.id));
   const ids = Array.from(new Set(parsed.data.scenarioIds));
   if (ids.some((id) => !selectable.has(id))) {
     throw createHttpError(400, "선택할 수 없는 시나리오가 포함되어 있습니다.");
@@ -189,11 +220,9 @@ integrationRouter.post("/keys", asyncHandler(async (req: any, res) => {
   const parsed = createKeySchema.safeParse(req.body);
   if (!parsed.success) throw Object.assign(createHttpError(400, "Invalid input"), { details: parsed.error.flatten() });
 
-  const selectable = new Set((await listSelectableScenarios()).map((sc) => sc.id));
+  // Scenarios chosen earlier are re-checked against current permissions; the always-on external set needs no selection.
+  const selectable = new Set((await listSelectableScenarios(req.user.id)).map((sc) => sc.id));
   const scenarioIds = account.allowedScenarioIds.filter((id) => selectable.has(id));
-  if (scenarioIds.length === 0) {
-    throw createHttpError(400, "사용할 시나리오를 먼저 1개 이상 선택해 주세요.");
-  }
 
   const activeKeys = await db
     .select({ id: agentApiKeys.id, expiresAt: agentApiKeys.expiresAt })
@@ -227,9 +256,11 @@ integrationRouter.post("/keys", asyncHandler(async (req: any, res) => {
     })
     .returning();
 
-  await db.insert(agentKeyScenarios).values(
-    scenarioIds.map((scenarioId) => ({ agentKeyId: newKey.id, scenarioId })),
-  );
+  if (scenarioIds.length > 0) {
+    await db.insert(agentKeyScenarios).values(
+      scenarioIds.map((scenarioId) => ({ agentKeyId: newKey.id, scenarioId })),
+    );
+  }
 
   await db.insert(auditLogs).values({
     actorUserId: req.user.id,

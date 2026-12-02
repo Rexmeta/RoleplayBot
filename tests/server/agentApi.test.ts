@@ -88,6 +88,8 @@ vi.mock('../../server/storage', () => ({
   },
 }));
 
+vi.mock('../../server/services/externalScenarios', () => ({ getExternalPublicScenarioIds: vi.fn().mockResolvedValue([]) }));
+
 vi.mock('../../server/services/fileManager', () => ({
   fileManager: {
     getAllScenarios: vi.fn().mockResolvedValue([]),

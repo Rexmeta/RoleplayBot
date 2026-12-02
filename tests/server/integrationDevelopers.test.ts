@@ -24,6 +24,7 @@ vi.mock('../../server/storage', () => ({
   },
   storage: { getUser: vi.fn().mockResolvedValue({ organizationId: 'org1' }), getSystemSetting: vi.fn().mockResolvedValue(undefined), upsertSystemSetting: vi.fn() },
 }));
+vi.mock('../../server/services/scenarioAccess', () => ({ getMemberAccessibleCategoryIds: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../server/middleware/authMiddleware', () => ({
   isSystemAdmin: (_req: any, _res: any, next: any) => next(),
 }));
@@ -59,7 +60,7 @@ describe('integration developer routes', () => {
   });
 
   it('issues keys with only the fixed low-privilege scopes and ignores requested scopes', async () => {
-    state.queue.push([account({ status: 'approved', allowedScenarioIds: ['s1'] })], [{ id: 's1', title: 'S' }], [], [{ id: 'k1', name: 'k', scopes: [], allowedOrigins: [], isActive: true }]);
+    state.queue.push([account({ status: 'approved', allowedScenarioIds: ['s1'] })], [{ id: 's1', title: 'S', categoryId: 'c1', isPublic: true, isExternalPublic: false }], [], [{ id: 'k1', name: 'k', scopes: [], allowedOrigins: [], isActive: true }]);
     const res = await request(app()).post('/api/integration/keys').send({ name: 'k', scopes: ['webhooks:manage'], rateLimitPerMinute: 9999 });
     expect(res.status).toBe(201);
     expect(res.body.apiKey).toBeTruthy();
@@ -70,7 +71,7 @@ describe('integration developer routes', () => {
   });
 
   it('enforces the live key cap', async () => {
-    state.queue.push([account({ status: 'approved', maxActiveKeys: 1, allowedScenarioIds: ['s1'] })], [{ id: 's1', title: 'S' }], [{ id: 'a', expiresAt: null }]);
+    state.queue.push([account({ status: 'approved', maxActiveKeys: 1, allowedScenarioIds: ['s1'] })], [{ id: 's1', title: 'S', categoryId: 'c1', isPublic: true, isExternalPublic: false }], [{ id: 'a', expiresAt: null }]);
     const res = await request(app()).post('/api/integration/keys').send({ name: 'k' });
     expect(res.status).toBe(409);
   });
@@ -82,21 +83,20 @@ describe('integration developer routes', () => {
     expect(state.updates).toHaveLength(0);
   });
 
-  it('requires at least one selected scenario before creating a key', async () => {
-    state.queue.push([account({ status: 'approved' })], [{ id: 's1', title: 'S' }]);
+  it('allows key creation without a selection because external scenarios are always included', async () => {
+    state.queue.push([account({ status: 'approved' })], [{ id: 's1', title: 'S', categoryId: 'c1', isPublic: true, isExternalPublic: false }], [], [{ id: 'k1', name: 'k', scopes: [], allowedOrigins: [], isActive: true }]);
     const res = await request(app()).post('/api/integration/keys').send({ name: 'k' });
-    expect(res.status).toBe(400);
-    expect(state.inserts).toHaveLength(0);
+    expect(res.status).toBe(201);
   });
 
   it('rejects selecting scenarios outside the admin-defined pool', async () => {
-    state.queue.push([account()], [{ id: 's1', title: 'S' }]);
+    state.queue.push([account()], [{ id: 's1', title: 'S', categoryId: 'c1', isPublic: true, isExternalPublic: false }]);
     const res = await request(app()).put('/api/integration/scenarios').send({ scenarioIds: ['not-allowed'] });
     expect(res.status).toBe(400);
   });
 
   it('saves a selection that is inside the pool', async () => {
-    state.queue.push([account()], [{ id: 's1', title: 'S' }], [], []);
+    state.queue.push([account()], [{ id: 's1', title: 'S', categoryId: 'c1', isPublic: true, isExternalPublic: false }], [], []);
     const res = await request(app()).put('/api/integration/scenarios').send({ scenarioIds: ['s1'] });
     expect(res.status).toBe(200);
     expect(res.body.selectedIds).toEqual(['s1']);

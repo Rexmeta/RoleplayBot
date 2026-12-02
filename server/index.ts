@@ -663,6 +663,17 @@ async function initializeApp() {
     console.error('Sample scene seeding failed (non-fatal):', error);
   }
 
+  // Step 10b: Seed external-connection scenarios (idempotent)
+  recordStep('seed_external_scenarios', 'start');
+  try {
+    const { seedExternalScenarios } = await import('./scripts/seedExternalScenarios');
+    await seedExternalScenarios();
+    recordStep('seed_external_scenarios', 'done');
+  } catch (error: any) {
+    recordStep('seed_external_scenarios', 'error', error?.message);
+    console.error('External scenario seeding failed (non-fatal):', error);
+  }
+
   // Step 11a: Seed default billing plans (idempotent)
   recordStep('seed_billing_plans', 'start');
   initStatus = 'seeding_billing_plans';

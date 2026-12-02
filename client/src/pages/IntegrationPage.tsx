@@ -111,7 +111,7 @@ function ApplyForm() {
 
 function ScenarioPicker() {
   const { toast } = useToast();
-  const { data, isLoading } = useQuery<{ scenarios: { id: string; title: string }[]; selectedIds: string[] }>({
+  const { data, isLoading } = useQuery<{ scenarios: { id: string; title: string }[]; selectedIds: string[]; included: { id: string; title: string }[] }>({
     queryKey: ["/api/integration/scenarios"],
   });
   const [selected, setSelected] = useState<string[] | null>(null);
@@ -137,13 +137,21 @@ function ScenarioPicker() {
     <Card data-testid="card-integration-scenarios">
       <CardHeader>
         <CardTitle>연동에 사용할 시나리오</CardTitle>
-        <CardDescription>외부 서비스에서 불러올 시나리오를 직접 고르세요. 관리자가 허용한 범위 안에서만 선택할 수 있습니다.</CardDescription>
+        <CardDescription>기본 제공 시나리오 외에 더 쓰고 싶은 시나리오를 고르세요. 내 조직에 사용 권한이 있고 관리자가 허용한 시나리오만 보입니다.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {!isLoading && (data?.included.length ?? 0) > 0 && (
+          <div className="rounded-md bg-indigo-50 p-3 text-sm text-indigo-900" data-testid="list-included-scenarios">
+            <p className="font-medium">기본 제공 시나리오 {data!.included.length}개 (모든 외부 연결에 자동 포함)</p>
+            <ul className="mt-1 list-disc pl-5 space-y-0.5 text-indigo-800">
+              {data!.included.map((sc) => <li key={sc.id}>{sc.title}</li>)}
+            </ul>
+          </div>
+        )}
         {isLoading ? (
           <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
         ) : scenarios.length === 0 ? (
-          <p className="text-sm text-slate-500">현재 선택할 수 있는 시나리오가 없습니다.</p>
+          <p className="text-sm text-slate-500">조직 권한으로 추가 선택할 수 있는 시나리오가 없습니다. 기본 제공 시나리오는 그대로 사용할 수 있습니다.</p>
         ) : (
           <>
             <div className="flex items-center justify-between text-sm text-slate-600">
@@ -186,7 +194,7 @@ function KeyManager({ account }: { account: Account }) {
   const live = keys.filter((k) => k.isActive && (!k.expiresAt || new Date(k.expiresAt) > new Date()));
   const atLimit = live.length >= account.maxActiveKeys;
   const approved = account.status === "approved";
-  const hasScenarios = (data?.allowedScenarioCount ?? 0) > 0;
+  
 
   const create = useMutation({
     mutationFn: async () => {
@@ -231,12 +239,11 @@ function KeyManager({ account }: { account: Account }) {
             </div>
           </div>
           <p className="text-xs text-slate-500">허용 사이트 주소는 롤플레이 화면을 내 웹페이지에 넣어 쓸 때만 필요합니다. 여러 개는 공백이나 쉼표로 구분하세요.</p>
-          <Button onClick={() => create.mutate()} disabled={!name.trim() || create.isPending || atLimit || !approved || !hasScenarios} data-testid="button-create-key">
+          <Button onClick={() => create.mutate()} disabled={!name.trim() || create.isPending || atLimit || !approved} data-testid="button-create-key">
             {create.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             새 API 키 만들기
           </Button>
           {!approved && <p className="text-sm text-amber-700">관리자 승인 후에 키를 만들 수 있습니다.</p>}
-          {approved && !hasScenarios && <p className="text-sm text-amber-700">위에서 사용할 시나리오를 먼저 선택하고 저장해 주세요.</p>}
           {atLimit && <p className="text-sm text-amber-700">사용 중인 키가 한도에 도달했습니다. 쓰지 않는 키를 폐기해 주세요.</p>}
 
           {isLoading ? (

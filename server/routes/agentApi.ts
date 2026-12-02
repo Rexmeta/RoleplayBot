@@ -31,6 +31,7 @@ import {
 } from "../middleware/agentApiKeyMiddleware";
 import { fileManager } from "../services/fileManager";
 import { resolveAgentCultureScenario } from "../services/cultureMap/runSnapshot";
+import { getExternalPublicScenarioIds } from "../services/externalScenarios";
 import { captureOrganizationRunSnapshot } from "../services/scenarios/organizationOverride";
 import { RUNTIME_PERSONA_PROFILE_KEY } from "../services/runtimeScenario";
 import { generateAIResponse, generateStreamingAIResponse } from "../services/aiServiceFactory";
@@ -397,12 +398,15 @@ router.get("/scenarios", requireScope("scenarios:read"), async (req: any, res) =
       .from(agentKeyScenarios)
       .where(eq(agentKeyScenarios.agentKeyId, agentKey.id));
 
-    if (allowed.length === 0) {
+    const allowedIds = new Set<string>([
+      ...allowed.map((r: any) => r.scenarioId as string),
+      ...(await getExternalPublicScenarioIds()),
+    ]);
+
+    if (allowedIds.size === 0) {
       res.json({ scenarios: [], total: 0 });
       return;
     }
-
-    const allowedIds = new Set(allowed.map((r: any) => r.scenarioId));
 
     const allScenarios = await fileManager.getAllScenarios();
     const filtered = allScenarios.filter((s: any) => allowedIds.has(s.id) && !s.isDeleted);
@@ -445,7 +449,10 @@ router.get("/personas", requireScope("personas:read"), async (req: any, res) => 
       .from(agentKeyScenarios)
       .where(eq(agentKeyScenarios.agentKeyId, agentKey.id));
 
-    const allowedIds = new Set(allowed.map((r: any) => r.scenarioId));
+    const allowedIds = new Set<string>([
+      ...allowed.map((r: any) => r.scenarioId as string),
+      ...(await getExternalPublicScenarioIds()),
+    ]);
 
     // If filtering by scenarioId, verify access first
     if (scenarioId) {
@@ -544,7 +551,7 @@ router.post("/sessions", requireScope("sessions:create"), async (req: any, res) 
       .where(and(eq(agentKeyScenarios.agentKeyId, agentKey.id), eq(agentKeyScenarios.scenarioId, scenarioId)))
       .limit(1);
 
-    if (scenarioAccess.length === 0) {
+    if (scenarioAccess.length === 0 && !(await getExternalPublicScenarioIds()).includes(scenarioId)) {
       // 404 to not expose unauthorized resource existence
       agentError(res, 404, "scenario_not_found", "Scenario not found.");
       return;
