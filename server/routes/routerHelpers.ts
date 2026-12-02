@@ -261,6 +261,7 @@ export async function generateAndSaveFeedback(
   evaluationHarnessSnapshot?: Record<string, any> | null,
   assertActive?: () => Promise<boolean>,
   persistFeedback?: (payload: any, existing?: boolean) => Promise<any>,
+  quick = false,
 ) {
   const { prepareRecognitionConversation } = await import('../services/voice/recognitionEvidence');
   const preparedRecognition = await prepareRecognitionConversation(conversationId, conversation);
@@ -391,6 +392,45 @@ export async function generateAndSaveFeedback(
   if (isInsufficientConversation) {
     console.log(`⚠️ 대화 부족 감지 (발화 수: ${userMessages.length}, 글자 수: ${totalUserWords}) → AI 호출 없이 평가 불가 피드백 생성`);
     feedbackData = generateInsufficientConversationFeedback(evaluationCriteria, userMessages.length, totalUserWords, validUserMessages.length, earlyConfidence);
+  } else if (quick) {
+    // 외부 연결: 전체 리포트 대신 종합 점수와 종합 코멘트만 한 번의 호출로 생성한다.
+    const { generateQuickFeedback } = await import('../services/quickFeedback');
+    const q = await generateQuickFeedback({
+      scenario: scenarioObj,
+      messages: conversation.messages,
+      persona,
+      language: userLanguage,
+      rubricName: evaluationCriteria?.name,
+      dimensionNames: (evaluationCriteria?.dimensions || []).map((d: any) => d.name),
+    });
+    await assertJobActive();
+    const quickStatus = determineReportStatus(earlyConfidence);
+    const quickInsufficient = quickStatus === 'insufficient_data';
+    const quickData = {
+      reportMode: 'quick',
+      overallScore: quickInsufficient ? null : q.overallScore,
+      summary: q.summary,
+      confidence: earlyConfidence,
+      reportStatus: quickStatus,
+      conversationDuration: conversationDurationSeconds,
+      averageResponseTime,
+      ...(quickInsufficient ? { insufficientConversation: true } : {}),
+    };
+    const quickPayload = {
+      personaRunId: conversationId,
+      overallScore: quickData.overallScore,
+      confidence: earlyConfidence,
+      reportStatus: quickStatus,
+      scores: [],
+      detailedFeedback: quickData,
+      rubricSnapshot,
+      conversationSnapshot,
+      evaluationPromptSnapshot,
+      modelSnapshot: { ...modelSnapshot, model: q.model, mode: 'quick' },
+      criteriaSetVersion: evaluationCriteria?.version ?? null,
+      scoreAdjustments: null,
+    };
+    return persistFeedback ? await persistFeedback(quickPayload) : await storage.createFeedback(quickPayload as any);
   } else {
     feedbackData = await generateFeedback(
       scenarioObj,

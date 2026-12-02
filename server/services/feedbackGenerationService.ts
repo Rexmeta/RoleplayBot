@@ -229,6 +229,7 @@ async function runFeedbackJob(
             ));
           return saved;
         }),
+        input.completionContext?.kind === "agent",
       ),
       FEEDBACK_PROVIDER_DEADLINE_MS,
       "feedback_provider",
@@ -394,7 +395,8 @@ async function runStrategicPostProcessing(
       );
       if (!delivered) throw new Error("agent_feedback_webhook_delivery_failed");
     }
-    await performStrategicAnalysis(
+    // 외부 연결은 종합 점수·코멘트만 전달하므로 전략 분석(전체 리포트 후처리)은 생략한다.
+    if (input.completionContext?.kind !== "agent") await performStrategicAnalysis(
       input.conversationId,
       input.conversation,
       input.scenario,
