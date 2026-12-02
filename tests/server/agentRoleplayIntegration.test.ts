@@ -358,6 +358,20 @@ describe('hosted play page', () => {
   });
 });
 
+describe('hosted play page features', () => {
+  it('serves voice and live avatar controls with an inline-script-safe, syntactically valid script', async () => {
+    const { renderPlayPage } = await import('../../server/views/agentPlayPage');
+    const html = renderPlayPage('nonce1', 'ko');
+    expect(html).toContain('id="mic"');
+    expect(html).toContain('id="avatar"');
+    expect(html).toContain('/api/realtime-voice');
+    const script = html.match(/<script nonce="nonce1">([\s\S]*)<\/script>/)![1];
+    expect(() => new Function(script)).not.toThrow();
+    // 유료 아바타 생성은 확인창 이후 버튼 클릭 경로에서만 호출한다.
+    expect(script.match(/\/live\/sessions",\{consent:true\}/g)).toHaveLength(1);
+  });
+});
+
 describe('POST /play/redeem', () => {
   const redeem = () => request(buildApp()).post('/api/v1/agent/play/redeem').send({ token: 'pll_validtoken' });
 
@@ -431,10 +445,26 @@ describe('play access token endpoints', () => {
     expect((vi.mocked(generateAIResponse).mock.calls.at(-1)![0] as any).context.situation).toContain('Caravan lost');
   });
 
-  it('enforces the key scopes on the play endpoints', async () => {
-    const { record } = makeKey({ scopes: ['sessions:create'] });
+  it('requires the sessions:create permission that issued the link', async () => {
+    const { record } = makeKey({ scopes: ['sessions:read'] });
     dbState.selects.push([access()], [makeSession()], [record]);
     expect((await post('messages', 'pla_valid', { message: 'hi' })).status).toBe(403);
+    dbState.selects.push([access()], [makeSession()], [record]);
+    expect((await post('end', 'pla_valid')).status).toBe(403);
+  });
+
+  it('lets a self-service key (sessions:create only) send messages and end its session', async () => {
+    const { record } = makeKey({ scopes: ['scenarios:read', 'personas:read', 'sessions:create', 'sessions:read'] });
+    const session = makeSession();
+    dbState.selects.push([access()], [session], [record], [session]);
+    expect((await post('messages', 'pla_valid', { message: 'hello from the player' })).status).toBe(200);
+    dbState.selects.push([access()], [session], [record], [session]);
+    expect((await post('end', 'pla_valid')).status).toBe(200);
+  });
+
+  it('keeps live avatar endpoints behind the access token', async () => {
+    const res = await request(buildApp()).post('/api/v1/agent/play/live/sessions').send({ consent: true });
+    expect(res.status).toBe(401);
   });
 
   it('ends the session through the normal handler', async () => {
@@ -449,5 +479,57 @@ describe('play access token endpoints', () => {
   it('exposes no session id in the play API path', async () => {
     const res = await request(buildApp()).post('/api/v1/agent/play/sessions/other/messages').send({});
     expect([401, 404]).toContain(res.status);
+  });
+});
+
+describe('voice transcript persistence for hosted play', () => {
+  it('stores final voice turns in order and flushes before feedback reads them', async () => {
+    const { persistAgentVoiceMessage, flushAgentVoiceWrites, forgetAgentVoiceRun } =
+      await import('../../server/services/voice/agentPlayPersistence');
+    const created: any[] = [];
+    vi.mocked(storage.getChatMessagesByPersonaRun).mockResolvedValue([] as any);
+    vi.mocked(storage.createChatMessage).mockImplementation((async (m: any) => { await new Promise(r => setTimeout(r, 5)); created.push(m); return m; }) as any);
+    persistAgentVoiceMessage('run-voice-1', { sender: 'user', text: '안녕하세요', dedupeKey: 't1' });
+    persistAgentVoiceMessage('run-voice-1', { sender: 'user', text: '안녕하세요', dedupeKey: 't1' });
+    persistAgentVoiceMessage('run-voice-1', { sender: 'ai', text: '네, 말씀하세요', emotion: '중립' });
+    expect(created).toHaveLength(0);
+    await flushAgentVoiceWrites('run-voice-1');
+    expect(created.map(m => [m.sender, m.turnIndex])).toEqual([['user', 1], ['ai', 1]]);
+    forgetAgentVoiceRun('run-voice-1');
+  });
+});
+
+describe('ending a play session while the live avatar is starting', () => {
+  it('cancels the pending start and always ends an already-created avatar session before ending the conversation', async () => {
+    const { renderPlayPage } = await import('../../server/views/agentPlayPage');
+    const script = renderPlayPage('n', 'ko').match(/<script nonce="n">([\s\S]*)<\/script>/)![1];
+    const endHandler = script.slice(script.indexOf('endBtn.addEventListener'));
+    expect(endHandler).toContain('avatarGen++');
+    expect(endHandler.indexOf('avatarStart')).toBeLessThan(endHandler.indexOf('call("/end"'));
+    expect(endHandler.indexOf('postAvatarEnd()')).toBeLessThan(endHandler.indexOf('call("/end"'));
+    // 취소된 시작은 생성된 세션 ID를 기록한 뒤 정리한다.
+    expect(script.indexOf('avatarSessionId=created.id')).toBeLessThan(script.indexOf('if(cancelled())throw'));
+  });
+
+  it('keeps live avatar status/end reachable after the conversation ended', async () => {
+    const { record } = makeKey();
+    const session = makeSession({ status: 'ended' });
+    dbState.selects.push([makeLink({ redeemedAt: new Date(), accessTokenHash: 'a', accessExpiresAt: new Date(Date.now() + 60_000) })], [session], [record]);
+    const res = await request(buildApp()).post('/api/v1/agent/play/live/sessions/avs_x/end')
+      .set('Authorization', 'Bearer pla_valid').send({});
+    expect(res.status).not.toBe(401);
+  });
+});
+
+describe('play page voice lifecycle', () => {
+  it('resets per-connection turn state on voice start and cancels a pending avatar start when voice stops', async () => {
+    const { renderPlayPage } = await import('../../server/views/agentPlayPage');
+    const script = renderPlayPage('n', 'ko').match(/<script nonce="n">([\s\S]*)<\/script>/)![1];
+    const start = script.slice(script.indexOf('function startVoice'), script.indexOf('function stopVoice'));
+    expect(start).toContain('expectedTurn=0;interrupted=false');
+    const stop = script.slice(script.indexOf('function stopVoice'), script.indexOf('micBtn.addEventListener'));
+    expect(stop).toContain('avatarGen++');
+    expect(stop).toContain('postAvatarEnd()');
+    expect(script).toContain('if(!ok||cancelled()||!voiceOn)throw');
   });
 });

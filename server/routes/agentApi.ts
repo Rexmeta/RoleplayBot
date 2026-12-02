@@ -6,6 +6,7 @@
  * falling back to an in-memory store for single-instance / dev environments.
  */
 
+import { flushAgentVoiceWrites } from "../services/voice/agentPlayPersistence";
 import { Router } from "express";
 import { randomUUID } from "crypto";
 import rateLimit from "express-rate-limit";
@@ -1293,6 +1294,9 @@ export const handleEndSession = async (req: any, res: any) => {
       agentError(res, 404, "session_not_found", "Session not found.");
       return;
     }
+
+    // 음성 대화 발화 저장이 끝난 뒤에 피드백 대상 기록을 읽는다.
+    if (session.personaRunId) await flushAgentVoiceWrites(session.personaRunId);
 
     let retryingFailedFeedback = false;
     if (session.status === "ended") {

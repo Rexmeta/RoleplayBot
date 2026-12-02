@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { storage } from "../../storage";
+import { eq } from "drizzle-orm";
+import { db, storage } from "../../storage";
+import { agentApiKeys, agentSessions } from "@shared/schema";
 import { fileManager } from "../fileManager";
 import { ledgerRuntimeBinding } from "../conversationLedger/transcript";
 import { resolveRuntimeScenario, RUNTIME_PERSONA_PROFILE_KEY } from "../runtimeScenario";
@@ -16,11 +18,21 @@ export const conversationTargetDeps = {
   client: new AvatarProjectClient(storage), connection: avatarRouterProjectConnection,
 };
 
+async function isAgentSessionOwnedBy(userId: string, personaRunId: string): Promise<boolean> {
+  const rows = await db.select({ owner: agentApiKeys.ownerUserId }).from(agentSessions)
+    .innerJoin(agentApiKeys, eq(agentApiKeys.id, agentSessions.agentKeyId))
+    .where(eq(agentSessions.personaRunId, personaRunId)).limit(1);
+  return rows[0]?.owner === userId;
+}
+
 export async function ownedAvatarConversation(userId: string, conversationId: string, deps = conversationTargetDeps) {
   const personaRun = await deps.storage.getPersonaRun(conversationId);
   const scenarioRun = personaRun && await deps.storage.getScenarioRun(personaRun.scenarioRunId);
-  if (!personaRun || !scenarioRun || scenarioRun.userId !== userId) {
-    throw new AvatarIdentityError("avatar_conversation_forbidden", 403);
+  if (!personaRun || !scenarioRun) throw new AvatarIdentityError("avatar_conversation_forbidden", 403);
+  if (scenarioRun.userId !== userId) {
+    // 외부 연결 대화(회원 소속 없음)는 링크를 발급한 키의 소유자만 같은 대화에 접근한다.
+    const agentOwned = !scenarioRun.userId && await isAgentSessionOwnedBy(userId, conversationId);
+    if (!agentOwned) throw new AvatarIdentityError("avatar_conversation_forbidden", 403);
   }
   return { personaRun, scenarioRun };
 }

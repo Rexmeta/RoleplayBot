@@ -452,15 +452,31 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
     }
 
     let userId: string;
+    let playCtx: any = null;
     try {
       if (!token || token === 'null' || token === 'undefined') {
         throw new Error('인증 토큰이 없습니다. 다시 로그인해주세요.');
       }
-      const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
-      const jwt = (await import('jsonwebtoken')).default;
-      const decoded = jwt.verify(token, JWT_SECRET) as any;
-      userId = decoded.userId;
-      console.log(`✅ User authenticated: ${userId}`);
+      if (token.startsWith('pla_')) {
+        // 외부 연결 대화창 접근 토큰: 링크를 발급한 키와 그 세션에만 묶인다.
+        const { resolveAccessToken } = await import('./services/agentPlayLink');
+        playCtx = await resolveAccessToken(token);
+        if (!playCtx || playCtx.session.status !== 'active'
+          || !(playCtx.key.scopes ?? []).includes('sessions:create')
+          || playCtx.session.personaRunId !== conversationId
+          || playCtx.session.scenarioId !== scenarioId
+          || playCtx.session.personaId !== personaId) {
+          throw new Error('대화창 접근 토큰이 유효하지 않습니다.');
+        }
+        // 사용량과 쿼터는 키 소유자 기준으로 집계한다.
+        userId = playCtx.key.ownerUserId;
+      } else {
+        const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+        const jwt = (await import('jsonwebtoken')).default;
+        const decoded = jwt.verify(token, JWT_SECRET) as any;
+        userId = decoded.userId;
+      }
+      console.log(`✅ User authenticated: ${userId}${playCtx ? ' (play access)' : ''}`);
     } catch (error) {
       console.error('Authentication failed:', error);
       ws.send(JSON.stringify({
@@ -488,7 +504,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
       storage.getUser(userId),
     ]);
 
-    if (!scenarioRun || scenarioRun.userId !== userId) {
+    if (!scenarioRun || (!playCtx && scenarioRun.userId !== userId)) {
       ws.send(JSON.stringify({ type: 'error', error: 'Unauthorized access' }));
       ws.close();
       return;
@@ -514,14 +530,16 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
       }
     }
 
-    const sessionId = `${userId}-${conversationId}-${Date.now()}`;
+    const sessionId = playCtx
+      ? `agentplay-${conversationId}-${Date.now()}`
+      : `${userId}-${conversationId}-${Date.now()}`;
     finalSessionId = sessionId;
 
     try {
       const userSelectedDifficulty = personaRun.difficulty || scenarioRun.difficulty || 4;
       console.log(`🎯 실시간 음성 세션 난이도: Level ${userSelectedDifficulty}`);
 
-      const voiceUserLanguage = normalizeVoiceLanguage(voiceUser?.preferredLanguage);
+      const voiceUserLanguage = normalizeVoiceLanguage(playCtx ? playCtx.session.language : voiceUser?.preferredLanguage);
       console.log(`🌐 실시간 음성 세션 언어: ${voiceUserLanguage}`);
 
       await realtimeVoiceService.createSession(

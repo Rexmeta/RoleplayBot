@@ -1,3 +1,4 @@
+import { isAgentPlayVoiceSession, persistAgentVoiceMessage } from "./voice/agentPlayPersistence";
 import WebSocket from 'ws';
 import { resolveConversationLanguage } from '../../shared/conversationLanguage';
 import { conversationAvatarSessions } from './liveAvatar/conversationSessions';
@@ -801,6 +802,17 @@ export class RealtimeVoiceService {
           }
         }).catch(() => this.sendToClient(session, { type: 'character.error', error: 'character_state_update_failed' }));
         session.ledgerAdapter?.track(work);
+      }
+    }
+    if (isAgentPlayVoiceSession(session.id) && !session.ledgerAdapter) {
+      if (message.type === "user.transcription" && message.final !== false && typeof message.transcript === "string") {
+        persistAgentVoiceMessage(session.personaRunId, {
+          sender: "user", text: message.transcript, dedupeKey: typeof message.turnId === "string" ? message.turnId : null,
+        });
+      } else if (message.type === "ai.transcription.done" && typeof message.text === "string") {
+        persistAgentVoiceMessage(session.personaRunId, {
+          sender: "ai", text: message.text, emotion: message.emotion ?? null, emotionReason: message.emotionReason ?? null,
+        });
       }
     }
     const avatarRouted = conversationAvatarSessions.routeAudio(
