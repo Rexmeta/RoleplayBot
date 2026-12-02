@@ -62,7 +62,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "변명이나 침묵으로 일관하거나 책임을 다른 사람에게 돌려 사수가 걱정만 남긴 채 면담이 끝납니다.",
     },
     persona: {
-      personaRef: "enfj", mbti: "ENFJ", gender: "male",
+      personaRef: "cp", mbti: "CP", gender: "male",
       name: "정태현", department: "로봇제어 SW팀", position: "선임연구원", experience: "9년차",
       stance: "신입이 스스로 답을 찾으려는 태도는 높이 사지만, 막혔을 때 혼자 오래 붙잡고 있는 것은 팀에 더 큰 비용이라고 생각합니다. 야단치기보다 대화로 이끌려 하며, 솔직한 태도에 마음이 열립니다.",
       goal: "후배가 막혔을 때 빨리 질문하는 습관을 갖게 하고, 수습 기간 안에 업무 자신감을 되찾도록 돕는 것입니다.",
@@ -97,7 +97,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "무조건 거절하거나 말없이 모두 받아 마감을 놓치게 되고 팀장에게 상황이 전달되지 않습니다.",
     },
     persona: {
-      personaRef: "estj", mbti: "ESTJ", gender: "male",
+      personaRef: "ac", mbti: "AC", gender: "male",
       name: "한승우", department: "품질관리팀", position: "팀장", experience: "17년차",
       stance: "결과와 기한을 중시하는 현장형 리더입니다. 어려운 사정은 이해하지만 핵심이 빠진 변명은 싫어하고, 짧고 명확하게 상황과 대안을 말하는 사람을 신뢰합니다.",
       goal: "임원 회의 시작 전에 납품 현황 핵심 수치를 확보하는 것입니다. 자료가 완벽하지 않아도 핵심만 정확하면 됩니다.",
@@ -132,7 +132,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "서로 비난만 오가거나 상대를 일방적으로 몰아붙여 합의 없이 회의가 끝납니다.",
     },
     persona: {
-      personaRef: "estp", mbti: "ESTP", gender: "female",
+      personaRef: "cc", mbti: "CC", gender: "female",
       name: "오지은", department: "연구개발팀", position: "책임연구원", experience: "13년차",
       stance: "기술적 도전이 일정에 영향을 준 것은 불가피했다고 보며, 비난받는다고 느끼면 곧바로 다른 부서의 문제를 꺼냅니다. 문제 해결에는 적극적이라 실질적인 제안에는 빠르게 반응합니다.",
       goal: "연구개발팀이 일방적인 책임자로 낙인찍히는 것을 막고, 필요한 지원을 받아 시연 일정을 지키는 것입니다.",
@@ -167,7 +167,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "근거 없이 거부하거나 대체 공급사 카드를 서툴게 꺼내 관계가 악화되거나, 아무 조건 없이 인상을 수용합니다.",
     },
     persona: {
-      personaRef: "entj", mbti: "ENTJ", gender: "male",
+      personaRef: "cp", mbti: "CP", gender: "male",
       name: "문재혁", department: "영업본부", position: "영업이사", experience: "20년차",
       stance: "자사 제품이 시장에서 대체하기 어려운 품질이라고 확신하며, 인상은 합리적인 가격 조정이라고 봅니다. 감정적인 압박에는 물러서지 않지만 논리와 장기 거래 제안에는 귀를 기울입니다.",
       goal: "인상안을 최대한 유지하면서 장기 물량 약속을 받아 안정적인 매출을 확보하는 것입니다.",
@@ -202,7 +202,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "감정적으로 몰아붙이거나 평가를 얼버무려 사고 원인과 개선 방향이 전혀 정리되지 않습니다.",
     },
     persona: {
-      personaRef: "isfj", mbti: "ISFJ", gender: "female",
+      personaRef: "cc", mbti: "CC", gender: "female",
       name: "강하늘", department: "고객기술지원팀", position: "책임", experience: "8년차",
       stance: "성실하게 일해 왔다는 자부심이 크며, 최근 성과 부진은 과중한 업무와 지원 부족 때문이라고 느낍니다. 에이전트가 만든 결과를 믿었다는 점에서 사고가 전적으로 자기 탓은 아니라고 생각해 처음에는 위축되고 방어적입니다.",
       goal: "저평가가 확정되더라도 팀 안에서 신뢰를 잃지 않고 다시 인정받을 기회를 얻는 것입니다.",
@@ -237,7 +237,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "책임 회피, 근거 없는 약속 또는 방어적인 태도로 고객이 계약 재검토를 언급합니다.",
     },
     persona: {
-      personaRef: "istj", mbti: "ISTJ", gender: "male",
+      personaRef: "ac", mbti: "AC", gender: "male",
       name: "박동혁", department: "생산본부", position: "생산팀장", experience: "22년차",
       stance: "라인이 멈춘 하루의 손실이 크고 상사에게 설명해야 하는 처지라 매우 엄격합니다. 감정적인 위로보다 정확한 원인, 보상 근거, 재발방지 증빙을 요구하며 모호한 말에는 곧바로 되묻습니다.",
       goal: "손실에 대한 합당한 보상과, 다시는 같은 일이 없다는 확실한 재발방지 대책을 문서로 확보하는 것입니다.",
@@ -272,7 +272,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "숫자를 방어적으로 부풀리거나 모른다는 사실을 숨겨 임원이 사업 검토 중단을 시사합니다.",
     },
     persona: {
-      personaRef: "intj", mbti: "INTJ", gender: "male",
+      personaRef: "cp", mbti: "CP", gender: "male",
       name: "윤성준", department: "경영지원본부", position: "CFO(전무)", experience: "27년차",
       stance: "신사업은 숫자로 증명되어야 한다고 믿으며, AI 비용이 통제되지 않은 채 늘어나는 사업 모델에 회의적입니다. 말을 돌리거나 근거 없이 낙관하면 곧바로 같은 질문을 반복해 압박합니다.",
       goal: "투자 판단에 필요한 가정과 위험을 정확히 파악하고, 검증 가능한 단계별 투자 구조를 확보하는 것입니다.",
@@ -307,7 +307,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "소문을 사실처럼 전하거나 노골적으로 자리를 요구하고 다른 사람을 깎아내려 신뢰를 잃습니다.",
     },
     persona: {
-      personaRef: "entp", mbti: "ENTP", gender: "female",
+      personaRef: "cc", mbti: "CC", gender: "female",
       name: "신영숙", department: "로봇사업부", position: "사업부장(상무)", experience: "24년차",
       stance: "조직개편 전에 핵심 인력의 속내와 팀 분위기를 비공식적으로 가늠하려 합니다. 일부러 열린 질문으로 떠보며, 어떻게 답하는지 태도와 판단력을 함께 평가합니다.",
       goal: "개편 전에 핵심 인재의 진짜 희망과 팀 분위기를 파악하고, 적합한 사람을 적합한 자리에 배치하는 것입니다.",
@@ -342,7 +342,7 @@ export const EXTERNAL_SCENARIO_DEFINITIONS: ExternalScenarioDefinition[] = [
       failure: "리스크를 축소하거나 거버넌스 질문을 회피해 사외이사가 안건 보류를 시사합니다.",
     },
     persona: {
-      personaRef: "intp", mbti: "INTP", gender: "male",
+      personaRef: "ac", mbti: "AC", gender: "male",
       name: "하준석", department: "이사회", position: "사외이사", experience: "30년차",
       stance: "기술 투자는 환영하지만 AI가 탑재된 로봇의 안전사고와 책임 소재, 데이터 사용 문제가 제대로 통제되지 않는다면 이사회 차원의 위험이라고 봅니다. 논리적 허점을 조용히 짚어 내는 스타일입니다.",
       goal: "투자 판단 전에 리스크와 AI 거버넌스 체계가 이사회가 감독 가능한 수준인지 확인하는 것입니다.",

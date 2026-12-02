@@ -52,17 +52,38 @@ export function buildExternalScenarioRow(def: ExternalScenarioDefinition) {
   };
 }
 
-/** Idempotent: creates missing scenarios and keeps the external flag on; never overwrites later admin edits. */
+// 최초 배포 때 쓰던 페르소나(이미지·라이브 아바타 미설정). 이 값일 때만 새 페르소나로 한 번 교체한다.
+const LEGACY_PERSONA_REFS: Record<string, string> = {
+  "ext-robotics-01-mentor-meeting": "enfj",
+  "ext-robotics-02-deadline-request": "estj",
+  "ext-robotics-03-schedule-blame": "estp",
+  "ext-robotics-04-price-negotiation": "entj",
+  "ext-robotics-05-low-rating-feedback": "isfj",
+  "ext-robotics-06-customer-claim": "istj",
+  "ext-robotics-07-exec-roi-report": "intj",
+  "ext-robotics-08-division-head-talk": "entp",
+  "ext-robotics-09-board-budget": "intp",
+};
+
+/** Idempotent: creates missing scenarios and keeps the external flag on; later admin edits are kept (only the legacy persona is swapped once). */
 export async function seedExternalScenarios() {
   let created = 0;
   for (const def of EXTERNAL_SCENARIO_DEFINITIONS) {
-    const [existing] = await db.select({ id: scenarios.id, isExternalPublic: scenarios.isExternalPublic })
+    const [existing] = await db.select({ id: scenarios.id, isExternalPublic: scenarios.isExternalPublic, personas: scenarios.personas })
       .from(scenarios).where(eq(scenarios.id, def.id)).limit(1);
     if (!existing) {
       await db.insert(scenarios).values(buildExternalScenarioRow(def));
       created += 1;
-    } else if (!existing.isExternalPublic) {
-      await db.update(scenarios).set({ isExternalPublic: true }).where(eq(scenarios.id, def.id));
+    } else {
+      const row = buildExternalScenarioRow(def);
+      const current = (existing.personas as any[] | null)?.[0]?.personaRef;
+      const patch: Record<string, unknown> = {};
+      if (!existing.isExternalPublic) patch.isExternalPublic = true;
+      if (current && current === LEGACY_PERSONA_REFS[def.id] && current !== def.persona.personaRef) {
+        patch.personas = row.personas;
+        patch.recommendedFlow = row.recommendedFlow;
+      }
+      if (Object.keys(patch).length) await db.update(scenarios).set(patch).where(eq(scenarios.id, def.id));
     }
   }
   console.log(`🤖 외부 연결용 시나리오: ${created}개 생성, ${EXTERNAL_SCENARIO_DEFINITIONS.length - created}개 유지`);
