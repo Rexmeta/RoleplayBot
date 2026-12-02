@@ -2,6 +2,8 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { fileManager } from "../services/fileManager";
 import { transformScenariosMedia } from "../services/gcsStorage";
+import { getMemberAccessibleCategoryIds } from "../services/scenarioAccess";
+import { isApprovedIntegrationMember } from "../services/externalScenarios";
 import { getOperatorAccessibleCategoryIds, asyncHandler, createHttpError } from "./routerHelpers";
 
 export default function createScenariosRouter(isAuthenticated: any) {
@@ -44,6 +46,16 @@ export default function createScenariosRouter(isAuthenticated: any) {
                 String(s.categoryId) === String(categoryIdParam)
               );
             }
+          } else if (user.role !== 'operator' && await isApprovedIntegrationMember(user.id)) {
+            // 외부 연동 회원: 기본 제공(외부 연결용) 시나리오 + 활성 조직에서 허용된 시나리오만 보인다.
+            // 조직 배정이 없으면 전체 공개 목록으로 넘어가지 않고 기본 제공 시나리오만 보인다.
+            const categorySet = new Set((await getMemberAccessibleCategoryIds(user)) ?? []);
+            filteredScenarios = allScenarios.filter((s: any) =>
+              s.isExternalPublic === true ||
+              (s.isPublic === true && categorySet.has(String(s.categoryId)) &&
+                (!categoryIdParam || String(s.categoryId) === String(categoryIdParam)))
+            );
+            if (categoryIdParam) filteredScenarios = filteredScenarios.filter((s: any) => String(s.categoryId) === String(categoryIdParam) || s.isExternalPublic === true);
           } else {
             const userWithAssignments = user as any;
 

@@ -23,7 +23,12 @@ export async function getMemberAccessibleCategoryIds(user: any): Promise<string[
   }
   if (orgIds.size > 0) {
     const categories = await storage.getAllCategories();
-    categories.filter((c: any) => c.organizationId && orgIds.has(c.organizationId)).forEach((c: any) => ids.add(c.id));
+    // 비활성 조직의 카테고리는 외부 연결에 쓸 수 없다.
+    const orgs = await storage.getAllOrganizations();
+    const activeOrgIds = new Set(orgs.filter((o: any) => o.isActive !== false).map((o: any) => o.id));
+    categories
+      .filter((c: any) => c.organizationId && orgIds.has(c.organizationId) && activeOrgIds.has(c.organizationId))
+      .forEach((c: any) => ids.add(c.id));
   }
   return Array.from(ids);
 }
