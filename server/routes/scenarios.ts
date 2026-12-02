@@ -36,8 +36,11 @@ export default function createScenariosRouter(isAuthenticated: any) {
           if (isGuestAccount) {
             filteredScenarios = scenarios.filter((s: any) => s.isDemo === true);
           } else if (user.role === 'admin') {
+            // 시스템 관리자는 외부 연결용 시나리오도 목록에서 확인·검증할 수 있다.
+            const adminVisible = allScenarios.filter((s: any) => s.isPublic === true || s.isExternalPublic === true);
+            filteredScenarios = adminVisible;
             if (categoryIdParam) {
-              filteredScenarios = scenarios.filter((s: any) =>
+              filteredScenarios = adminVisible.filter((s: any) =>
                 String(s.categoryId) === String(categoryIdParam)
               );
             }

@@ -87,6 +87,8 @@ const SERVER_FILES_RELATIVE: Array<{ file: string; prefix: string }> = [
   { file: "server/routes/systemAdmin.ts",      prefix: "/api/system-admin" },
   { file: "server/routes/subscriptions.ts",    prefix: "/api/subscriptions" },
   { file: "server/routes/store.ts",            prefix: "/api/store" },
+  { file: "server/routes/integrationDevelopers.ts", prefix: "/api/integration" },
+  { file: "server/routes/integrationDevelopers.ts", prefix: "/api/admin/integration-developers" },
   { file: "server/routes/agentApi.ts",         prefix: "/api/v1/agent" },
   { file: "server/routes/agentPlay.ts",        prefix: "/api/v1/agent/play" },
   { file: "server/routes/avatarVoiceTest.ts",  prefix: "/api/live-avatar/voice-test" },
@@ -182,7 +184,7 @@ function extractServerRoutes(content: string, mountPrefix = ""): string[] {
 
   // Match HTTP-verb calls and the first string argument.
   const routeRe =
-    /(?:app|router)\s*\.\s*(?:get|post|put|patch|delete)\s*\(\s*(['"`])([^'"`\r\n]+)\1/g;
+    /(?:app|\w*[rR]outer)\s*\.\s*(?:get|post|put|patch|delete)\s*\(\s*(['"`])([^'"`\r\n]+)\1/g;
 
   let m: RegExpExecArray | null;
   while ((m = routeRe.exec(content)) !== null) {
