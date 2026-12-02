@@ -601,7 +601,10 @@ router.post("/sessions", requireScope("sessions:create"), async (req: any, res) 
 
     // Create internal persona run (userId is null – agent sessions are not
     // tied to a users table row; agent_sessions.id is the source of truth).
-    const organizationBinding = await captureOrganizationRunSnapshot(scenarioId, orgId, language);
+    // 외부 연결용 시나리오와 실제 조직이 아닌 키 소유자(셀프서비스 키)는 조직 설정·상태 확인 대상이 아니다.
+    const isExternalScenario = (scenario as any).isExternalPublic === true;
+    const bindingOrgId = !isExternalScenario && (await storage.getOrganization(orgId)) ? orgId : null;
+    const organizationBinding = await captureOrganizationRunSnapshot(scenarioId, bindingOrgId, language);
     let personaRunId: string | null = null;
     try {
       const scenarioRun = await storage.createScenarioRun({
