@@ -70,6 +70,7 @@ export interface ChatWindowProps {
   onReady?: () => void;
   onConversationEnding?: () => void;
   onLiveAvatarExit?: () => void;
+  onLiveAvatarChatComplete?: () => void;
   isPersonaMode?: boolean;
   initialMessages?: import("@shared/schema").ConversationMessage[];
   initialInputMode?: 'text' | 'realtime-voice' | 'tavus';
@@ -1621,7 +1622,7 @@ function ConversationChatWindow(props: ChatWindowProps) {
         scenario={props.scenario}
         persona={livePersona}
         conversationId={props.conversationId}
-        onChatComplete={props.onChatComplete}
+        onChatComplete={() => { props.onLiveAvatarChatComplete?.(); props.onChatComplete(); }}
         onExit={props.onLiveAvatarExit ?? props.onExit}
         onReady={notifyReady}
         onExitMode={nextMode => {

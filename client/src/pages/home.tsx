@@ -599,7 +599,16 @@ export default function Home() {
   };
 
   // 라이브 화면의 명시적 종료는 목록이 아닌 현재 시나리오 상세 보기로 복귀한다.
+  // 라이브 아바타로 진행한 대화는 피드백을 본 뒤에도 해당 시나리오 상세로 돌아간다.
+  const liveAvatarScenarioRef = useRef<ComplexScenario | null>(null);
+  const handleReturnAfterFeedback = () => {
+    const scenario = liveAvatarScenarioRef.current;
+    liveAvatarScenarioRef.current = null;
+    if (scenario) setScenarioDetail(scenario);
+    return handleReturnToScenarios();
+  };
   const handleLiveAvatarExit = () => {
+    liveAvatarScenarioRef.current = null;
     setScenarioDetail(selectedScenario);
     setIsTransitioningToFeedback(false);
     setIsVideoTransitioning(false);
@@ -1163,6 +1172,7 @@ export default function Home() {
               onChatComplete={handleChatComplete}
               onExit={handleReturnToScenarios}
               onLiveAvatarExit={handleLiveAvatarExit}
+              onLiveAvatarChatComplete={() => { liveAvatarScenarioRef.current = selectedScenario; }}
               onReady={handleChatReady}
               onConversationEnding={() => setIsTransitioningToFeedback(true)}
               initialInputMode={resumedInputMode === 'tts' ? 'realtime-voice' : resumedInputMode}
@@ -1196,7 +1206,7 @@ export default function Home() {
               persona={selectedPersona}
               conversationId={conversationId}
               onRetry={handleRetry}
-              onSelectNewScenario={handleReturnToScenarios}
+              onSelectNewScenario={handleReturnAfterFeedback}
               hasMorePersonas={hasMorePersonas}
               allPersonasCompleted={allPersonasCompleted && !strategyReflectionSubmitted}
               onNextPersona={async () => {
