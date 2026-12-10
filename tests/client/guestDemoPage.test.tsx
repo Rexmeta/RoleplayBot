@@ -5,57 +5,39 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
-import GuestDemoPage from "../../client/src/pages/GuestDemoPage";
-import { guestDemoRequest, GuestDemoError } from "../../client/src/lib/guestDemo";
-import en from "../../client/src/locales/en.json";
 
 const login = vi.hoisted(() => vi.fn(async () => ({ success: true })));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, o: any = {}) => o?.defaultValue ?? key }) }));
 vi.mock("../../client/src/hooks/useAuth", () => ({ useAuth: () => ({ guestLogin: login }) }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({
-  t: (key: string, options: Record<string, unknown> = {}) => {
-    let copy: any = en;
-    for (const part of key.split(".")) copy = copy?.[part];
-    return String(copy ?? options.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_match, token) => String(options[token]));
-  },
-}) }));
+vi.mock("../../client/src/components/guest/GuestTrialRoom", () => ({ GuestTrialRoom: () => <div>trial-room</div> }));
 vi.mock("../../client/src/lib/guestDemo", async importOriginal => ({
-  ...await importOriginal<typeof import("../../client/src/lib/guestDemo")>(), guestDemoRequest: vi.fn(),
+  ...await importOriginal<typeof import("../../client/src/lib/guestDemo")>(),
+  guestDemoRequest: vi.fn(), activateGuestTrialToken: vi.fn(),
 }));
 
-const api = vi.mocked(guestDemoRequest);
-const scenario = { id: "demo", title: "A new workplace", description: "Practice asking for help.", situation: "You are new.", partner: { name: "Sam", role: "Team lead" } };
-const initial = { scenario, turnLimit: 1, turns: 0, messages: [] };
+import GuestDemoPage from "../../client/src/pages/GuestDemoPage";
+import { guestDemoRequest } from "../../client/src/lib/guestDemo";
 
-function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { hook } = memoryLocation({ path: "/guest-demo" });
-  return render(<QueryClientProvider client={client}><Router hook={hook}><GuestDemoPage /></Router></QueryClientProvider>);
-}
+const api = vi.mocked(guestDemoRequest);
+const scenario = { id: "demo", title: "A new workplace", description: "Practice.", situation: "New.", partner: { name: "Sam", role: "Lead" }, liveAvatar: true };
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-it("renders public demos, sends a message, and links to registration after completing the trial", async () => {
-  api.mockResolvedValueOnce({ scenarios: [scenario], progress: null });
-  api.mockResolvedValueOnce(initial);
-  api.mockResolvedValueOnce({ ...initial, turns: 1, messages: [
-    { sender: "user", message: "Could you help me?", timestamp: "2026-11-21T00:00:00Z" },
-    { sender: "ai", message: "Of course. What do you need?", timestamp: "2026-11-21T00:00:01Z" },
-  ] });
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "Start trial" }));
-  expect(api).toHaveBeenCalledWith("/api/guest/demo/scenario", { scenarioId: "demo" });
-  fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), { target: { value: "Could you help me?" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(await screen.findByText("Of course. What do you need?")).toBeTruthy();
-  expect(api).toHaveBeenCalledWith("/api/guest/demo/message", { message: "Could you help me?", turns: 0 });
-  expect(screen.getByRole("link", { name: "Register Now" }).getAttribute("href")).toBe("/auth?mode=register");
-});
-
-it("lets a direct visitor start an anonymous trial without sending them to registration", async () => {
-  api.mockRejectedValueOnce(new GuestDemoError("guest_session_required"));
-  api.mockResolvedValueOnce({ scenarios: [scenario], progress: null });
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: en.auth.guestLogin }));
-  expect(await screen.findByText(scenario.title)).toBeTruthy();
-  expect(login).toHaveBeenCalledOnce();
+it("shows voice/live-avatar badges, asks for visitor info in a popup, then opens the trial room", async () => {
+  api.mockResolvedValueOnce({ scenarios: [scenario], progress: null, trial: null });
+  api.mockResolvedValueOnce({ scenarioId: "demo", personaId: "p", personaRunId: "r", ended: false, token: "t" });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { hook } = memoryLocation({ path: "/guest-demo" });
+  render(<QueryClientProvider client={client}><Router hook={hook}><GuestDemoPage /></Router></QueryClientProvider>);
+  expect(await screen.findByText("라이브 아바타")).toBeTruthy();
+  expect(screen.getByText("음성 대화")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /start/i }));
+  fireEvent.change(await screen.findByLabelText("이름 (필수)"), { target: { value: "Kim" } });
+  fireEvent.change(screen.getByLabelText("이메일 또는 연락처 (필수)"), { target: { value: "kim@example.com" } });
+  const submit = screen.getByRole("button", { name: "체험 시작" }) as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(submit);
+  expect(await screen.findByText("trial-room")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("/api/guest/demo/trial", { scenarioId: "demo", profile: { name: "Kim", organization: "", contact: "kim@example.com", consent: true } });
 });

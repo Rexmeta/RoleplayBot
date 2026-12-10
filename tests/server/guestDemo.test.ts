@@ -19,6 +19,12 @@ const summary = { id: "demo", title: "First day", description: "Ask for help", s
 const actor = { id: "team-lead", name: "Team lead", department: "Engineering", position: "Lead", experience: "5y", personaRef: "entj", stance: "Helpful", goal: "Identify the blocker", tradeoff: "" };
 const demo = { summary, actor, scenario: { id: summary.id, title: summary.title, description: summary.description, difficulty: 2, context: undefined, objectives: undefined, personas: [actor], targetTurns: 3 }, turnLimit: 3 };
 
+const trials = {
+  start: vi.fn(async () => ({ userId: "guest-user", scenarioRunId: "sr-1", personaRunId: "pr-1" })),
+  token: vi.fn(() => "signed-token"),
+  end: vi.fn(async () => undefined),
+};
+
 function fixture(reply = vi.fn<typeof generateAIResponse>().mockResolvedValue({ content: "Which step are you stuck on?", emotion: "neutral", emotionReason: "" })) {
   const sessions = new Map<string, GuestSession>();
   const controls = { startsAllowed: true, turnsAllowed: true };
@@ -49,7 +55,7 @@ function fixture(reply = vi.fn<typeof generateAIResponse>().mockResolvedValue({ 
   const app = express();
   app.use(express.json(), cookieParser());
   setupAuth(app);
-  app.use(createGuestDemoRouter({ store, scenarios, reply }));
+  app.use(createGuestDemoRouter({ store, scenarios, reply, trials }));
   app.get("/api/member-only", isAuthenticated, (_req, res) => { res.sendStatus(200); });
   return { app, sessions, reply, controls };
 }
@@ -67,7 +73,7 @@ describe("account-free guest trial", () => {
     expect([...sessions.values()][0].language).toBe("en");
     expect((await browser.get("/api/auth/user")).status).toBe(401);
     expect((await browser.get("/api/member-only")).status).toBe(401);
-    expect((await browser.get("/api/guest/demo")).body).toEqual({ scenarios: [summary], progress: null });
+    expect((await browser.get("/api/guest/demo")).body).toEqual({ scenarios: [summary], progress: null, trial: null });
     expect((await browser.post("/api/auth/guest-login").send({})).headers["set-cookie"]).toBeUndefined();
     expect(sessions.size).toBe(1);
   });
@@ -88,7 +94,7 @@ describe("account-free guest trial", () => {
     expect(reply.mock.calls[1][1]).toHaveLength(2);
     expect(reply.mock.calls[1][4]).toBe("en");
     expect((await b.post("/api/auth/guest-login").send({})).status).toBe(200);
-    expect((await b.get("/api/guest/demo")).body).toEqual({ scenarios: [summary], progress: null });
+    expect((await b.get("/api/guest/demo")).body).toEqual({ scenarios: [summary], progress: null, trial: null });
     const other = await b.post("/api/guest/demo/scenario").send({ scenarioId: "demo" });
     expect(other.body.messages).toEqual([]);
     expect(reply).toHaveBeenCalledTimes(3);
@@ -146,5 +152,23 @@ describe("account-free guest trial", () => {
     expect((await browser.post("/api/guest/demo/message").send(payload)).status).toBe(503);
     expect((await browser.get("/api/guest/demo")).body.progress.turns).toBe(0);
     expect((await browser.post("/api/guest/demo/message").send(payload)).status).toBe(200);
+  });
+
+  it("requires profile consent before creating a voice/avatar trial, then reuses the same one", async () => {
+    trials.start.mockClear();
+    const { app } = fixture();
+    const browser = request.agent(app);
+    await browser.post("/api/auth/guest-login").send({});
+    const profile = { name: "Kim", organization: "ACME", contact: "kim@example.com", consent: true };
+    expect((await browser.post("/api/guest/demo/trial").send({ scenarioId: "demo", profile: { ...profile, consent: false } })).status).toBe(400);
+    expect((await browser.post("/api/guest/demo/trial").send({ scenarioId: "demo", profile: { ...profile, name: "" } })).status).toBe(400);
+    expect(trials.start).not.toHaveBeenCalled();
+    const first = await browser.post("/api/guest/demo/trial").send({ scenarioId: "demo", profile });
+    expect(first.body).toEqual({ scenarioId: "demo", personaId: "team-lead", personaRunId: "pr-1", ended: false, token: "signed-token" });
+    expect((await browser.post("/api/guest/demo/trial").send({ scenarioId: "demo", profile })).status).toBe(200);
+    expect(trials.start).toHaveBeenCalledTimes(1);
+    expect((await browser.get("/api/guest/demo")).body).toMatchObject({ scenarios: [], trial: { personaRunId: "pr-1" } });
+    expect((await browser.post("/api/guest/demo/trial/end").send({})).body).toEqual({ ended: true });
+    expect(trials.end).toHaveBeenCalledTimes(1);
   });
 });

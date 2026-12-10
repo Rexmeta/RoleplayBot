@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
-import { GUEST_MESSAGE_MAX_LENGTH, type GuestProgress } from "@shared/guestDemo";
+import { GUEST_MESSAGE_MAX_LENGTH, GUEST_PROFILE_LIMITS, type GuestProgress, type GuestTrialView } from "@shared/guestDemo";
 import { resolveConversationLanguage } from "@shared/conversationLanguage";
 import { generateAIResponse } from "../services/aiServiceFactory";
 import { guestDemoScenarios } from "../services/guestDemoScenarios";
+import { guestTrials } from "../services/guestTrial";
 import { GUEST_SESSION_MS, guestDemoStore, type GuestSession } from "../services/guestDemoStore";
 
 const COOKIE = "roleplay_guest";
@@ -14,6 +15,14 @@ const turnInput = z.object({
   turns: z.number().int().min(0).max(10),
 }).strict();
 const selectionInput = z.object({ scenarioId: z.string().min(1).max(250) }).strict();
+const trimmed = (max: number) => z.string().trim().max(max);
+const profileInput = z.object({
+  name: trimmed(GUEST_PROFILE_LIMITS.name).min(1),
+  organization: trimmed(GUEST_PROFILE_LIMITS.organization).default(""),
+  contact: trimmed(GUEST_PROFILE_LIMITS.contact).min(5),
+  consent: z.literal(true),
+}).strict();
+const trialInput = z.object({ scenarioId: z.string().min(1).max(250), profile: profileInput }).strict();
 const sessionKey = (token: string) => createHash("sha256").update(token).digest("hex");
 
 class GuestError extends Error {
@@ -30,7 +39,7 @@ const handler = (fn: (req: Request, res: Parameters<RequestHandler>[1]) => Promi
     fn(req, res).catch(error => {
       if (error instanceof GuestError) res.status(error.status).json({ code: error.code });
       else {
-        console.error("[guest-demo] Request failed", req.method, req.path);
+        console.error("[guest-demo] Request failed", req.method, req.path, error instanceof Error ? error.message : "");
         res.status(503).json({ code: "guest_unavailable" });
       }
     });
@@ -48,8 +57,18 @@ function progress(session: GuestSession): GuestProgress | null {
   } : null;
 }
 
+function trialView(key: string, session: GuestSession, trials: typeof guestTrials): GuestTrialView | null {
+  const trial = session.trial;
+  if (!trial) return null;
+  return {
+    scenarioId: trial.scenarioId, personaId: trial.personaId, personaRunId: trial.personaRunId,
+    ended: Boolean(trial.ended),
+    token: trials.token({ ...trial }, key.slice(0, 16)),
+  };
+}
+
 export default function createGuestDemoRouter(deps = {
-  store: guestDemoStore, scenarios: guestDemoScenarios, reply: generateAIResponse,
+  store: guestDemoStore, scenarios: guestDemoScenarios, reply: generateAIResponse, trials: guestTrials,
 }) {
   const router = Router();
 
@@ -76,8 +95,45 @@ export default function createGuestDemoRouter(deps = {
   }));
 
   router.get("/api/guest/demo", handler(async (req, res) => {
-    const { session } = await owned(req);
-    return res.json({ scenarios: session.progress ? [] : await deps.scenarios.list(), progress: progress(session) });
+    const { key, session } = await owned(req);
+    return res.json({
+      scenarios: session.trial ? [] : await deps.scenarios.list(),
+      progress: progress(session), trial: trialView(key, session, deps.trials),
+    });
+  }));
+
+  // 시작 전 입력받은 정보로 방문자 전용 대화를 만든다. 방문자당 1개이며 유료 호출은 일어나지 않는다.
+  router.post("/api/guest/demo/trial", handler(async (req, res) => {
+    const { key, session } = await owned(req);
+    const input = trialInput.safeParse(req.body);
+    if (!input.success) throw new GuestError(400, "guest_invalid_input");
+    if (session.trial) {
+      if (session.trial.scenarioId !== input.data.scenarioId) throw new GuestError(409, "guest_trial_started");
+      return res.json(trialView(key, session, deps.trials));
+    }
+    const demo = await deps.scenarios.get(input.data.scenarioId);
+    if (!demo) throw new GuestError(404, "guest_scenario_unavailable");
+    if (!await deps.store.allowTurn()) throw new GuestError(429, "guest_busy");
+    const created = await deps.trials.start(demo, input.data.profile, session.language);
+    const saved = await deps.store.mutate(key, state => {
+      state.trial ??= {
+        scenarioId: demo.summary.id, personaId: demo.actor.id, ...created,
+        profile: input.data.profile, startedAt: Date.now(),
+      };
+      return trialView(key, state, deps.trials);
+    });
+    if (!saved) throw new GuestError(401, "guest_session_required");
+    return res.json(saved);
+  }));
+
+  router.post("/api/guest/demo/trial/end", handler(async (req, res) => {
+    const { key, session } = await owned(req);
+    if (!session.trial) throw new GuestError(409, "guest_choose_scenario");
+    if (!session.trial.ended) {
+      await deps.trials.end(session.trial);
+      await deps.store.mutate(key, state => { if (state.trial) state.trial.ended = true; });
+    }
+    return res.json({ ended: true });
   }));
 
   router.post("/api/guest/demo/scenario", handler(async (req, res) => {

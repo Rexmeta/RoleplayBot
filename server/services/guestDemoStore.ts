@@ -1,6 +1,6 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { systemSettings } from "@shared/schema";
-import type { GuestMessage, GuestScenario } from "@shared/guestDemo";
+import type { GuestMessage, GuestProfile, GuestScenario } from "@shared/guestDemo";
 import type { ConversationLanguage } from "@shared/conversationLanguage";
 import { db } from "../storage/db";
 
@@ -15,6 +15,11 @@ export interface GuestSession {
   messages: GuestMessage[];
   progress?: { scenario: GuestScenario; actorId: string; turnLimit: number };
   pending?: { token: string; until: number };
+  /** 보이스·라이브 아바타까지 쓰는 체험 대화. 방문자당 1개. */
+  trial?: {
+    scenarioId: string; personaId: string; personaRunId: string; scenarioRunId: string;
+    userId: string; profile: GuestProfile; startedAt: number; ended?: boolean;
+  };
 }
 
 export interface GuestDemoStore {

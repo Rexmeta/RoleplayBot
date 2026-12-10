@@ -23,7 +23,7 @@ export function isPlayPath(pathname = window.location.pathname): boolean {
   return PLAY_PATH.test(pathname);
 }
 
-function installTokenShim(getToken: () => string | null) {
+export function installTokenShim(getToken: () => string | null) {
   const proto = Storage.prototype;
   const original = { get: proto.getItem, set: proto.setItem, remove: proto.removeItem };
   proto.getItem = function (key: string) { return key === "authToken" ? getToken() : original.get.call(this, key); };
