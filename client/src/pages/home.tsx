@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { solutionLaunch } from '@shared/solutionLaunch';
+import { isConversationLanguage } from '@shared/conversationLanguage';
 import { Link, useLocation, useSearch } from "wouter";
 import ScenarioSelector from "@/components/ScenarioSelector";
 import ChatWindow from "@/components/ChatWindow";
@@ -90,16 +92,25 @@ export default function Home() {
   const [defaultVideoUrl, setDefaultVideoUrl] = useState<string | null>(null); // 커스텀 기본 인트로 비디오 URL
 
   // 현재 언어 코드 (한국어가 기본이므로 'ko'가 아닐 때만 번역 적용)
-  const currentLang = i18n.language || 'ko';
+  const launch = solutionLaunch(location, search);
+  const currentLang = launch?.lang ?? (isConversationLanguage(i18n.language) ? i18n.language : 'ko');
+  useEffect(() => {
+    if (launch?.lang && launch.lang !== i18n.language) void i18n.changeLanguage(launch.lang);
+  }, [launch?.lang]);
 
   // 동적으로 시나리오와 페르소나 데이터 로드
-  const { data: scenarios = [] } = useQuery<ComplexScenario[]>({
-    queryKey: ['/api/scenarios'],
+  const { data: scenarios = [], isSuccess: loadedScenarios, isError: failedScenarios } = useQuery<ComplexScenario[]>({
+    queryKey: ['/api/scenarios', 'library', currentLang, user?.id],
     queryFn: () => {
       const token = localStorage.getItem("authToken");
       const headers: Record<string, string> = {};
       if (token) headers["Authorization"] = `Bearer ${token}`;
-      return fetch('/api/scenarios', { credentials: 'include', headers }).then(res => res.json());
+      return fetch('/api/scenarios?lang='+currentLang, { credentials: 'include', headers }).then(async res => {
+        if (!res.ok) throw new Error('scenario_list_failed');
+        const body = await res.json();
+        if (!Array.isArray(body)) throw new Error('invalid_scenario_list');
+        return body;
+      });
     },
     staleTime: 1000 * 60 * 30, // 30분간 캐시 유지 (시나리오는 자주 변경되지 않음)
     gcTime: 1000 * 60 * 60,     // 1시간 메모리 유지
@@ -140,9 +151,6 @@ export default function Home() {
       position: ctx.position || persona.position,
       department: ctx.department || persona.department,
       role: ctx.role || persona.role,
-      stance: ctx.stance || persona.stance,
-      goal: ctx.goal || persona.goal,
-      tradeoff: ctx.tradeoff || persona.tradeoff,
     };
   };
 
@@ -271,6 +279,7 @@ export default function Home() {
             setSelectedDifficulty(userSelectedDifficulty);
             
             const conversationData = {
+              language: currentLang,
               scenarioId: scenario.id,
               personaId: personaIdParam,
               personaSnapshot: targetPersona,
@@ -413,6 +422,7 @@ export default function Home() {
       
       const isNewRun = scenarioRunId === null;
       const conversationData = {
+        language: currentLang,
         scenarioId: selectedScenario.id,
         personaId: persona.id,
         personaSnapshot: persona,
@@ -625,6 +635,7 @@ export default function Home() {
       difficulty: number;
     }) => {
       const conversationData = {
+        language: currentLang,
         scenarioId,
         personaId,
         personaSnapshot: persona,
@@ -736,6 +747,15 @@ export default function Home() {
       )}
       
       {/* Main Content */}
+      {launch && (failedScenarios || (loadedScenarios && !scenarios.some(s => s.id === launch.id))) && (
+        <div role="alert" className="mx-auto max-w-5xl p-4">
+          {({ko:'요청한 실습을 열 수 없습니다. 로그인 계정의 이용 권한과 게시 상태를 확인하세요.',
+             en:'This exercise is unavailable. Check publication and account access.',
+             zh:'无法打开该练习，请确认发布状态和账号权限。',
+             ja:'演習を開けません。公開状況と利用権限をご確認ください。'})[currentLang]}
+          <Link className="ml-3 underline" href="/home">{{ko:'목록',en:'Library',zh:'列表',ja:'一覧'}[currentLang]}</Link>
+        </div>
+      )}
       <main className={`${currentView === "scenarios" ? "" : "max-w-6xl mx-auto px-4 py-4 sm:py-8"}`}>
         {currentView === "scenarios" && (
           <div>

@@ -1,3 +1,6 @@
+import { learnerScenario } from '../services/learnerProjection';
+import { solutionCatalog } from '../services/solutionCatalog';
+import { isConversationLanguage } from '../../shared/conversationLanguage';
 import { Router } from "express";
 import { storage } from "../storage";
 import { fileManager } from "../services/fileManager";
@@ -8,6 +11,12 @@ import { getOperatorAccessibleCategoryIds, asyncHandler, createHttpError } from 
 
 export default function createScenariosRouter(isAuthenticated: any) {
   const router = Router();
+
+  router.get('/solution-catalog', asyncHandler(async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('Access-Control-Allow-Origin', '*');
+    res.json(await solutionCatalog(storage, process.env.ROLEPLAYX_SOLUTION_APPROVALS));
+  }));
 
   router.get("/stats", asyncHandler(async (req, res) => {
     const stats = await storage.getScenarioStats();
@@ -20,6 +29,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
 
     const token = (req as any).cookies?.token || (req.headers.authorization?.split(' ')[1]);
 
+    res.set('Cache-Control', 'private, no-store');
     let userLanguage = 'ko';
     // 일반 사용자에게는 공개 시나리오만 노출
     let scenarios = allScenarios.filter((s: any) => s.isPublic === true);
@@ -120,6 +130,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
       }
     }
 
+    if (isConversationLanguage(req.query.lang)) userLanguage = req.query.lang;
     {
       const translatedScenarios = await Promise.all(
         filteredScenarios.map(async (scenario: any) => {
@@ -157,14 +168,14 @@ export default function createScenariosRouter(isAuthenticated: any) {
         })
       );
       const transformedScenarios = await transformScenariosMedia(translatedScenarios);
-      return res.json(transformedScenarios);
+      return res.json(transformedScenarios.filter((s: any) => !s.isDeleted).map(learnerScenario));
     }
 
   }));
 
   router.get("/:scenarioId", isAuthenticated, asyncHandler(async (req, res) => {
     const scenario = await fileManager.getScenarioById(req.params.scenarioId);
-    if (!scenario) {
+    if (!scenario || (scenario as any).isDeleted) {
       throw createHttpError(404, "Scenario not found");
     }
     const user = (req as any).user;
@@ -189,7 +200,8 @@ export default function createScenariosRouter(isAuthenticated: any) {
       }
     }
 
-    res.json(scenario);
+    res.set('Cache-Control', 'private, no-store');
+    res.json(learnerScenario(scenario));
   }));
 
   return router;

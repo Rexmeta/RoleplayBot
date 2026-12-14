@@ -1,3 +1,4 @@
+import { solutionLaunch } from '@shared/solutionLaunch';
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -8,6 +9,14 @@ import { GuestDemoError, guestDemoRequest } from "@/lib/guestDemo";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+
+  const [entry, setEntry] = useState(() => {
+    const { pathname, search } = window.location;
+    return solutionLaunch(pathname === '/auth' ? '/home' : pathname, search);
+  });
+  useEffect(() => {
+    if (entry?.lang) void i18n.changeLanguage(entry.lang);
+  }, [entry]);
 
   // 페이지 로드 시 사용자 정보 확인 (localStorage 토큰 또는 httpOnly 쿠키 모두 지원)
   const { data: currentUser, isLoading: isUserLoading } = useQuery({
@@ -128,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return response.json();
     },
     onSuccess: () => {
+      setEntry(null);
       setUser(null);
       localStorage.removeItem("authToken");
       queryClient.clear();
@@ -152,14 +162,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // 서버의 언어 설정을 i18n에 동기화 (서버가 source of truth)
       // currentUser가 변경될 때마다 언어 설정 확인 및 동기화
-      if (currentUser.preferredLanguage && currentUser.preferredLanguage !== i18n.language) {
+      if (!entry?.lang && currentUser.preferredLanguage && currentUser.preferredLanguage !== i18n.language) {
         i18n.changeLanguage(currentUser.preferredLanguage);
         localStorage.setItem('preferredLanguage', currentUser.preferredLanguage);
       }
     } else if (!isUserLoading) {
       setUser(null);
     }
-  }, [currentUser, isUserLoading]);
+  }, [currentUser, isUserLoading, entry]);
 
   const login = async (email: string, password: string, rememberMe?: boolean) => {
     await loginMutation.mutateAsync({ email, password, rememberMe });

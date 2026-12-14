@@ -3,7 +3,8 @@ import { createConversationLedgerRouter } from "./conversationLedger";
 import { ledgerRolloutEnabled, enrollNewWebRun } from "../services/conversationLedger/enrollment";
 import { usesLedger } from "../services/conversationLedger/transcript";
 import { ledgerRuntimeBinding } from "../services/conversationLedger/transcript";
-import { resolveConversationLanguage } from "../../shared/conversationLanguage";
+import { learnerPersona, learnerScenario, learnerRun } from '../services/learnerProjection';
+import { isConversationLanguage, resolveConversationLanguage } from "../../shared/conversationLanguage";
 import { conversationActor } from "../../shared/conversationActor";
 import { beginLedgerTextTurn } from "../services/conversationLedger/textTurn";
 import { conversationLedgerRuns } from "@shared/schema";
@@ -159,6 +160,10 @@ export default function createConversationsRouter(isAuthenticated: any) {
     }
 
     const validatedData = insertConversationSchema.parse(req.body);
+    if (req.body.language != null && !isConversationLanguage(req.body.language)) {
+      throw createHttpError(400, 'invalid_conversation_language');
+    }
+    const startLanguage = resolveConversationLanguage(undefined, req.body.language, user?.preferredLanguage);
 
     const forceNewRun = req.body.forceNewRun === true;
     const providedScenarioRunId = req.body.scenarioRunId as string | undefined;
@@ -195,12 +200,12 @@ export default function createConversationsRouter(isAuthenticated: any) {
         const source = await storage.getScenario(validatedData.scenarioId);
         // Private organization/category-owned content is valid for its members.
         // captureOrganizationRunSnapshot enforces ownership before persisting.
-        if (!source) throw createHttpError(404, "시나리오를 찾을 수 없습니다");
+        if (!source || source.isDeleted) throw createHttpError(404, "시나리오를 찾을 수 없습니다");
         if (source.storeListed && source.storePackId && !await storage.isOrgEntitledToPack(organizationId, source.storePackId)) {
           throw Object.assign(createHttpError(403, "entitlement_required"), { code: "entitlement_required", pack_id: source.storePackId });
         }
       }
-      const binding = await captureOrganizationRunSnapshot(validatedData.scenarioId, organizationId, user?.preferredLanguage ?? "ko");
+      const binding = await captureOrganizationRunSnapshot(validatedData.scenarioId, organizationId, startLanguage);
       scenarioRun = await storage.createScenarioRun({
         userId,
         scenarioId: validatedData.scenarioId,
@@ -301,8 +306,9 @@ export default function createConversationsRouter(isAuthenticated: any) {
         scenarioId: validatedData.scenarioId,
         scenarioName: validatedData.scenarioName,
         personaId,
-        personaSnapshot: duplicatePersonaRun.personaSnapshot,
-        runtimeScenario: { ...scenarioObj, _runtimeSnapshotBound: !!(scenarioRun as any).scenarioSnapshot },
+        personaSnapshot: learnerPersona(duplicatePersonaRun.personaSnapshot as any),
+        language: duplicatePersonaRun.language,
+        runtimeScenario: { ...learnerScenario(scenarioObj), _runtimeSnapshotBound: !!(scenarioRun as any).scenarioSnapshot },
         activePersonaIndex: duplicatePersonaRun.activePersonaIndex,
         personaSwitchLog: duplicatePersonaRun.personaSwitchLog ?? [],
         messages: existingMessages,
@@ -318,10 +324,11 @@ export default function createConversationsRouter(isAuthenticated: any) {
     }
 
     const personaRun = await storage.createPersonaRun({
+      language: startLanguage,
       scenarioRunId: scenarioRun.id,
       personaId,
       personaName: (scenarioPersona as any).name,
-      personaSnapshot: (scenarioRun as any).scenarioSnapshot ? scenarioPersona : (validatedData.personaSnapshot || {}),
+      personaSnapshot: scenarioPersona,
       mbtiType: mbtiType || null,
       phase,
       mode: validatedData.mode,
@@ -387,8 +394,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
       scenarioId: validatedData.scenarioId,
       scenarioName: validatedData.scenarioName,
       personaId,
-      personaSnapshot: personaRun.personaSnapshot,
-      runtimeScenario: { ...scenarioObj, _runtimeSnapshotBound: !!(scenarioRun as any).scenarioSnapshot },
+      personaSnapshot: learnerPersona(personaRun.personaSnapshot as any),
+      runtimeScenario: { ...learnerScenario(scenarioObj), _runtimeSnapshotBound: !!(scenarioRun as any).scenarioSnapshot },
       activePersonaIndex: personaRun.activePersonaIndex,
       messages: [],
       transcriptProtocol: personaRun.transcriptProtocol,
@@ -447,7 +454,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       ...personaConversations.filter(pc => !oldConvIds.has(pc.id)),
     ];
 
-    res.json(mergedConversations);
+    res.json(mergedConversations.map(learnerRun));
   }));
 
   router.get("/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
@@ -562,9 +569,9 @@ export default function createConversationsRouter(isAuthenticated: any) {
       scenarioId: scenarioRun.scenarioId,
       scenarioName: scenarioRun.scenarioName,
       personaId: personaRun.personaId,
-      runtimeScenario: runtimeScenario && { ...runtimeScenario, _runtimeSnapshotBound: !!boundRun.scenarioSnapshot },
+      runtimeScenario: runtimeScenario && { ...learnerScenario(runtimeScenario), _runtimeSnapshotBound: !!boundRun.scenarioSnapshot },
       currentPersonaId: currentActor?.id ?? null,
-      personaSnapshot: personaRun.personaSnapshot,
+      personaSnapshot: learnerPersona(personaRun.personaSnapshot as any),
       messages,
       transcriptProtocol: personaRun.transcriptProtocol,
       language: runtimeLanguage,
@@ -2091,7 +2098,7 @@ ${userNameLine}
       throw createHttpError(404, "Feedback not found");
     }
 
-    res.json({ ...feedback, status: "completed" });
+    res.json({ ...(isAdminOrOperator ? feedback : learnerRun(feedback)), status: "completed" });
   }));
 
   return router;

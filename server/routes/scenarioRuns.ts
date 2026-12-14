@@ -1,3 +1,4 @@
+import { learnerRun } from '../services/learnerProjection';
 import { Router } from "express";
 import { storage } from "../storage";
 import { fileManager } from "../services/fileManager";
@@ -10,7 +11,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
   router.get("/api/feedbacks", isAuthenticated, asyncHandler(async (req: any, res) => {
     const userId = req.user?.id;
     const feedbacks = await storage.getUserFeedbacks(userId);
-    res.json(feedbacks);
+    res.json(feedbacks.map(learnerRun));
   }));
 
   router.get("/api/scenario-runs", isAuthenticated, asyncHandler(async (req: any, res) => {
@@ -40,7 +41,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
       personaRunsCount: sr.personaRuns?.length || 0,
       personaRuns: sr.personaRuns?.map(pr => ({ id: pr.id, personaId: pr.personaId, status: pr.status, score: pr.score }))
     })));
-    res.json(enrichedRuns);
+    res.json(enrichedRuns.map(learnerRun));
   }));
 
   router.get("/api/scenario-runs/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
@@ -55,7 +56,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
       throw createHttpError(403, "Unauthorized");
     }
 
-    res.json(scenarioRun);
+    res.json(learnerRun(scenarioRun));
   }));
 
   router.post("/api/scenario-runs/:id/complete", isAuthenticated, asyncHandler(async (req: any, res) => {
@@ -76,7 +77,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
       completedAt: new Date()
     });
 
-    res.json({ success: true, scenarioRun: updated });
+    res.json({ success: true, scenarioRun: updated && learnerRun(updated) });
   }));
 
   router.post("/api/scenario-runs/:id/strategy-reflection", isAuthenticated, asyncHandler(async (req: any, res) => {
@@ -146,7 +147,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
       completedAt: new Date()
     });
 
-    res.json({ success: true, scenarioRun: updated, sequenceAnalysis });
+    res.json({ success: true, scenarioRun: updated && learnerRun(updated), sequenceAnalysis });
   }));
 
   router.get("/api/scenario-runs/:id/persona-runs", isAuthenticated, asyncHandler(async (req: any, res) => {
@@ -162,7 +163,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
     }
 
     const personaRuns = await storage.getPersonaRunsByScenarioRun(req.params.id);
-    res.json(personaRuns);
+    res.json(personaRuns.map(learnerRun));
   }));
 
   router.get("/api/dashboard/summary", isAuthenticated, asyncHandler(async (req: any, res) => {

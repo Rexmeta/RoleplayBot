@@ -546,28 +546,13 @@ export async function generateAndSaveFeedback(
     };
   });
 
-  if (!isInsufficientConversation) {
-    const scoreValues = evaluationScores.map(s => s.score);
-    const allSameScore = scoreValues.length > 1 && scoreValues.every(s => s === scoreValues[0]);
-    const isLowConversation =
-      userMessages.length < INSUFFICIENT_CONVERSATION_THRESHOLD_MESSAGES * 2 ||
-      totalUserWords < INSUFFICIENT_CONVERSATION_THRESHOLD_CHARS * 3;
-    if (allSameScore && isLowConversation) {
-      console.log(`⚠️ 동일 점수 감지 (모두 ${scoreValues[0]}점) + 대화량 부족 → 점수 보정`);
-      const correctedScores = [3, 6, 4, 7, 3];
-      evaluationScores.forEach((s, idx) => {
-        s.score = correctedScores[idx % correctedScores.length];
-        if (Array.isArray(feedbackData.scores)) {
-          const existingScoreItem = feedbackData.scores.find((fs: EvaluationScore) => fs.category === s.category);
-          if (existingScoreItem) existingScoreItem.score = s.score;
-        }
-      });
-      if (!feedbackData.summary || !feedbackData.summary.includes('대화 내용이 충분하지 않아')) {
-        feedbackData.summary = '대화 내용이 충분하지 않아 정확한 역량 분석이 어렵습니다. ' + (feedbackData.summary || '');
-      }
-    }
-  }
-
+  // Uniform ratings are valid observations. Never synthesize variation for short runs.
+  const missingEvidence = activeDimensions.some((dim: any) => {
+    const score = Array.isArray(feedbackData.scores)
+      ? feedbackData.scores.find((s: EvaluationScore) => s.category === dim.key)?.score
+      : undefined;
+    return !Number.isFinite(score) || score < (dim.minScore ?? 0) || score > (dim.maxScore ?? 10);
+  });
   const baseVerifiedScore = recalculateOverallScore(evaluationScores);
   // 완성도 패널티는 차원 점수에 반영되지 않으므로 별도 보관된 값을 재적용
   const storedPenalty: number = feedbackData.scoreAdjustments?.completionPenalty ?? 0;
@@ -603,12 +588,13 @@ export async function generateAndSaveFeedback(
           }
         }
       }
-      // Fall back to holistic evaluation scores if no sim scores are available
-      const dimsForPassRule = simDimAvgs.length > 0 ? simDimAvgs : evaluationScores;
+      // Use the same rubric as the saved report. Turn averages only supply
+      // legacy dimensions that are absent from that rubric.
+      const dimsForPassRule = [...evaluationScores, ...simDimAvgs];
       const harnessPassResult = applyPassingRule(verifiedOverallScore, dimsForPassRule, harnessPR);
       feedbackData.harnessPassResult = harnessPassResult;
       console.log(
-        `📊 [passingRule] passed=${harnessPassResult.passed}, required≥${harnessPR.minAverageScore} (actual=${verifiedOverallScore}), failedDims=[${harnessPassResult.failedDimensions.join(',')}], simDimSrc=${simDimAvgs.length > 0 ? 'sim' : 'holistic'}`
+        `📊 [passingRule] passed=${harnessPassResult.passed}, required≥${harnessPR.minAverageScore} (actual=${verifiedOverallScore}), failedDims=[${harnessPassResult.failedDimensions.join(',')}], source=report-first`
       );
     }
   } catch (e) {
@@ -634,7 +620,7 @@ export async function generateAndSaveFeedback(
     voiceMode,
     scenarioTargetTurns: scenarioObj?.targetTurns,
   });
-  const finalReportStatus = determineReportStatus(finalConfidence);
+  const finalReportStatus = missingEvidence ? 'insufficient_data' : determineReportStatus(finalConfidence);
 
   feedbackData.confidence = finalConfidence;
   feedbackData.reportStatus = finalReportStatus;
@@ -645,6 +631,9 @@ export async function generateAndSaveFeedback(
   const savedOverallScore = isInsufficientByConfidence ? null : verifiedOverallScore;
   const savedScores = isInsufficientByConfidence ? [] : evaluationScores;
   if (isInsufficientByConfidence) {
+    delete feedbackData.harnessPassResult;
+    feedbackData.overallScore = null;
+    feedbackData.scores = [];
     feedbackData.insufficientConversation = true;
     console.log(`⚠️ insufficient_data 판정 (신뢰도 기반) → overallScore=null, scores=[] 로 정규화`);
   }

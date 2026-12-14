@@ -1,3 +1,4 @@
+import { learnerTranslation } from '../services/learnerProjection';
 import { Router } from "express";
 import { storage } from "../storage";
 import { isOperatorOrAdmin } from "../middleware/authMiddleware";
@@ -86,16 +87,18 @@ export default function createTranslationsRouter(isAuthenticated: any) {
 
   router.get("/api/scenarios/:scenarioId/translations/:locale", asyncHandler(async (req, res) => {
     const { scenarioId, locale } = req.params;
+    const scenario = await storage.getScenario(scenarioId);
+    if (!scenario?.isPublic || scenario.isDeleted) throw createHttpError(404, "Scenario not found");
     const translation = await storage.getScenarioTranslation(scenarioId, locale);
 
     if (!translation) {
       throw createHttpError(404, "번역을 찾을 수 없습니다");
     }
 
-    res.json(translation);
+    res.json(learnerTranslation(translation));
   }));
 
-  router.get("/api/scenarios/:scenarioId/translations", asyncHandler(async (req, res) => {
+  router.get("/api/scenarios/:scenarioId/translations", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
     const { scenarioId } = req.params;
     const translations = await storage.getScenarioTranslations(scenarioId);
     res.json(translations);

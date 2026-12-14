@@ -1,4 +1,6 @@
-import { Switch, Route, Redirect } from "wouter";
+import { useEffect, useState } from 'react';
+import { safeAuthTarget, solutionLaunch } from '@shared/solutionLaunch';
+import { Switch, Route, Redirect, useSearch, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -43,14 +45,22 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
   return <Component />;
 }
 
-function consumeRedirectAfterAuth(): string {
-  const target = sessionStorage.getItem("redirectAfterAuth");
-  sessionStorage.removeItem("redirectAfterAuth");
-  return target && target.startsWith("/") && !target.startsWith("//") ? target : "/home";
+function AfterAuth() {
+  const search = useSearch();
+  const [target] = useState(() => {
+    const launch = solutionLaunch('/home', search);
+    if (launch) return launch.target;
+    try { return safeAuthTarget(sessionStorage.getItem("redirectAfterAuth")); }
+    catch { return "/home"; }
+  });
+  useEffect(() => { try { sessionStorage.removeItem("redirectAfterAuth"); } catch {} }, []);
+  return <Redirect to={target} replace />;
 }
 
 function ProtectedRouter() {
   const { isAuthenticated, isLoading } = useAuth();
+  const [pathname] = useLocation();
+  const search = useSearch();
 
   // 로딩 중일 때 스피너 표시
   if (isLoading) {
@@ -66,6 +76,8 @@ function ProtectedRouter() {
 
   // 인증되지 않은 사용자 — public routes pass through, all others go to login
   if (!isAuthenticated) {
+    const launch = solutionLaunch(pathname, search);
+    if (launch) return <Redirect to={launch.target.replace('/home?', '/auth?')} replace />;
     return (
       <Switch>
         <Route path="/store" component={StorePage} />
@@ -80,7 +92,7 @@ function ProtectedRouter() {
   // 인증된 사용자는 기존 라우트들로
   return (
     <Switch>
-      <Route path="/auth">{() => <Redirect to={consumeRedirectAfterAuth()} replace />}</Route>
+      <Route path="/auth" component={AfterAuth} />
       <Route path="/" component={Intro} />
       <Route path="/home" component={Home} />
       <Route path="/mypage" component={MyPage} />
