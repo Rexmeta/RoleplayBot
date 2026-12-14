@@ -101,9 +101,9 @@ export default function ScenarioSelector({
   const detailId = detailScenario?.id ?? null;
 
   const { data: scenarios = [], isLoading: scenariosLoading, isError: scenariosError, refetch: refetchScenarios } = useQuery({
-    queryKey: ['/api/scenarios'],
+    queryKey: ['/api/scenarios', 'library', currentLang, user?.id],
     queryFn: async () => {
-      const res = await fetch('/api/scenarios', { credentials: 'include', headers: authHeaders() });
+      const res = await fetch('/api/scenarios?lang='+encodeURIComponent(currentLang), { credentials: 'include', headers: authHeaders() });
       if (!res.ok) throw new Error("Failed to load scenarios");
       const body = await res.json();
       if (!Array.isArray(body)) throw new Error("Invalid scenario list");

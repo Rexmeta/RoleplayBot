@@ -967,16 +967,16 @@ export function applyPassingRule(
     return { passed: true, failedMinScore: false, failedDimensions: [] };
   }
 
-  const failedMinScore = overallScore < passingRule.minAverageScore;
+  const failedMinScore = !Number.isFinite(overallScore) || overallScore < passingRule.minAverageScore || overallScore > 100;
 
   const failedDimensions: string[] = [];
   if (passingRule.requiredDimensions && passingRule.requiredDimensions.length > 0) {
     for (const req of passingRule.requiredDimensions) {
       const dim = dimensionScores.find(s => s.category === req.key);
-      if (!dim) continue;
-      const maxScore = dim.maxScore ?? 10;
-      const scorePct = Math.round((dim.score / maxScore) * 100);
-      if (scorePct < req.minScore) {
+      const maxScore = dim?.maxScore ?? 10;
+      // Thresholds are percentages. Never round a failing observation up to a pass.
+      if (!dim || !Number.isFinite(maxScore) || maxScore <= 0 || !Number.isFinite(dim.score)
+          || dim.score < 0 || dim.score > maxScore || dim.score * 100 < req.minScore * maxScore) {
         failedDimensions.push(req.key);
       }
     }
