@@ -67,21 +67,21 @@ describe('saveVideo — end-to-end filename via mocked storage', () => {
 
   beforeEach(async () => {
     uploadPaths = [];
-    // Keep this mocked-GCS test independent of the workspace's Replit storage environment.
-    vi.stubEnv('REPL_ID', '');
-    vi.stubEnv('PRIVATE_OBJECT_DIR', '');
+    vi.stubEnv('REPL_ID', 'test-repl');
+    vi.stubEnv('PRIVATE_OBJECT_DIR', '/test-bucket/.private');
+    vi.stubEnv('PUBLIC_OBJECT_SEARCH_PATHS', '/test-bucket/public');
 
-    // Stub the storage backend so no real network calls happen.
-    vi.doMock('../../server/services/gcsStorage', () => ({
-      isGCSAvailable: () => true,
-      isCloudRun: () => false,
-      uploadToGCS: async (_buf: Buffer, objectPath: string) => {
-        uploadPaths.push(objectPath);
-        return objectPath;
-      },
-      deleteFromGCS: async () => true,
-      normalizeObjectPath: (p: string) => p,
-      downloadBufferFromGCS: async () => null,
+    // Stub the Replit Object Storage client so no real network calls happen.
+    vi.doMock('../../server/replit_integrations/object_storage', () => ({
+      getObjectStorageClient: () => ({
+        bucket: () => ({
+          file: (objectName: string) => ({
+            save: async () => {
+              uploadPaths.push(objectName);
+            },
+          }),
+        }),
+      }),
     }));
 
     vi.resetModules();

@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from "express";
-import { isGCSAvailable, getSignedUrl, checkFileExists } from "../services/gcsStorage";
+import { ObjectStorageService } from "../replit_integrations/object_storage/objectStorage";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 
 const router = Router();
@@ -12,10 +12,6 @@ const isAuthenticated = async (req: Request, res: Response, next: NextFunction) 
 };
 
 router.get("/signed-url", isAuthenticated, asyncHandler(async (req, res) => {
-  if (!isGCSAvailable()) {
-    throw createHttpError(503, "GCS not available in this environment");
-  }
-
   const objectPath = String(req.query.path || "");
 
   if (!objectPath) {
@@ -31,16 +27,13 @@ router.get("/signed-url", isAuthenticated, asyncHandler(async (req, res) => {
     throw createHttpError(403, "Forbidden path");
   }
 
-  const { url, expiresIn } = await getSignedUrl(objectPath);
-
-  res.json({ url, expiresIn });
+  res.json({
+    url: `/objects?key=${encodeURIComponent(objectPath)}`,
+    expiresIn: 3600,
+  });
 }));
 
 router.get("/exists", isAuthenticated, asyncHandler(async (req, res) => {
-  if (!isGCSAvailable()) {
-    throw createHttpError(503, "GCS not available in this environment");
-  }
-
   const objectPath = String(req.query.path || "");
 
   if (!objectPath || objectPath.includes("..")) {
@@ -52,7 +45,8 @@ router.get("/exists", isAuthenticated, asyncHandler(async (req, res) => {
     throw createHttpError(403, "Forbidden path");
   }
 
-  const exists = await checkFileExists(objectPath);
+  const svc = new ObjectStorageService();
+  const exists = await svc.publicObjectExists(objectPath).catch(() => false);
   res.json({ exists });
 }));
 

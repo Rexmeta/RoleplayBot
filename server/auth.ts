@@ -26,11 +26,6 @@ function isDatabaseError(error: any): boolean {
     return true;
   }
 
-  // Cloud SQL socket errors
-  if (msg.includes('/cloudsql/') || msg.includes('UNIX socket')) {
-    return true;
-  }
-
   // Generic connection-related messages from pg
   if (msg.includes('ECONNREFUSED') || msg.includes('ECONNRESET') || msg.includes('ETIMEDOUT')) {
     return true;

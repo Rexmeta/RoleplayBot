@@ -9,26 +9,7 @@ if (!databaseUrl) {
 function buildPoolConfig(url: string): import('pg').PoolConfig {
   if (!url) return {};
 
-  try {
-    const parsed = new URL(url);
-    const hostParam = parsed.searchParams.get('host');
-
-    if (hostParam && hostParam.startsWith('/cloudsql/')) {
-      console.log(`Using Cloud SQL Unix socket: ${hostParam}`);
-      return {
-        host: hostParam,
-        user: parsed.username,
-        password: parsed.password,
-        database: parsed.pathname.slice(1),
-        ssl: false,
-      };
-    }
-  } catch {
-    // URL parsing failed – fall through to connection-string path
-  }
-
-  const isUnixSocket = url.includes('/cloudsql/');
-  const disableSsl = url.includes('sslmode=disable') || isUnixSocket;
+  const disableSsl = url.includes('sslmode=disable');
 
   return {
     connectionString: url,

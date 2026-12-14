@@ -1,8 +1,8 @@
 /**
  * One-off repair: find `videos/*.webm` objects whose bytes are actually MP4
  * (Veo output stored without transcoding) and re-encode them to real WebM
- * (VP9/Opus), re-uploading to the SAME key on both GCS and Replit Object
- * Storage. No DB changes needed — scenario intro_video_url keys stay valid.
+ * (VP9/Opus), re-uploading to the SAME key on Replit Object Storage.
+ * No DB changes needed — scenario intro_video_url keys stay valid.
  *
  * Run: npx tsx server/scripts/repairMislabeledIntroVideos.ts
  */
@@ -11,12 +11,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import {
-  listGCSFilesMeta,
-  downloadBufferFromGCS,
-  uploadToGCS,
-  isGCSAvailable,
-} from '../services/gcsStorage';
+import { listGCSFiles } from '../services/gcsStorage';
 import { mediaStorage } from '../services/mediaStorage';
 
 const execAsync = promisify(exec);
@@ -43,18 +38,13 @@ async function transcodeToWebM(input: Buffer): Promise<Buffer> {
 }
 
 async function main() {
-  if (!isGCSAvailable()) {
-    console.error('GCS is not available in this environment — aborting.');
-    process.exit(1);
-  }
-
-  const files = await listGCSFilesMeta('videos/');
+  const files = await listGCSFiles('videos/');
   const webmKeys = files.filter(f => f.name.toLowerCase().endsWith('.webm'));
   console.log(`Found ${webmKeys.length} .webm objects under videos/`);
 
   let repaired = 0, ok = 0, failed = 0;
   for (const f of webmKeys) {
-    const buf = await downloadBufferFromGCS(f.name);
+    const buf = await mediaStorage.readImageBuffer(f.name);
     if (!buf) {
       console.warn(`SKIP (download failed): ${f.name}`);
       failed++;
@@ -68,14 +58,7 @@ async function main() {
     try {
       const fixed = await transcodeToWebM(buf);
       if (!isWebM(fixed)) throw new Error('transcode output is not WebM');
-      // Re-upload to the same key on GCS…
-      await uploadToGCS(fixed, f.name, 'video/webm', false);
-      // …and write-through to Replit OS so dev/dual mode also serves the fixed bytes.
-      try {
-        await mediaStorage.saveToFixedPath(fixed, f.name, 'video/webm');
-      } catch (e: any) {
-        console.warn(`  Replit OS write-through failed (GCS fixed): ${e.message}`);
-      }
+      await mediaStorage.saveToFixedPath(fixed, f.name, 'video/webm');
       console.log(`  ✅ fixed: ${f.name} (${buf.length} → ${fixed.length} bytes)`);
       repaired++;
     } catch (e: any) {

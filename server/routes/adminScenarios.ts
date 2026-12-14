@@ -84,26 +84,6 @@ export default function createAdminScenariosRouter(isAuthenticated: any) {
     return { hasAccess: accessibleCategoryIds.includes(scenario.categoryId ?? '') };
   };
 
-  router.post("/api/admin/sync-media-to-gcs", isAuthenticated, asyncHandler(async (req: any, res) => {
-    if (req.user?.role !== 'admin') {
-      throw createHttpError(403, "관리자 권한이 필요합니다");
-    }
-
-    if (!process.env.GCS_BUCKET_NAME) {
-      throw createHttpError(400, "GCS_BUCKET_NAME이 설정되지 않았습니다");
-    }
-
-    console.log(`[Admin] Media sync to GCS triggered by user: ${req.user.email}`);
-
-    const { syncToGCS } = await import("../scripts/syncToGCS");
-    const result = await syncToGCS();
-
-    res.json({
-      message: "미디어 동기화 완료",
-      ...result,
-    });
-  }));
-
   router.post("/api/admin/generate-scenario", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
     const {
       idea,

@@ -1,18 +1,12 @@
 import sharp from 'sharp';
-import { isGCSAvailable, uploadToGCS, deleteFromGCS, normalizeObjectPath, isCloudRun, downloadBufferFromGCS } from './gcsStorage';
+import { normalizeObjectPath } from './gcsStorage';
 
 let ObjectStorageService: any = null;
 let objectStorage: any = null;
 
 async function initReplitObjectStorage() {
-  // CRITICAL: Never initialize Replit Object Storage on Cloud Run
-  if (isCloudRun()) {
-    console.error('[MediaStorage] BLOCKED: Attempted to initialize Replit Object Storage on Cloud Run');
-    return null;
-  }
-  
   if (objectStorage) return objectStorage;
-  
+
   try {
     const module = await import('../replit_integrations/object_storage');
     ObjectStorageService = module.ObjectStorageService;
@@ -24,24 +18,9 @@ async function initReplitObjectStorage() {
   }
 }
 
-function getStorageType(): 'gcs' | 'replit' | 'dual' | 'none' {
-  const gcsAvailable = isGCSAvailable();
-  const replitAvailable = !!process.env.REPL_ID && !!process.env.PRIVATE_OBJECT_DIR && !isCloudRun();
-
-  if (gcsAvailable && replitAvailable) {
-    return 'dual';
-  }
-  if (gcsAvailable) {
-    return 'gcs';
-  }
-  if (isCloudRun()) {
-    console.error('[MediaStorage] Cloud Run detected but GCS not available. Check GCS_BUCKET_NAME.');
-    return 'none';
-  }
-  if (replitAvailable) {
-    return 'replit';
-  }
-  return 'none';
+function getStorageType(): 'replit' | 'none' {
+  const replitAvailable = !!process.env.REPL_ID && !!process.env.PRIVATE_OBJECT_DIR;
+  return replitAvailable ? 'replit' : 'none';
 }
 
 const IMAGE_CONFIG = {
@@ -90,42 +69,13 @@ export class MediaStorageService {
   ): Promise<string> {
     const storageType = getStorageType();
 
-    if (storageType === 'dual') {
-      const results = await Promise.allSettled([
-        this.uploadToReplitOS(buffer, objectPath, contentType),
-        uploadToGCS(buffer, objectPath, contentType, false),
-      ]);
-
-      const replitResult = results[0];
-      const gcsResult = results[1];
-
-      if (replitResult.status === 'rejected') {
-        console.error(`[MediaStorage] Replit OS upload failed (GCS succeeded): ${replitResult.reason}`);
-      }
-      if (gcsResult.status === 'rejected') {
-        console.error(`[MediaStorage] GCS upload failed (Replit OS succeeded): ${gcsResult.reason}`);
-      }
-
-      if (replitResult.status === 'rejected' && gcsResult.status === 'rejected') {
-        throw new Error(`Both storage backends failed. Replit: ${replitResult.reason}, GCS: ${gcsResult.reason}`);
-      }
-
-      console.log(`📁 듀얼 라이팅 완료: ${objectPath} (Replit: ${replitResult.status}, GCS: ${gcsResult.status})`);
-      return objectPath;
-    }
-
-    if (storageType === 'gcs') {
-      return await uploadToGCS(buffer, objectPath, contentType, false);
-    }
-
     if (storageType === 'replit') {
       await this.uploadToReplitOS(buffer, objectPath, contentType);
       return objectPath;
     }
 
     throw new Error(
-      'No storage backend available. Set GCS_BUCKET_NAME for Google Cloud Storage, ' +
-      'or run on Replit with Object Storage configured.'
+      'No storage backend available. Configure Replit Object Storage (PRIVATE_OBJECT_DIR / PUBLIC_OBJECT_SEARCH_PATHS).'
     );
   }
 
@@ -369,7 +319,7 @@ export class MediaStorageService {
     }
 
     try {
-      if (storageType === 'dual' || storageType === 'replit') {
+      if (storageType === 'replit') {
         const storage = await initReplitObjectStorage();
         if (storage) {
           const file = await storage.searchPublicObject(key);
@@ -378,14 +328,7 @@ export class MediaStorageService {
             return buffer;
           }
         }
-        if (storageType === 'dual') {
-          return await downloadBufferFromGCS(key);
-        }
         return null;
-      }
-
-      if (storageType === 'gcs') {
-        return await downloadBufferFromGCS(key);
       }
     } catch (error) {
       console.error(`[MediaStorage] Failed to read image buffer: ${key} (original: ${objectKey})`, error);
@@ -425,28 +368,6 @@ export class MediaStorageService {
     }
 
     try {
-      if (storageType === 'dual') {
-        const results = await Promise.allSettled([
-          (async () => {
-            const storage = await initReplitObjectStorage();
-            if (storage) {
-              const file = await storage.searchPublicObject(normalizedPath!);
-              if (file) { await file.delete(); return true; }
-            }
-            return false;
-          })(),
-          deleteFromGCS(normalizedPath),
-        ]);
-        console.log(`🗑️ 듀얼 삭제: ${normalizedPath} (Replit: ${results[0].status}, GCS: ${results[1].status})`);
-        return true;
-      }
-
-      if (storageType === 'gcs') {
-        await deleteFromGCS(normalizedPath);
-        console.log(`🗑️ GCS 파일 삭제 완료: ${normalizedPath}`);
-        return true;
-      }
-
       if (storageType === 'replit') {
         const storage = await initReplitObjectStorage();
         if (storage) {

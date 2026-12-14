@@ -922,31 +922,8 @@ SELECT
 WHERE NOT EXISTS (SELECT 1 FROM "evaluation_dimensions" WHERE "id" = 'dim-strategic-comm');
 `;
 
-/**
- * Build pg Pool config – handles Cloud SQL Unix socket URLs.
- * See storage.ts for detailed explanation.
- */
 function buildPoolConfig(url: string): import('pg').PoolConfig {
-  try {
-    const parsed = new URL(url);
-    const hostParam = parsed.searchParams.get('host');
-
-    if (hostParam && hostParam.startsWith('/cloudsql/')) {
-      console.log(`[migrate] Using Cloud SQL Unix socket: ${hostParam}`);
-      return {
-        host: hostParam,
-        user: parsed.username,
-        password: parsed.password,
-        database: parsed.pathname.slice(1),
-        ssl: false,
-      };
-    }
-  } catch {
-    // fall through
-  }
-
-  const isUnixSocket = url.includes('/cloudsql/');
-  const disableSsl = url.includes('sslmode=disable') || isUnixSocket;
+  const disableSsl = url.includes('sslmode=disable');
 
   return {
     connectionString: url,

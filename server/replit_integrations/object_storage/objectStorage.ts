@@ -14,12 +14,6 @@ const SIDECAR_HEALTH_CHECK_INTERVAL_MS = 30_000;
 const SIDECAR_OPERATION_TIMEOUT_MS = 10_000;
 const SIDECAR_MAX_RETRIES = 2;
 
-function isCloudRunEnv(): boolean {
-  const hasKService = !!process.env.K_SERVICE || !!process.env.K_REVISION;
-  const isReplit = !!process.env.REPL_ID;
-  return hasKService && !isReplit;
-}
-
 let objectStorageClient: Storage | null = null;
 let sidecarAvailable: boolean | null = null;
 let lastHealthCheck = 0;
@@ -53,7 +47,6 @@ async function checkSidecarHealth(): Promise<boolean> {
 }
 
 export async function isSidecarAvailable(): Promise<boolean> {
-  if (isCloudRunEnv()) return false;
   return checkSidecarHealth();
 }
 
@@ -64,14 +57,6 @@ export function resetSidecarStatus(): void {
 }
 
 function getObjectStorageClient(): Storage {
-  if (isCloudRunEnv()) {
-    throw new Error(
-      "Replit Object Storage is not available on Cloud Run. " +
-      "Use GCS (Google Cloud Storage) directly instead. " +
-      "Set GCS_BUCKET_NAME environment variable."
-    );
-  }
-  
   if (!objectStorageClient) {
     objectStorageClient = new Storage({
       credentials: {
@@ -156,15 +141,7 @@ async function withRetry<T>(
 }
 
 export class ObjectStorageService {
-  constructor() {
-    if (isCloudRunEnv()) {
-      console.error('[ObjectStorageService] BLOCKED: Cannot use Replit Object Storage on Cloud Run');
-      throw new Error(
-        "ObjectStorageService is not available on Cloud Run. " +
-        "Use GCS storage functions from gcsStorage.ts instead."
-      );
-    }
-  }
+  constructor() {}
 
   getPublicObjectSearchPaths(): Array<string> {
     const pathsStr = process.env.PUBLIC_OBJECT_SEARCH_PATHS || "";

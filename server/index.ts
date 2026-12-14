@@ -604,10 +604,7 @@ async function initializeApp() {
     initError = `Could not connect to database after ${DB_MAX_RETRIES} attempts`;
     recordStep('database_connect', 'error', initError);
     console.error(`FATAL: ${initError}`);
-    console.error('Check: 1) DATABASE_URL secret value  2) Cloud SQL Auth Proxy (--add-cloudsql-instances)  3) Cloud SQL instance status');
-    // Do NOT mark as ready — the startup probe will fail and Cloud Run
-    // will restart the container. This avoids serving requests that will
-    // always fail with "cannot connect to database".
+    console.error('Check: 1) DATABASE_URL secret value  2) PostgreSQL database availability');
     return;
   }
 
