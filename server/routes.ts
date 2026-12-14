@@ -38,6 +38,7 @@ import createPersonaUserScenesRouter from "./routes/personaUserScenes";
 import createSimulationRouter from "./routes/simulation";
 import agentApiRouter from "./routes/agentApi";
 import { agentPlayPageRouter, agentPlayApiRouter } from "./routes/agentPlay";
+import { lmsPlayPageRouter, lmsPublicRouter, lmsAdminRouter } from "./routes/lms";
 import adminAgentKeysRouter from "./routes/adminAgentKeys";
 import { integrationRouter, adminIntegrationRouter } from "./routes/integrationDevelopers";
 import createSubscriptionsRouter from "./routes/subscriptions";
@@ -356,6 +357,10 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use('/play', agentPlayPageRouter);
   app.use('/api/v1/agent/play', agentPlayApiRouter);
   app.use('/api/v1/agent', agentApiRouter);
+  // LMS integration routes (LTI 1.3 OIDC/JWKS/AGS + SCORM 1.2/2004 + embedded LMS player)
+  app.use('/lms-play', lmsPlayPageRouter);
+  app.use('/api/lms', lmsPublicRouter);
+  app.use('/api/admin/lms', lmsAdminRouter);
   // Admin routes for API key management (JWT + admin/operator required)
   app.use('/api/admin/agent-keys', isAuthenticated, adminAgentKeysRouter);
   app.use('/api/integration', isAuthenticated, integrationRouter);

@@ -36,6 +36,7 @@ import PersonaSceneDetailPage from "@/pages/PersonaSceneDetailPage";
 import HRAnalytics from "@/pages/HRAnalytics";
 import GuestDemoPage from "@/pages/GuestDemoPage";
 import PlayPage from "@/pages/PlayPage";
+import LmsPlayPage from "@/pages/LmsPlayPage";
 
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
   const { user } = useAuth();
@@ -133,6 +134,7 @@ function App() {
           <Switch>
             <Route path="/guest-demo" component={GuestDemoPage} />
             <Route path="/play/:token" component={PlayPage} />
+            <Route path="/lms-play/:token" component={LmsPlayPage} />
             <Route component={ProtectedRouter} />
           </Switch>
         </TooltipProvider>

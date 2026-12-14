@@ -2409,6 +2409,129 @@ export async function runMigrations(): Promise<void> {
         console.warn('⚠️ Failed to drop mbti_personas model_video_override column:', err);
       }
 
+      // LMS integration tables (LTI 1.3 + SCORM 1.2 / 2004)
+      try {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS "lms_lti_platforms" (
+            "id" varchar PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
+            "name" varchar(120) NOT NULL,
+            "issuer" text NOT NULL,
+            "client_id" varchar(255) NOT NULL,
+            "deployment_id" varchar(255),
+            "auth_login_url" text NOT NULL,
+            "auth_token_url" text NOT NULL,
+            "jwks_url" text NOT NULL,
+            "organization_id" varchar,
+            "default_scenario_id" varchar,
+            "default_persona_id" varchar,
+            "passing_score" integer NOT NULL DEFAULT 70,
+            "allowed_origins" text[] NOT NULL DEFAULT '{}'::text[],
+            "is_active" boolean NOT NULL DEFAULT true,
+            "created_by" varchar REFERENCES "users"("id") ON DELETE SET NULL,
+            "created_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updated_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS "uq_lms_lti_platforms_issuer_client"
+            ON "lms_lti_platforms"("issuer", "client_id");
+          CREATE INDEX IF NOT EXISTS "idx_lms_lti_platforms_active"
+            ON "lms_lti_platforms"("is_active");
+
+          CREATE TABLE IF NOT EXISTS "lms_lti_keys" (
+            "kid" varchar(64) PRIMARY KEY NOT NULL,
+            "public_jwk" jsonb NOT NULL,
+            "private_key_pem" text NOT NULL,
+            "is_active" boolean NOT NULL DEFAULT true,
+            "created_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+
+          CREATE TABLE IF NOT EXISTS "lms_lti_nonces" (
+            "state" varchar(128) PRIMARY KEY NOT NULL,
+            "nonce" varchar(128) NOT NULL,
+            "platform_id" varchar NOT NULL REFERENCES "lms_lti_platforms"("id") ON DELETE CASCADE,
+            "target_link_uri" text,
+            "consumed_at" timestamp,
+            "expires_at" timestamp NOT NULL,
+            "created_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE INDEX IF NOT EXISTS "idx_lms_lti_nonces_expires"
+            ON "lms_lti_nonces"("expires_at");
+
+          CREATE TABLE IF NOT EXISTS "lms_scorm_packages" (
+            "id" varchar PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
+            "name" varchar(160) NOT NULL,
+            "scenario_id" varchar NOT NULL,
+            "persona_id" varchar,
+            "scorm_version" varchar(20) NOT NULL DEFAULT '1.2',
+            "passing_score" integer NOT NULL DEFAULT 70,
+            "language" varchar(16) NOT NULL DEFAULT 'ko',
+            "difficulty" integer NOT NULL DEFAULT 2,
+            "launch_secret" varchar(128) NOT NULL,
+            "allowed_origins" text[] NOT NULL DEFAULT '{}'::text[],
+            "organization_id" varchar,
+            "is_active" boolean NOT NULL DEFAULT true,
+            "created_by" varchar REFERENCES "users"("id") ON DELETE SET NULL,
+            "created_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updated_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE INDEX IF NOT EXISTS "idx_lms_scorm_packages_scenario"
+            ON "lms_scorm_packages"("scenario_id");
+          CREATE INDEX IF NOT EXISTS "idx_lms_scorm_packages_active"
+            ON "lms_scorm_packages"("is_active");
+
+          CREATE TABLE IF NOT EXISTS "lms_launches" (
+            "id" varchar PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
+            "protocol" varchar(20) NOT NULL,
+            "platform_id" varchar REFERENCES "lms_lti_platforms"("id") ON DELETE SET NULL,
+            "scorm_package_id" varchar REFERENCES "lms_scorm_packages"("id") ON DELETE SET NULL,
+            "scenario_id" varchar NOT NULL,
+            "persona_id" varchar NOT NULL,
+            "scenario_run_id" varchar NOT NULL,
+            "persona_run_id" varchar NOT NULL,
+            "user_id" varchar NOT NULL,
+            "launch_token_hash" varchar(64) NOT NULL,
+            "launch_token_redeemed_at" timestamp,
+            "access_token_hash" varchar(64),
+            "access_expires_at" timestamp NOT NULL,
+            "lms_user_id" varchar(255),
+            "lms_user_name" varchar(255),
+            "lms_user_email" varchar(255),
+            "lms_context_id" varchar(255),
+            "lms_resource_link_id" varchar(255),
+            "ags_line_item_url" text,
+            "ags_scopes" text[] NOT NULL DEFAULT '{}'::text[],
+            "language" varchar(16) NOT NULL DEFAULT 'ko',
+            "passing_score" integer NOT NULL DEFAULT 70,
+            "allowed_origins" text[] NOT NULL DEFAULT '{}'::text[],
+            "status" varchar(20) NOT NULL DEFAULT 'active',
+            "score_raw" integer,
+            "score_max" integer NOT NULL DEFAULT 100,
+            "passed" boolean,
+            "feedback_summary" text,
+            "passback_status" varchar(24) NOT NULL DEFAULT 'pending',
+            "passback_error" text,
+            "passback_attempts" integer NOT NULL DEFAULT 0,
+            "passback_sent_at" timestamp,
+            "created_at" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "completed_at" timestamp
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS "uq_lms_launches_persona_run"
+            ON "lms_launches"("persona_run_id");
+          CREATE INDEX IF NOT EXISTS "idx_lms_launches_launch_token"
+            ON "lms_launches"("launch_token_hash");
+          CREATE INDEX IF NOT EXISTS "idx_lms_launches_access_token"
+            ON "lms_launches"("access_token_hash");
+          CREATE INDEX IF NOT EXISTS "idx_lms_launches_platform"
+            ON "lms_launches"("platform_id");
+          CREATE INDEX IF NOT EXISTS "idx_lms_launches_scorm_pkg"
+            ON "lms_launches"("scorm_package_id");
+          CREATE INDEX IF NOT EXISTS "idx_lms_launches_created"
+            ON "lms_launches"("created_at");
+        `);
+        console.log('✅ LMS integration tables created/verified');
+      } catch (err) {
+        console.warn('⚠️ Failed to create LMS integration tables:', err);
+      }
+
       console.log('✅ Database migrations completed successfully');
     } finally {
       client.release();

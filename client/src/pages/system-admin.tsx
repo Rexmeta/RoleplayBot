@@ -49,6 +49,7 @@ import { LanguageManager } from "@/components/LanguageManager";
 import { HierarchyTreeManager } from "@/components/HierarchyTreeManager";
 import { AgentKeyManager } from "@/components/admin/AgentKeyManager";
 import { IntegrationDeveloperManager } from "@/components/admin/IntegrationDeveloperManager";
+import { LmsIntegrationManager } from "@/components/admin/LmsIntegrationManager";
 import { PlansBillingTab } from "@/components/admin/PlansBillingTab";
 import { StorePackManager } from "@/components/admin/StorePackManager";
 import { DefaultIntroVideoManager } from "@/components/admin/DefaultIntroVideoManager";
@@ -1112,6 +1113,7 @@ export default function SystemAdminPage() {
     { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: "조직별 Agent API 키 발급 현황과 사용량을 조회합니다.", group: "연동", icon: KeyRound },
     { id: "agent-api", label: t('systemAdmin.tabs.agentApi'), description: "Agent API 키를 발급, 회수하고 설정합니다. 키 원문은 발급 직후 한 번만 표시됩니다.", group: "연동", icon: Key },
     { id: "integration-developers", label: t('systemAdmin.tabs.integrationDevelopers', '연동 신청'), description: "외부 서비스 담당자의 연동 신청을 승인하고 사용할 시나리오와 키 한도를 정합니다.", group: "연동", icon: UserCog },
+    { id: "lms", label: t('systemAdmin.tabs.lms', 'LMS 연동 (LTI / SCORM)'), description: "LTI 1.3 플랫폼을 등록하거나 SCORM 1.2/2004 패키지를 내려받아 모든 LMS에 AI 역할극 훈련과 실시간 점수 연동을 구성합니다.", group: "연동", icon: Database },
     { id: "billing", label: t('systemAdmin.tabs.billing', '결제'), description: "요금제와 결제 정책을 관리합니다. 각 작업은 확인 후 개별 실행됩니다.", group: "수익", icon: CreditCard },
     { id: "store", label: t('systemAdmin.tabs.store', '스토어'), description: "스토어 판매 팩을 관리합니다.", group: "수익", icon: ShoppingBag },
   ];
@@ -2453,6 +2455,10 @@ export default function SystemAdminPage() {
 
           <WorkspacePanel id="integration-developers">
             <IntegrationDeveloperManager />
+          </WorkspacePanel>
+
+          <WorkspacePanel id="lms">
+            <LmsIntegrationManager />
           </WorkspacePanel>
 
           <WorkspacePanel id="billing">

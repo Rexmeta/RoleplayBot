@@ -5,6 +5,7 @@ import { generateAndSaveFeedback, performStrategicAnalysis } from "../routes/rou
 import { randomUUID } from "crypto";
 import { dispatchWebhook } from "./webhookDelivery";
 import { buildGameResult } from "./agentGameResult";
+import { recordLmsFeedbackAndPassback } from "./lms/lmsLaunchSession";
 import { listRecognitionEvidence, prepareRecognitionConversation } from './voice/recognitionEvidence';
 import { recognitionResolved, recognitionRevision, RecognitionPendingError } from './voice/recognitionPolicy';
 import { readLedgerFeedbackInput } from "./conversationLedger/feedbackBinding";
@@ -394,6 +395,17 @@ async function runStrategicPostProcessing(
         { deliveryId: `feedback_${token}` },
       );
       if (!delivered) throw new Error("agent_feedback_webhook_delivery_failed");
+    }
+    const lmsReport = feedbackReport ?? await db.select().from(feedbacks)
+      .where(eq(feedbacks.personaRunId, input.conversationId)).limit(1)
+      .then((rows: any[]) => rows[0] ?? null);
+    if (lmsReport) {
+      await recordLmsFeedbackAndPassback(input.conversationId, {
+        overallScore: Number(lmsReport.overallScore ?? 0),
+        summary: lmsReport.summary ?? lmsReport.overallFeedback ?? "",
+      }).catch((err) => {
+        console.warn("[LMS] Failed to record/passback LMS feedback:", err instanceof Error ? err.message : err);
+      });
     }
     // 외부 연결은 종합 점수·코멘트만 전달하므로 전략 분석(전체 리포트 후처리)은 생략한다.
     if (input.completionContext?.kind !== "agent") await performStrategicAnalysis(

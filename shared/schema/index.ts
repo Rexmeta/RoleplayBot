@@ -15,3 +15,4 @@ export * from "./contentx";
 export * from "./cultureMap";
 export * from "./personaAvatar";
 export * from "./integrationDevelopers";
+export * from "./lms";

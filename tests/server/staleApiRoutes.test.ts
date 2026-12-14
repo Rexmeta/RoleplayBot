@@ -89,6 +89,8 @@ const SERVER_FILES_RELATIVE: Array<{ file: string; prefix: string }> = [
   { file: "server/routes/store.ts",            prefix: "/api/store" },
   { file: "server/routes/integrationDevelopers.ts", prefix: "/api/integration" },
   { file: "server/routes/integrationDevelopers.ts", prefix: "/api/admin/integration-developers" },
+  { file: "server/routes/lms.ts",              prefix: "/api/lms" },
+  { file: "server/routes/lms.ts",              prefix: "/api/admin/lms" },
   { file: "server/routes/agentApi.ts",         prefix: "/api/v1/agent" },
   { file: "server/routes/agentPlay.ts",        prefix: "/api/v1/agent/play" },
   { file: "server/routes/avatarVoiceTest.ts",  prefix: "/api/live-avatar/voice-test" },
