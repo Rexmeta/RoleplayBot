@@ -11,6 +11,7 @@
     "check": "tsc",
     "db:push": "drizzle-kit push",
     "validate:scenarios": "tsx scripts/validateScenarios.ts",
+    "validate:solution-catalog": "tsx scripts/validateSolutionCatalog.ts",
     "test": "npx vitest run",
     "test:server": "npx vitest run tests/server",
     "test:client": "npx vitest run tests/client",
