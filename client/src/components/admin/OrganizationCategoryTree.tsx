@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ContentEditorRegion, EditorDialog, EditorGroup, Field, submitWith, type EditorSectionDef } from '@/components/admin/contentEditor';
+import { AdminListFilterBar, ContentEditorRegion, EditorDialog, EditorGroup, Field, submitWith, type EditorSectionDef } from '@/components/admin/contentEditor';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
@@ -297,6 +297,32 @@ export function OrganizationCategoryTree() {
     return categories.filter(cat => cat.organizationId === orgId);
   };
 
+  // 조직/카테고리 검색·필터 상태
+  const [treeSearch, setTreeSearch] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = useState('all');
+
+  const filteredOrganizations = useMemo(() => {
+    const q = treeSearch.trim().toLowerCase();
+    return organizations.filter((org) => {
+      if (companyFilter !== 'all' && org.companyId !== companyFilter) return false;
+      if (activeFilter === 'active' && !org.isActive) return false;
+      if (activeFilter === 'inactive' && org.isActive) return false;
+      if (!q) return true;
+
+      const orgHaystack = [org.name, org.code, org.description, org.company?.name]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (orgHaystack.includes(q)) return true;
+
+      const orgCats = categories.filter((c) => c.organizationId === org.id);
+      return orgCats.some((c) =>
+        [c.name, c.description].filter(Boolean).join(' ').toLowerCase().includes(q),
+      );
+    });
+  }, [organizations, categories, treeSearch, companyFilter, activeFilter]);
+
   const isLoading = orgsLoading || categoriesLoading;
 
   if (isLoading) {
@@ -332,7 +358,47 @@ export function OrganizationCategoryTree() {
           </Button>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {organizations.length > 0 && (
+          <AdminListFilterBar
+            testId="org-tree-filter-bar"
+            search={treeSearch}
+            onSearchChange={setTreeSearch}
+            searchPlaceholder="조직명, 코드, 설명 또는 하위 카테고리 검색..."
+            totalCount={organizations.length}
+            filteredCount={filteredOrganizations.length}
+            unitLabel="개 조직"
+            extraSummary={<span>전체 카테고리 <strong className="font-semibold text-slate-800">{categories.length}</strong>개</span>}
+            filters={[
+              ...(isAdmin && companies.length > 0
+                ? [{
+                    id: 'company',
+                    label: '회사',
+                    value: companyFilter,
+                    onChange: setCompanyFilter,
+                    widthClassName: 'w-[160px]',
+                    options: [
+                      { value: 'all', label: '전체 회사' },
+                      ...companies.map((c) => ({ value: c.id, label: c.name })),
+                    ],
+                  }]
+                : []),
+              {
+                id: 'active',
+                label: '상태',
+                value: activeFilter,
+                onChange: setActiveFilter,
+                widthClassName: 'w-[130px]',
+                options: [
+                  { value: 'all', label: '전체 상태' },
+                  { value: 'active', label: '활성' },
+                  { value: 'inactive', label: '비활성' },
+                ],
+              },
+            ]}
+          />
+        )}
+
         {organizations.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Building2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
@@ -341,11 +407,33 @@ export function OrganizationCategoryTree() {
               <p className="text-sm mt-2">{t('orgCategoryTree.emptyHint', '"조직 추가" 버튼을 클릭하여 첫 번째 조직을 생성하세요.')}</p>
             )}
           </div>
+        ) : filteredOrganizations.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center">
+            <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 조직·카테고리가 없습니다.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                setTreeSearch('');
+                setCompanyFilter('all');
+                setActiveFilter('all');
+              }}
+            >
+              필터 초기화
+            </Button>
+          </div>
         ) : (
           <div className="space-y-2">
-            {organizations.map((org) => {
-              const orgCategories = getCategoriesForOrg(org.id);
-              const isExpanded = expandedOrgs.has(org.id);
+            {filteredOrganizations.map((org) => {
+              const allOrgCategories = getCategoriesForOrg(org.id);
+              const q = treeSearch.trim().toLowerCase();
+              const orgSelfMatches = !q || [org.name, org.code, org.description, org.company?.name].filter(Boolean).join(' ').toLowerCase().includes(q);
+              const orgCategories = q && !orgSelfMatches
+                ? allOrgCategories.filter((c) => [c.name, c.description].filter(Boolean).join(' ').toLowerCase().includes(q))
+                : allOrgCategories;
+              const isExpanded = (!!q && !orgSelfMatches) || expandedOrgs.has(org.id);
 
               return (
                 <Collapsible key={org.id} open={isExpanded} onOpenChange={() => toggleOrg(org.id)}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { AlertTriangle, BarChart3, Plus, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
 import { scenarioOverrideDataSchema, type ScenarioOverrideData } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
@@ -65,6 +65,7 @@ export function ScenarioOverrideManager() {
   const [weightValue, setWeightValue] = useState("");
   const [filterOrg, setFilterOrg] = useState("");
   const [filterScenario, setFilterScenario] = useState("");
+  const [filterSearch, setFilterSearch] = useState("");
 
   const optionsQuery = useQuery<Options>({ queryKey: ["/api/admin/scenario-overrides/options"] });
   const orgs = optionsQuery.data?.organizations ?? [];
@@ -281,6 +282,28 @@ export function ScenarioOverrideManager() {
   const reportRows = reportQuery.data ?? [];
   const orgMap = useMemo(() => Object.fromEntries(orgs.map(item => [item.id, item])), [orgs]);
   const scenarioMap = useMemo(() => Object.fromEntries(scenarios.map(item => [item.id, item.title])), [scenarios]);
+  const filteredReportRows = useMemo(() => {
+    const q = filterSearch.trim().toLowerCase();
+    if (!q) return reportRows;
+    return reportRows.filter((row) => {
+      const orgLabel = orgMap[row.organizationId] ? hierarchy(orgMap[row.organizationId]) : row.organizationId;
+      const scenarioTitle = scenarioMap[row.scenarioId] ?? row.scenarioId;
+      const data = row.override ?? blank;
+      const haystack = [
+        orgLabel,
+        scenarioTitle,
+        ...Object.keys(data.terminology ?? {}),
+        ...Object.values(data.terminology ?? {}),
+        ...(data.policyConstraints ?? []),
+        ...(data.forbiddenPhrases ?? []),
+        ...(data.customIncidents ?? []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [reportRows, filterSearch, orgMap, scenarioMap]);
   const baseSum = preview?.dimensions.reduce((sum, item) => sum + item.baseWeight, 0) ?? 0;
 
   return (
@@ -298,6 +321,28 @@ export function ScenarioOverrideManager() {
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><BarChart3 className="h-4 w-4" />적용 현황</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap items-end gap-3">
+                <label className="min-w-[200px] flex-1 text-xs text-muted-foreground">검색
+                  <div className="relative mt-1">
+                    <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={filterSearch}
+                      onChange={(e) => setFilterSearch(e.target.value)}
+                      placeholder="조직명, 시나리오, 용어/제약 검색..."
+                      className="pl-9 pr-8"
+                      data-testid="override-filter-search"
+                    />
+                    {filterSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setFilterSearch("")}
+                        aria-label="검색어 지우기"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </label>
                 <label className="min-w-[180px] flex-1 text-xs text-muted-foreground">회사 / 조직
                   <Select value={filterOrg || "all"} onValueChange={value => setFilterOrg(value === "all" ? "" : value)}>
                     <SelectTrigger><SelectValue placeholder="전체 조직" /></SelectTrigger><SelectContent><SelectItem value="all">전체 조직</SelectItem>{orgs.map(item => <SelectItem key={item.id} value={item.id}>{hierarchy(item)}</SelectItem>)}</SelectContent>
@@ -308,15 +353,22 @@ export function ScenarioOverrideManager() {
                     <SelectTrigger><SelectValue placeholder="전체 시나리오" /></SelectTrigger><SelectContent><SelectItem value="all">전체 시나리오</SelectItem>{scenarios.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent>
                   </Select>
                 </label>
-                {(filterOrg || filterScenario) && <Button variant="ghost" size="sm" onClick={() => { setFilterOrg(""); setFilterScenario(""); }}>필터 초기화</Button>}
+                {(filterOrg || filterScenario || filterSearch) && <Button variant="ghost" size="sm" onClick={() => { setFilterOrg(""); setFilterScenario(""); setFilterSearch(""); }}>필터 초기화</Button>}
               </div>
+              {!reportQuery.isLoading && !reportQuery.isError && (
+                <p className="text-xs text-muted-foreground">
+                  {filterOrg || filterScenario || filterSearch
+                    ? `검색 결과 ${filteredReportRows.length} / ${reportRows.length}개`
+                    : `전체 ${reportRows.length}개`}
+                </p>
+              )}
               {reportQuery.isLoading ? <div className="h-20 animate-pulse rounded bg-muted" /> :
                 reportQuery.isError ? <Alert variant="destructive"><AlertDescription>현황을 불러오지 못했습니다. {readError(reportQuery.error)} <Button size="sm" variant="outline" onClick={() => reportQuery.refetch()}>다시 시도</Button></AlertDescription></Alert> :
-                reportRows.length === 0 ? <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                  {filterOrg || filterScenario ? "선택한 조건에 해당하는 설정이 없습니다." : "등록된 조직 Override가 없습니다."}
-                  {!filterOrg && !filterScenario && <p className="mt-2 text-xs">과거에 저장된 빈 설정은 기존 목록 조회가 호환되는지 확인이 필요합니다.</p>}
+                filteredReportRows.length === 0 ? <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  {filterOrg || filterScenario || filterSearch ? "선택한 조건에 해당하는 설정이 없습니다." : "등록된 조직 Override가 없습니다."}
+                  {!filterOrg && !filterScenario && !filterSearch && <p className="mt-2 text-xs">과거에 저장된 빈 설정은 기존 목록 조회가 호환되는지 확인이 필요합니다.</p>}
                 </div> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>회사 / 조직</TableHead><TableHead>시나리오</TableHead><TableHead>설정 수</TableHead><TableHead>최종 수정</TableHead></TableRow></TableHeader><TableBody>
-                  {reportRows.map(row => {
+                  {filteredReportRows.map(row => {
                     const data = row.override ?? blank;
                     const count = Object.keys(data.terminology ?? {}).length + (data.policyConstraints?.length ?? 0) + (data.forbiddenPhrases?.length ?? 0) + Object.keys(data.evaluationWeights ?? {}).length + (data.customIncidents?.length ?? 0);
                     return (

@@ -51,6 +51,7 @@ import { EditorGroup, Field, FieldGrid, ToggleRow, AdvancedDisclosure, AiGenerat
 import { ConversationLengthGroup } from './scenarioEditor/ConversationLengthGroup';
 import { PersonaMediaPreview, PersonaPortrait, type ScenarioPersonaMedia } from './scenarioEditor/PersonaMediaPreview';
 import { ScenarioEditor, ScenarioEditorRegion, useScenarioEditorNavigation, revealScenarioEditorTarget } from './scenarioEditor/ScenarioEditor';
+import { AdminListFilterBar } from './contentEditor';
 
 interface ScenarioPersona {
   id: string;
@@ -619,6 +620,67 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     staleTime: 1000 * 60 * 5,
   });
   const validationMap = useMemo(() => validationData ?? {}, [validationData]);
+
+  // 시나리오 목록 검색·필터 상태
+  const [scenarioSearch, setScenarioSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [difficultyFilter, setDifficultyFilter] = useState('all');
+  const [visibilityFilter, setVisibilityFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const categoryNameById = useMemo(
+    () => new Map((categories ?? []).map((c: any) => [String(c.id), c.name as string])),
+    [categories],
+  );
+
+  const filteredScenarios = useMemo(() => {
+    const list = scenarios ?? [];
+    const q = scenarioSearch.trim().toLowerCase();
+    return list.filter((scenario) => {
+      if (categoryFilter !== 'all') {
+        const catId = (scenario as any).categoryId ? String((scenario as any).categoryId) : '__none__';
+        if (catId !== categoryFilter) return false;
+      }
+      if (difficultyFilter !== 'all') {
+        if (String(scenario.difficulty ?? '') !== difficultyFilter) return false;
+      }
+      if (visibilityFilter === 'public' && !(scenario as any).isPublic) return false;
+      if (visibilityFilter === 'private' && (scenario as any).isPublic) return false;
+      if (visibilityFilter === 'demo' && !(scenario as any).isDemo) return false;
+      if (visibilityFilter === 'store' && !(scenario as any).storeListed) return false;
+
+      if (statusFilter !== 'all') {
+        const stats = statsMap.get(String(scenario.id));
+        const used = !!stats && stats.completionCount > 0;
+        const validation = validationMap[String(scenario.id)];
+        if (statusFilter === 'used' && !used) return false;
+        if (statusFilter === 'unused' && used) return false;
+        if (statusFilter === 'issues' && !(validation && (validation.hasFatalErrors || validation.score < 80))) return false;
+        if (statusFilter === 'agent' && !scenario.authoredByAgent) return false;
+      }
+
+      if (q) {
+        const catName = (scenario as any).categoryId ? (categoryNameById.get(String((scenario as any).categoryId)) ?? '') : '';
+        const personaText = (scenario.personas ?? [])
+          .map((p: any) => (typeof p === 'string' ? p : [p.name, p.department, p.position, p.mbti].filter(Boolean).join(' ')))
+          .join(' ');
+        const haystack = [
+          scenario.title,
+          scenario.description,
+          (scenario as any).theme,
+          (scenario as any).industry,
+          ...(scenario.skills ?? []),
+          catName,
+          personaText,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [scenarios, scenarioSearch, categoryFilter, difficultyFilter, visibilityFilter, statusFilter, statsMap, validationMap, categoryNameById]);
 
   // 편집 중인 시나리오의 이슈를 섹션 ID 기준으로 집계 (SectionIssueIcon 용)
   const issuesBySectionId = useMemo(() => {
@@ -3591,9 +3653,75 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         </Dialog>
       </div>
 
+      {/* 시나리오 검색 및 필터 */}
+      <AdminListFilterBar
+        testId="scenario-filter-bar"
+        search={scenarioSearch}
+        onSearchChange={setScenarioSearch}
+        searchPlaceholder="시나리오 제목, 설명, 테마, 업종, 역량, 페르소나 검색..."
+        totalCount={scenarios?.length ?? 0}
+        filteredCount={filteredScenarios.length}
+        filters={[
+          {
+            id: 'category',
+            label: '카테고리',
+            value: categoryFilter,
+            onChange: setCategoryFilter,
+            widthClassName: 'w-[165px]',
+            options: [
+              { value: 'all', label: '전체 카테고리' },
+              { value: '__none__', label: '카테고리 미지정' },
+              ...(categories ?? []).map((cat: any) => ({ value: String(cat.id), label: cat.name })),
+            ],
+          },
+          {
+            id: 'difficulty',
+            label: '난이도',
+            value: difficultyFilter,
+            onChange: setDifficultyFilter,
+            widthClassName: 'w-[130px]',
+            options: [
+              { value: 'all', label: '전체 난이도' },
+              { value: '1', label: 'Lv.1 입문' },
+              { value: '2', label: 'Lv.2 기본' },
+              { value: '3', label: 'Lv.3 도전' },
+              { value: '4', label: 'Lv.4 극한' },
+            ],
+          },
+          {
+            id: 'visibility',
+            label: '공개 범위',
+            value: visibilityFilter,
+            onChange: setVisibilityFilter,
+            widthClassName: 'w-[140px]',
+            options: [
+              { value: 'all', label: '전체 공개범위' },
+              { value: 'public', label: '공개' },
+              { value: 'private', label: '비공개' },
+              { value: 'demo', label: '게스트 데모' },
+              { value: 'store', label: '스토어 등록' },
+            ],
+          },
+          {
+            id: 'status',
+            label: '활용/품질',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            widthClassName: 'w-[145px]',
+            options: [
+              { value: 'all', label: '전체 상태' },
+              { value: 'used', label: '사용됨' },
+              { value: 'unused', label: '미사용' },
+              { value: 'issues', label: '품질 점검 필요' },
+              { value: 'agent', label: '에이전트 작성' },
+            ],
+          },
+        ]}
+      />
+
       {/* 시나리오 목록 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
-        {scenarios?.map((scenario) => {
+        {filteredScenarios.map((scenario) => {
           const completeness = getCompleteness(scenario);
           const stats = statsMap.get(String(scenario.id));
           const unused = isUnused(String(scenario.id));
@@ -3964,6 +4092,27 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
           );
         })}
       </div>
+
+      {(scenarios?.length ?? 0) > 0 && filteredScenarios.length === 0 && (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center">
+          <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 시나리오가 없습니다.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              setScenarioSearch('');
+              setCategoryFilter('all');
+              setDifficultyFilter('all');
+              setVisibilityFilter('all');
+              setStatusFilter('all');
+            }}
+          >
+            필터 초기화
+          </Button>
+        </div>
+      )}
 
       {scenarios?.length === 0 && (
         <div className="text-center py-12">

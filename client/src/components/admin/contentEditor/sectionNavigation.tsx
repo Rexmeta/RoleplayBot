@@ -7,7 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
  * and the page-level AdminWorkspace. One implementation of: grouped sidebar, mobile chips,
  * previous/next pager, leave confirmation and beforeunload guard.
  */
-export type SectionDef = { id: string; label: string; description: string; group: string; icon: typeof FileText };
+export type SectionDef = { id: string; label: string; description: string; group: string; icon: typeof FileText; count?: number };
 
 /** When set, buttons behave as ARIA tabs controlling `${idPrefix}-panel-${id}`. */
 export type SectionTabsConfig = { idPrefix: string; testIdPrefix?: string };
@@ -30,7 +30,18 @@ function SectionButton({ section, active, onSelect, tabs, mobile, disabled }: {
     aria-controls={tabs ? sectionPanelId(tabs.idPrefix, section.id) : undefined}
     tabIndex={tabs ? (active ? 0 : -1) : undefined}
     data-testid={tabs?.testIdPrefix !== undefined ? `${mobile ? 'mobile-' : ''}${tabs.testIdPrefix}${section.id}` : undefined}
-    onClick={() => onSelect(section.id)}><Icon size={16} aria-hidden="true" /><span>{section.label}</span></button>;
+    onClick={() => onSelect(section.id)}>
+      <Icon size={16} aria-hidden="true" className="shrink-0" />
+      <span className="truncate">{section.label}</span>
+      {typeof section.count === 'number' && (
+        <span
+          className="scenario-editor-nav-count"
+          data-testid={`section-count-${mobile ? 'mobile-' : ''}${section.id}`}
+        >
+          {section.count}
+        </span>
+      )}
+    </button>;
 }
 
 /** Arrow/Home/End roving navigation between section buttons. */

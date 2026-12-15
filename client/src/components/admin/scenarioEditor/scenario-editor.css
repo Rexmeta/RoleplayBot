@@ -29,6 +29,10 @@
 .scenario-editor-nav button, .scenario-editor-mobile button { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14px; text-align: left; color: var(--editor-muted); transition: background .15s; }
 .scenario-editor-nav button:hover { background: #f0eeea; }
 .scenario-editor-nav [aria-current="page"] { color: var(--editor-ink); font-weight: 650; background: var(--editor-sheet); box-shadow: inset 3px 0 0 var(--editor-sky), 0 1px 2px #18232f0a; }
+.scenario-editor-nav-count { margin-left: auto; flex-shrink: 0; min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.5; text-align: center; background: #edeae4; color: #59616d; font-variant-numeric: tabular-nums; }
+.scenario-editor-nav [aria-current="page"] .scenario-editor-nav-count { background: #e6f2f9; color: #126b9a; }
+.scenario-editor-mobile .scenario-editor-nav-count { margin-left: 2px; min-width: 18px; padding: 0 6px; font-size: 10px; }
+.scenario-editor-mobile [aria-current="page"] .scenario-editor-nav-count { background: #ffffffb3; color: #126b9a; }
 .scenario-editor-mobile { display: none; }
 .scenario-editor-main { min-width: 0; }
 .scenario-editor-heading { margin-bottom: 24px; }

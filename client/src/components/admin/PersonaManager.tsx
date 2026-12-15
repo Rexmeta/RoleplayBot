@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 import { MoreVertical, RefreshCw, Languages, Download, Upload, Wand2 } from 'lucide-react';
 import { PersonaEditor, PersonaEditorRegion } from './personaEditor/PersonaEditor';
 import { AiGenerateButton, EditorGroup, Field, FieldGrid, ToggleRow } from './contentEditor/EditorPrimitives';
+import { AdminListFilterBar } from './contentEditor';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PersonaTranslationEditor } from './PersonaTranslationEditor';
 import { PersonaAvatarSettings, type PersonaAvatarMode, type PersonaLiveAvatar } from './PersonaAvatarSettings';
@@ -503,6 +504,12 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     queryFn: () => fetch('/api/admin/personas').then(res => res.json())
   });
 
+  // 페르소나 목록 검색·필터 상태
+  const [personaSearch, setPersonaSearch] = useState('');
+  const [mbtiFilter, setMbtiFilter] = useState('all');
+  const [avatarModeFilter, setAvatarModeFilter] = useState('all');
+  const [personaUsageFilter, setPersonaUsageFilter] = useState('all');
+
   const { data: videoAvatarAccess } = useQuery<{ operatorEnabled: boolean }>({
     queryKey: ['/api/settings/video-avatar-access'],
     staleTime: 1000 * 60,
@@ -553,6 +560,54 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     
     return usage;
   };
+
+  const mbtiOptions = useMemo(() => {
+    const set = new Set<string>();
+    (personas as MBTIPersona[]).forEach((p) => {
+      if (p.mbti) set.add(p.mbti.toUpperCase());
+    });
+    return Array.from(set).sort();
+  }, [personas]);
+
+  const filteredPersonas = useMemo(() => {
+    const list = personas as MBTIPersona[];
+    const q = personaSearch.trim().toLowerCase();
+    return list.filter((persona) => {
+      if (mbtiFilter !== 'all' && (persona.mbti || '').toUpperCase() !== mbtiFilter) {
+        return false;
+      }
+      if (avatarModeFilter !== 'all') {
+        const effectiveMode =
+          persona.avatarMode ||
+          (persona.liveAvatar ? 'live' : (persona as any).videos?.enabled ? 'video' : 'image');
+        if (effectiveMode !== avatarModeFilter) return false;
+      }
+      if (personaUsageFilter !== 'all') {
+        const used = getPersonaUsageInScenarios(persona.id).length > 0;
+        if (personaUsageFilter === 'used' && !used) return false;
+        if (personaUsageFilter === 'unused' && used) return false;
+        if (personaUsageFilter === 'freeChat' && !(persona as any).freeChatAvailable) return false;
+        if (personaUsageFilter === 'store' && !(persona as any).storeListed) return false;
+        if (personaUsageFilter === 'agent' && !persona.authoredByAgent) return false;
+      }
+      if (q) {
+        const haystack = [
+          persona.id,
+          persona.name,
+          persona.mbti,
+          persona.communication_style,
+          persona.motivation,
+          ...(persona.personality_traits ?? []),
+          ...(persona.fears ?? []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [personas, scenarios, personaSearch, mbtiFilter, avatarModeFilter, personaUsageFilter]);
 
   const createMutation = useMutation({
     mutationFn: async (personaData: MBTIPersonaFormData) => {
@@ -1960,8 +2015,58 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         </Dialog>
       </div>
 
+      <AdminListFilterBar
+        testId="persona-filter-bar"
+        search={personaSearch}
+        onSearchChange={setPersonaSearch}
+        searchPlaceholder="페르소나 ID, 이름, MBTI, 성격 특성, 소통 스타일 검색..."
+        totalCount={personas.length}
+        filteredCount={filteredPersonas.length}
+        filters={[
+          {
+            id: 'mbti',
+            label: 'MBTI',
+            value: mbtiFilter,
+            onChange: setMbtiFilter,
+            widthClassName: 'w-[130px]',
+            options: [
+              { value: 'all', label: '전체 MBTI' },
+              ...mbtiOptions.map((m) => ({ value: m, label: m })),
+            ],
+          },
+          {
+            id: 'avatar',
+            label: '아바타 모드',
+            value: avatarModeFilter,
+            onChange: setAvatarModeFilter,
+            widthClassName: 'w-[145px]',
+            options: [
+              { value: 'all', label: '전체 아바타' },
+              { value: 'image', label: '이미지' },
+              { value: 'video', label: '비디오 클립' },
+              { value: 'live', label: '라이브 아바타' },
+            ],
+          },
+          {
+            id: 'usage',
+            label: '활용 상태',
+            value: personaUsageFilter,
+            onChange: setPersonaUsageFilter,
+            widthClassName: 'w-[145px]',
+            options: [
+              { value: 'all', label: '전체 상태' },
+              { value: 'used', label: '시나리오 사용중' },
+              { value: 'unused', label: '미사용' },
+              { value: 'freeChat', label: '자유대화 허용' },
+              { value: 'store', label: '스토어 등록' },
+              { value: 'agent', label: '에이전트 작성' },
+            ],
+          },
+        ]}
+      />
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {personas.map((persona: MBTIPersona) => {
+        {filteredPersonas.map((persona: MBTIPersona) => {
           const scenarioUsage = getPersonaUsageInScenarios(persona.id);
 
           const maleNeutralKey = persona.images?.male?.expressions?.['중립']
@@ -2339,6 +2444,26 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
           );
         })}
       </div>
+
+      {personas?.length > 0 && filteredPersonas.length === 0 && (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center">
+          <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 페르소나가 없습니다.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              setPersonaSearch('');
+              setMbtiFilter('all');
+              setAvatarModeFilter('all');
+              setPersonaUsageFilter('all');
+            }}
+          >
+            필터 초기화
+          </Button>
+        </div>
+      )}
 
       {personas?.length === 0 && (
         <div className="text-center py-12">

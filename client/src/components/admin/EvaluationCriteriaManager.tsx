@@ -1,4 +1,4 @@
-import { useState, Fragment } from "react";
+import { useState, useMemo, Fragment } from "react";
 import { useDefaultSourceLocale } from "@/lib/localeUtils";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Plus, Edit, Trash2, Star, Check, Copy, Settings, Target, Brain, Eye, AlertCircle, Languages, GitBranch, History, CheckCircle, XCircle, Archive, ClockIcon, Lock, ArrowLeftRight, UserCheck, LayoutTemplate, FlaskConical, BarChart2, Info, Bot, Download } from "lucide-react";
 import { CriteriaSetEditor, DimensionEditor } from "./evaluationEditor/CriteriaEditors";
+import { AdminListFilterBar } from "./contentEditor";
 import { getIconComponent, type ScoringRubric } from "./evaluationEditor/shared";
 import { CriteriaSetFewShotTab } from "./CriteriaSetFewShotTab";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -619,6 +620,41 @@ export function EvaluationCriteriaManager() {
     return op?.name || operatorId;
   };
 
+  // 평가기준 목록 검색·필터 상태
+  const [criteriaSearch, setCriteriaSearch] = useState('');
+  const [criteriaStatusFilter, setCriteriaStatusFilter] = useState('all');
+  const [criteriaCategoryFilter, setCriteriaCategoryFilter] = useState('all');
+  const [criteriaStateFilter, setCriteriaStateFilter] = useState('all');
+
+  const filteredCriteriaSets = useMemo(() => {
+    const q = criteriaSearch.trim().toLowerCase();
+    return criteriaSets.filter((set) => {
+      if (criteriaStatusFilter !== 'all') {
+        const effectiveStatus = set.status || 'approved';
+        if (effectiveStatus !== criteriaStatusFilter) return false;
+      }
+      if (criteriaCategoryFilter !== 'all') {
+        const catId = set.categoryId ? String(set.categoryId) : '__none__';
+        if (catId !== criteriaCategoryFilter) return false;
+      }
+      if (criteriaStateFilter === 'default' && !set.isDefault) return false;
+      if (criteriaStateFilter === 'active' && !set.isActive) return false;
+      if (criteriaStateFilter === 'inactive' && set.isActive) return false;
+      if (criteriaStateFilter === 'agent' && !set.authoredByAgent) return false;
+
+      if (q) {
+        const catName = getCategoryName(set.categoryId) ?? '';
+        const opName = getOperatorName(set.ownerOperatorId) ?? '';
+        const haystack = [set.name, set.description, catName, opName]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [criteriaSets, criteriaSearch, criteriaStatusFilter, criteriaCategoryFilter, criteriaStateFilter, categories, operators]);
+
   const handleOpenTransferDialog = (set: EvaluationCriteriaSet) => {
     setSetToTransfer(set);
     setTransferTargetOperatorId(set.ownerOperatorId || '');
@@ -687,8 +723,79 @@ export function EvaluationCriteriaManager() {
           </CardContent>
         </Card>
       ) : (
-        <Accordion type="multiple" className="space-y-4">
-          {criteriaSets.map((set) => (
+        <>
+          <AdminListFilterBar
+            testId="criteria-filter-bar"
+            search={criteriaSearch}
+            onSearchChange={setCriteriaSearch}
+            searchPlaceholder="평가 기준 이름, 설명, 카테고리, 담당자 검색..."
+            totalCount={criteriaSets.length}
+            filteredCount={filteredCriteriaSets.length}
+            filters={[
+              {
+                id: 'status',
+                label: '승인 상태',
+                value: criteriaStatusFilter,
+                onChange: setCriteriaStatusFilter,
+                widthClassName: 'w-[135px]',
+                options: [
+                  { value: 'all', label: '전체 승인상태' },
+                  { value: 'approved', label: '승인됨' },
+                  { value: 'review', label: '검토중' },
+                  { value: 'draft', label: '초안' },
+                  { value: 'archived', label: '보관됨' },
+                ],
+              },
+              {
+                id: 'category',
+                label: '카테고리',
+                value: criteriaCategoryFilter,
+                onChange: setCriteriaCategoryFilter,
+                widthClassName: 'w-[160px]',
+                options: [
+                  { value: 'all', label: '전체 카테고리' },
+                  { value: '__none__', label: '공통 (미지정)' },
+                  ...categories.map((cat) => ({ value: String(cat.id), label: cat.name })),
+                ],
+              },
+              {
+                id: 'state',
+                label: '속성',
+                value: criteriaStateFilter,
+                onChange: setCriteriaStateFilter,
+                widthClassName: 'w-[140px]',
+                options: [
+                  { value: 'all', label: '전체 속성' },
+                  { value: 'default', label: '기본 세트' },
+                  { value: 'active', label: '활성' },
+                  { value: 'inactive', label: '비활성' },
+                  { value: 'agent', label: '에이전트 작성' },
+                ],
+              },
+            ]}
+          />
+
+          {filteredCriteriaSets.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center">
+              <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 평가 기준이 없습니다.</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  setCriteriaSearch('');
+                  setCriteriaStatusFilter('all');
+                  setCriteriaCategoryFilter('all');
+                  setCriteriaStateFilter('all');
+                }}
+              >
+                필터 초기화
+              </Button>
+            </div>
+          ) : (
+            <Accordion type="multiple" className="space-y-4">
+              {filteredCriteriaSets.map((set) => (
             <AccordionItem key={set.id} value={set.id} className="border rounded-lg">
               <AccordionTrigger className="px-4 hover:no-underline">
                 <div className="flex items-center gap-3 w-full">
@@ -749,7 +856,9 @@ export function EvaluationCriteriaManager() {
               </AccordionContent>
             </AccordionItem>
           ))}
-        </Accordion>
+            </Accordion>
+          )}
+        </>
       )}
 
       <Dialog open={isCreateDialogOpen || isEditDialogOpen} onOpenChange={(open) => { if (!open) { setIsCreateDialogOpen(false); setIsEditDialogOpen(false); } }}>
