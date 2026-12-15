@@ -1,0 +1,25 @@
+.story{max-width:1120px;color:#102445;margin:clamp(32px,5vw,72px) auto;font:inherit}
+.story nav{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #c6d6e9}
+.story nav a{font-weight:700;text-align:center;text-decoration:none;color:#134cbb;padding:16px 3px;font-size:clamp(12px,1.6vw,18px);border-bottom:3px solid transparent}
+.story nav a:is(:focus-visible,:hover){border-color:#195cf5;background:#f0f6ff}
+.story nav small{display:block;margin-top:5px}
+.story section{display:grid;grid-template-columns:1fr 1.6fr;gap:30px;align-items:start;padding:clamp(30px,5vw,64px) 0;scroll-margin-top:110px;border-bottom:1px solid #dbe5f0}
+.story section>header{position:static;background:none;border:0;display:block;height:auto;padding:0}
+.story header span{color:#1356ce;letter-spacing:.07em;font-size:13px;font-weight:700;text-transform:uppercase}
+.story h2{margin:10px 0 0;font-size:clamp(26px,3.2vw,42px);line-height:1.14;letter-spacing:-.035em}
+.story section>p,.story ol{margin:0;line-height:1.7;font-size:clamp(17px,1.5vw,21px);word-break:normal;overflow-wrap:anywhere}
+.story ol{padding-inline-start:1.3em;list-style:decimal}
+.story li+li{margin-top:14px}
+.story li::marker{color:#195cf5;font-weight:bold}
+.story figure{background:#0a1e41;color:white;border-radius:22px;padding:clamp(20px,4vw,40px);margin:0}
+.story figcaption{color:#ffda94;font-weight:650;font-size:14px}
+.story h3{color:white;font-size:clamp(19px,2vw,25px);margin:12px 0 24px;line-height:1.4}
+.row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:baseline;margin:18px 0}
+.row strong{font-size:24px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row small{color:#c5dafc;font-size:14px}
+.row>div{grid-column:1/-1;background:#274263}
+.row>div,.row>div>div{height:9px;border-radius:10px}
+.row>div>div{background:#a0bbde}
+.row+.row>div>div{background:#5bd4ff}
+.story figure p{font-size:14px;color:#c5dafc;line-height:1.6;margin:14px 0 0}
+@media(max-width:740px){.story section{grid-template-columns:1fr;gap:18px}.story nav small{font-size:11px}.story nav a{overflow-wrap:anywhere}.row strong{font-size:20px}}

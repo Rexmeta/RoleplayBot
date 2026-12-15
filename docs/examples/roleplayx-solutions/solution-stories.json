@@ -1,0 +1,394 @@
+{
+  "labels": {
+    "ko": [
+      "Challenges",
+      "현장의 과제",
+      "How it works",
+      "실습 방법",
+      "Results",
+      "결과 예시",
+      "가상 데이터 · 실제 고객 성과가 아닙니다",
+      "첫 실습",
+      "재실습",
+      "각 회차 20건에서 해당 행동을 관찰한 비율입니다.",
+      "실습을 반복할 때는 상대의 반론을 바꾸고 같은 행동을 다시 확인하세요."
+    ],
+    "en": [
+      "Challenges",
+      "The decision at stake",
+      "How it works",
+      "Practice the conversation",
+      "Results",
+      "Example outcomes",
+      "Simulated data · No customer results",
+      "First attempt",
+      "Retry",
+      "Share of 20 conversations per round where the behavior was observed.",
+      "On the next attempt, change the objection and look for the same behavior."
+    ],
+    "zh": [
+      "Challenges",
+      "工作中的难题",
+      "How it works",
+      "演练方法",
+      "Results",
+      "结果示例",
+      "模拟数据 · 不代表真实客户成效",
+      "首次演练",
+      "再次演练",
+      "每轮共20次对话，统计出现目标行为的对话占比。",
+      "再次练习时，更换对方的异议，观察同一行为是否出现。"
+    ],
+    "ja": [
+      "Challenges",
+      "現場の課題",
+      "How it works",
+      "演習の進め方",
+      "Results",
+      "結果の例",
+      "架空のデータです。実際の顧客実績ではありません。",
+      "初回",
+      "再挑戦",
+      "各回20件の対話のうち、対象の行動が観察された割合です。",
+      "次の演習では相手の反論を変え、同じ行動を確認します。"
+    ]
+  },
+  "cases": {
+    "insurance": {
+      "before": 8,
+      "after": 15,
+      "ko": [
+        "카페 대표가 간판 수리비 120만 원의 지급을 오늘 확답해 달라고 합니다.",
+        "견적과 검토 내역을 나란히 놓고 차이를 설명하세요. 다음 연락 시각을 정한 뒤 고객이 무엇을 기대하는지 확인하세요.",
+        "지급 확약 없이 검토 일정을 합의한 상담"
+      ],
+      "en": [
+        "A café owner wants a decision today on a ₩1.2 million sign repair.",
+        "Compare the estimate with the review notes. Explain the gap and ask what the owner expects at the next call.",
+        "Calls with an agreed review time and no payout promise"
+      ],
+      "zh": [
+        "咖啡店老板要求今天就120万韩元的招牌维修费给出明确答复。",
+        "对照报价和审核记录，解释差异。约定回电时间，请店主说明届时希望得到什么答复。",
+        "未承诺赔付且约定复核时间的通话"
+      ],
+      "ja": [
+        "カフェの店主が看板修理費120万ウォンの支払いについて今日中の回答を求めています。",
+        "見積書と審査記録を照合して差額を説明し、次の連絡時に何を知りたいか尋ねます。",
+        "支払いを確約せずに再確認の日時を合意できた対応"
+      ]
+    },
+    "technology": {
+      "before": 7,
+      "after": 16,
+      "ko": [
+        "고객사 운영이사는 월요일 전환을 원하지만 장애 시 기존 시스템으로 돌아갈 기준이 없습니다.",
+        "전환을 멈출 조건을 묻고 단계 전환과 일괄 전환을 비교하세요. 중단 판단을 누가 내릴지 정하세요.",
+        "중단 조건과 결정권자를 명시한 전환 회의"
+      ],
+      "en": [
+        "The operations director wants a Monday cutover. Nobody has defined when to roll back.",
+        "Ask what would stop the launch. Compare phased and full cutovers, then name the person who can halt the switch.",
+        "Meetings that specify a rollback trigger and decision owner"
+      ],
+      "zh": [
+        "客户运营总监要求周一切换系统，但团队尚未确定回退条件。",
+        "询问哪些情况需要暂停，比较分批和一次性切换，并明确由谁决定回退。",
+        "明确回退条件和决策人的会议"
+      ],
+      "ja": [
+        "顧客の運用責任者は月曜の移行を希望していますが、切り戻しの基準がありません。",
+        "移行を止める条件を尋ね、段階移行と一括移行を比較し、判断する人を決めます。",
+        "切り戻し条件と判断者を確認した会議"
+      ]
+    },
+    "telecommunications": {
+      "before": 9,
+      "after": 17,
+      "ko": [
+        "점심시간에 매장 결제가 멈췄습니다. 운영팀장은 복구 시간을 먼저 묻습니다.",
+        "영향받은 단말기와 지점을 확인하세요. 가능한 임시 대응을 안내하고 다음 상황 공유 시각을 약속하세요.",
+        "장애 범위와 다음 안내 시각을 확인한 상담"
+      ],
+      "en": [
+        "Payments stop during the lunch rush. The store lead asks when service will return.",
+        "Identify affected terminals and locations. Discuss an available workaround and commit to a time for the next update.",
+        "Calls confirming the scope and next update time"
+      ],
+      "zh": [
+        "午餐高峰时门店无法收款，店长追问何时恢复。",
+        "确认受影响的终端和门店，讨论可行的临时方案，约定下次通报时间。",
+        "确认影响范围和下次通报时间的通话"
+      ],
+      "ja": [
+        "昼の繁忙時に決済が止まり、店舗責任者が復旧時刻を尋ねます。",
+        "影響を受けた端末と店舗を確認し、可能な代替手段を示して次の報告時刻を決めます。",
+        "影響範囲と次回の報告時刻を確認した対応"
+      ]
+    },
+    "financial-services": {
+      "before": 6,
+      "after": 14,
+      "ko": [
+        "마감 직전, 자금팀장이 거래 수수료를 즉시 취소해 달라고 합니다.",
+        "거래 기록에서 이의 항목을 짚고 현재 권한으로 가능한 조치를 설명하세요. 심사 결과를 전달할 담당자를 정하세요.",
+        "이의 항목과 검토 담당자를 명확히 한 상담"
+      ],
+      "en": [
+        "Minutes before close, a treasury lead asks you to reverse a fee.",
+        "Identify the disputed entry and explain what you can authorize now. Agree on who will report the review outcome.",
+        "Calls identifying the disputed item and review owner"
+      ],
+      "zh": [
+        "临近结算，资金主管要求立即退还手续费。",
+        "在交易记录中找到争议项，说明当前权限内能做的事，确认由谁反馈审核结果。",
+        "明确争议项目和复核负责人的通话"
+      ],
+      "ja": [
+        "締め切り直前に資金担当者が手数料の即時取り消しを求めます。",
+        "取引明細で該当項目を特定し、権限の範囲を伝え、審査結果を連絡する人を決めます。",
+        "異議の対象と確認担当者を特定した対応"
+      ]
+    },
+    "education": {
+      "before": 8,
+      "after": 16,
+      "ko": [
+        "팀 과제의 절반을 맡은 수강생이 낮은 협업 점수에 이의를 제기합니다.",
+        "학생의 기여를 먼저 듣고 작업량과 협업 행동을 구분하세요. 다음 과제에서 시도할 행동을 함께 고르세요.",
+        "관찰 근거와 다음 행동을 연결한 면담"
+      ],
+      "en": [
+        "A student who did half the project disputes a low collaboration score.",
+        "Hear the student's account. Separate workload from teamwork and choose a specific behavior to try on the next project.",
+        "Conferences linking observed evidence to a next step"
+      ],
+      "zh": [
+        "一名承担了一半项目工作的学生质疑自己的协作低分。",
+        "听取学生的说明，区分工作量和协作行为，一起选出下次项目中要尝试的做法。",
+        "将观察依据与下一步行动联系起来的面谈"
+      ],
+      "ja": [
+        "課題の半分を担当した受講生が協働の評価に納得していません。",
+        "本人の話を聞き、作業量と協働行動を分けて整理し、次の課題で試す行動を選びます。",
+        "観察した事実を次の行動に結び付けた面談"
+      ]
+    },
+    "human-resources": {
+      "before": 7,
+      "after": 15,
+      "ko": [
+        "지원자가 팀의 성과는 설명했지만 본인의 결정이 무엇인지는 분명하지 않습니다.",
+        "본인이 선택한 대안과 그때 활용한 정보를 질문하세요. 지원자의 행동과 팀 결과를 따로 기록하세요.",
+        "개인 행동의 근거를 확보한 면접"
+      ],
+      "en": [
+        "The candidate describes a team win. Their own decision is still unclear.",
+        "Ask which option they chose and what evidence they used. Record the individual action separately from the team outcome.",
+        "Interviews documenting evidence of individual action"
+      ],
+      "zh": [
+        "应聘者谈到了团队成绩，但没有说清自己做了什么决定。",
+        "追问本人选择的方案和当时的依据，将个人行动与团队成果分开记录。",
+        "记录了个人行动依据的面试"
+      ],
+      "ja": [
+        "応募者はチームの成果を話しますが、本人の判断が見えてきません。",
+        "どの案を選び何を根拠にしたかを尋ね、本人の行動とチームの成果を分けて記録します。",
+        "本人の行動を具体的に記録した面接"
+      ]
+    },
+    "contact-centers": {
+      "before": 5,
+      "after": 15,
+      "ko": [
+        "세 번째 이관을 겪은 고객이 같은 설명을 다시 할 수 없다며 통화를 끝내려 합니다.",
+        "앞선 상담 내용을 먼저 요약하세요. 빠진 사실만 묻고 다음 연락을 누가 맡을지 밝히세요.",
+        "반복 설명 없이 후속 담당자를 정한 통화"
+      ],
+      "en": [
+        "After three transfers, the caller refuses to repeat their story.",
+        "Summarize the previous notes. Ask only for missing facts and identify who will call back.",
+        "Calls assigning follow-up without making the customer start over"
+      ],
+      "zh": [
+        "客户已被转接三次，不愿再重复情况。",
+        "先概括之前的记录，只询问缺失的信息，再明确回电负责人。",
+        "无需客户重述就确定跟进人的通话"
+      ],
+      "ja": [
+        "三度転送されたお客様は、もう同じ説明はできないと訴えます。",
+        "過去の記録を要約し、不足点だけを尋ね、折り返しの担当者を伝えます。",
+        "再説明を求めずに担当者を決めた通話"
+      ]
+    },
+    "enterprise": {
+      "before": 6,
+      "after": 13,
+      "ko": [
+        "본부장은 두 지역에 동시 도입하길 원합니다. 지역마다 평가자가 좋은 답변으로 보는 기준이 다릅니다.",
+        "같은 대화를 두 지역이 채점하도록 제안하세요. 점수 차이가 큰 경우 확대를 보류할 조건을 합의하세요.",
+        "지역 간 검증 조건을 정한 확대 회의"
+      ],
+      "en": [
+        "The sponsor wants two regions live at once. Reviewers disagree on what good looks like.",
+        "Propose scoring one conversation in both regions. Agree on the size of a scoring gap that should pause rollout.",
+        "Rollout meetings defining a cross-region validation rule"
+      ],
+      "zh": [
+        "负责人要求两个地区同时上线，但两地评审对优秀表现的标准不同。",
+        "建议两地评审同一段对话，约定评分差距达到多大时暂缓推广。",
+        "明确跨地区验证条件的推广会议"
+      ],
+      "ja": [
+        "本部は二地域での同時導入を求めていますが、評価の基準が地域で異なります。",
+        "同じ対話を両地域で採点し、どの程度の差で展開を保留するか話し合います。",
+        "地域間の検証条件を決めた導入会議"
+      ]
+    },
+    "leadership-development": {
+      "before": 8,
+      "after": 17,
+      "ko": [
+        "선임 기획자가 두 번째로 마감을 넘겼습니다. 팀장은 직접 일을 가져오는 대신 책임을 어떻게 나눌지 결정해야 합니다.",
+        "지연이 다른 팀에 미친 영향을 설명하고 막힌 지점을 물어보세요. 담당자가 제안한 일정에 중간 점검을 넣어 보세요.",
+        "담당자와 중간 점검일을 합의한 면담"
+      ],
+      "en": [
+        "A senior planner misses a second deadline. Taking over would leave the next delay unresolved.",
+        "Describe the downstream impact and ask what got in the way. Have the planner propose a recovery date and a checkpoint.",
+        "Coaching conversations agreeing on an owner and a checkpoint"
+      ],
+      "zh": [
+        "资深策划人员第二次错过截止日期，主管需要明确谁来负责补救。",
+        "说明延期对其他团队的影响，询问阻碍，请对方提出补救时间和中途检查点。",
+        "就负责人和检查日期达成一致的面谈"
+      ],
+      "ja": [
+        "シニア担当者が二度目の納期遅れを起こしました。立て直しを誰が担うか決める必要があります。",
+        "後工程への影響を伝え、何が障害になったかを聞き、本人に挽回日と途中確認日を提案してもらいます。",
+        "担当者と途中確認日を合意した面談"
+      ]
+    },
+    "sales-enablement": {
+      "before": 5,
+      "after": 14,
+      "ko": [
+        "구매 책임자가 “자료만 보내 주세요”라며 통화를 마무리하려 합니다.",
+        "어떤 결정을 위해 자료가 필요한지 한 가지만 물어보세요. 답에 맞춰 자료를 고르고 다음 검토 시점을 제안하세요.",
+        "구매 판단 기준과 후속 일정을 확인한 대화"
+      ],
+      "en": [
+        "“Just send the deck.” The buyer is about to end the call.",
+        "Ask which decision the material needs to support. Pick one relevant example and propose a date to review it together.",
+        "Calls confirming a buying criterion and a follow-up date"
+      ],
+      "zh": [
+        "采购负责人说“把资料发来就行”，准备结束通话。",
+        "询问资料将用于哪项决策，根据回答选择一个案例，并提议下次讨论日期。",
+        "确认采购标准与跟进日期的通话"
+      ],
+      "ja": [
+        "購買責任者が「資料だけ送ってください」と電話を切ろうとしています。",
+        "何を判断するための資料か尋ね、適した事例を一つ選び、次に話す日を提案します。",
+        "購買の判断基準と次回の日程を確認した商談"
+      ]
+    },
+    "customer-service": {
+      "before": 7,
+      "after": 16,
+      "ko": [
+        "전시 운영자가 기다리던 회신이 오지 않았습니다. 개장까지 남은 시간이 줄고 있습니다.",
+        "연락이 늦어 생긴 영향을 확인하세요. 지금 할 수 있는 일과 추가 확인이 필요한 일을 나눠 다음 연락을 약속하세요.",
+        "대응 범위와 회신 시각을 함께 전달한 상담"
+      ],
+      "en": [
+        "An exhibition organizer is still waiting for a promised reply. Opening time is approaching.",
+        "Ask what the missed callback has put at risk. Separate immediate actions from pending checks and schedule the next update.",
+        "Conversations setting both an action and a callback time"
+      ],
+      "zh": [
+        "展会即将开幕，主办方还没收到承诺的回复。",
+        "确认延迟回复带来的影响，区分当下能采取的行动和待核实事项，约定下一次联系时间。",
+        "说明应对措施和回电时间的沟通"
+      ],
+      "ja": [
+        "展示会の開始が迫る中、運営担当者には約束の返答が届いていません。",
+        "遅れの影響を確認し、今できる対応と確認が必要な事項を分け、次の連絡時刻を決めます。",
+        "対応内容と返答時刻の両方を伝えた対応"
+      ]
+    },
+    "talent-development": {
+      "before": 6,
+      "after": 15,
+      "ko": [
+        "과정 수료율은 높지만 현업에서 무엇이 달라졌는지 묻는 질문에 답하기 어렵습니다.",
+        "분석가와 업무 중 볼 수 있는 행동 하나를 고르세요. 교육 전후에 같은 방식으로 누가 관찰할지 정하세요.",
+        "현업 행동과 관찰 담당자를 지정한 검토 회의"
+      ],
+      "en": [
+        "Completion is high. An analyst asks what people do differently at work.",
+        "Choose one observable behavior together. Decide who will look for it before and after training using the same criteria.",
+        "Reviews naming a workplace behavior and its observer"
+      ],
+      "zh": [
+        "课程完成率很高，但分析师想知道员工在工作中的行为有何变化。",
+        "一起选定一种可观察的行为，明确由谁在培训前后按同样的标准观察。",
+        "确定工作行为及观察人的复盘会议"
+      ],
+      "ja": [
+        "修了率は高いものの、分析担当者から現場での変化を問われました。",
+        "職場で観察できる行動を一つ選び、研修の前後で誰が同じ基準で確認するか決めます。",
+        "職場での行動と観察者を決めた会議"
+      ]
+    },
+    "employee-onboarding": {
+      "before": 9,
+      "after": 18,
+      "ko": [
+        "정오까지 배포 공지를 보내야 하는 신입 담당자가 최종 승인 여부를 확인하지 못했습니다.",
+        "확인된 사실과 미정인 사항을 구분해 보고하세요. 승인자가 응답하지 않을 때 누구에게 언제 알릴지 정하세요.",
+        "승인 상태와 상위 보고 시점을 밝힌 보고"
+      ],
+      "en": [
+        "The release notice is due at noon. A new hire cannot confirm final approval.",
+        "Brief the operations lead on what is confirmed and what is pending. Agree on whom to notify and when if approval stalls.",
+        "Updates clarifying approval status and escalation timing"
+      ],
+      "zh": [
+        "发布通知须在中午前发出，新员工尚未确认最终审批状态。",
+        "分别报告已确认和待定事项，约定审批延误时何时向谁汇报。",
+        "说明审批状态和升级时间的汇报"
+      ],
+      "ja": [
+        "正午までにリリースを告知する新人が、最終承認を確認できていません。",
+        "確定事項と保留事項を分けて報告し、承認が遅れた際の連絡先と時刻を決めます。",
+        "承認状況と上長への報告時刻を明示した報告"
+      ]
+    },
+    "training-providers": {
+      "before": 8,
+      "after": 16,
+      "ko": [
+        "두 강사가 같은 답변에 서로 다른 점수를 줬습니다. 고객사에 결과를 전달하기 전에 차이를 설명해야 합니다.",
+        "각자 점수의 근거로 삼은 발언을 인용하세요. 판단 기준을 다시 맞추고 새 답변을 독립적으로 채점하세요.",
+        "동일 기준으로 재채점에 합의한 검토 회의"
+      ],
+      "en": [
+        "Two facilitators score the same answer differently. The client wants an explanation.",
+        "Ask each facilitator to cite the phrase behind the rating. Align on a behavioral anchor and independently score a fresh response.",
+        "Reviews agreeing on a common rule for rescoring"
+      ],
+      "zh": [
+        "两位讲师对同一回答给出不同分数，客户要求解释。",
+        "请双方引用评分所依据的原话，统一行为标准，再独立评估另一份回答。",
+        "就复评标准达成一致的会议"
+      ],
+      "ja": [
+        "同じ回答に二人の講師が異なる点を付け、顧客から説明を求められました。",
+        "それぞれが根拠にした発言を示し、行動の評価基準を合わせて別の回答を個別に採点します。",
+        "再採点の共通基準に合意した会議"
+      ]
+    }
+  }
+}
