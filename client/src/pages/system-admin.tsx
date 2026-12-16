@@ -610,7 +610,7 @@ function RetentionSettingCard({ systemSettings }: { systemSettings: Array<{ cate
               </p>
               <div className="rounded-md bg-amber-50 border border-amber-200 p-3 text-amber-800 text-sm">
                 {isLoadingPreview ? (
-                  <span className="flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" /> 영향 받는 사용자 수 계산 중...</span>
+                  <span className="flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t('systemAdmin.settings.retentionCalculating')}</span>
                 ) : previewData !== undefined ? (
                   previewData.affectedCount === 0
                     ? (t('systemAdmin.settings.retentionNoUsersAffected') || '현재 즉시 영향 받는 사용자가 없습니다.')
@@ -1105,17 +1105,17 @@ export default function SystemAdminPage() {
   };
 
   const systemAdminSections: WorkspaceSectionDef[] = [
-    { id: "users", label: t('systemAdmin.tabs.users'), description: "계정 역할, 등급, 운영자 권한 범위와 상태를 관리합니다. 수정은 사용자별 편집 화면에서 저장합니다.", group: "사용자와 조직", icon: Users },
-    { id: "companies", label: t('systemAdmin.tabs.hierarchy', '조직/카테고리'), description: "회사 > 조직 > 카테고리 계층을 관리합니다. 항목별 편집 화면에서 저장합니다.", group: "사용자와 조직", icon: FolderTree },
-    { id: "languages", label: t('systemAdmin.tabs.languages'), description: "지원 언어를 추가하거나 수정합니다. 활성화 스위치는 바로 저장됩니다.", group: "사용자와 조직", icon: Languages },
-    { id: "settings", label: t('systemAdmin.tabs.settings'), description: "기능별 AI 모델과 음성 오디오 설정을 편집해 상단 버튼으로 저장합니다. 다른 카드는 각자 바로 저장됩니다.", group: "플랫폼 설정", icon: Settings, kind: "form" },
-    { id: "ai-usage", label: t('systemAdmin.tabs.aiUsage'), description: "기간별 AI 토큰 사용량과 비용을 조회합니다.", group: "플랫폼 설정", icon: Activity },
-    { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: "조직별 Agent API 키 발급 현황과 사용량을 조회합니다.", group: "연동", icon: KeyRound },
-    { id: "agent-api", label: t('systemAdmin.tabs.agentApi'), description: "Agent API 키를 발급, 회수하고 설정합니다. 키 원문은 발급 직후 한 번만 표시됩니다.", group: "연동", icon: Key },
-    { id: "integration-developers", label: t('systemAdmin.tabs.integrationDevelopers', '연동 신청'), description: "외부 서비스 담당자의 연동 신청을 승인하고 사용할 시나리오와 키 한도를 정합니다.", group: "연동", icon: UserCog },
-    { id: "lms", label: t('systemAdmin.tabs.lms', 'LMS 연동 (LTI / SCORM)'), description: "LTI 1.3 플랫폼을 등록하거나 SCORM 1.2/2004 패키지를 내려받아 모든 LMS에 AI 역할극 훈련과 실시간 점수 연동을 구성합니다.", group: "연동", icon: Database },
-    { id: "billing", label: t('systemAdmin.tabs.billing', '결제'), description: "요금제와 결제 정책을 관리합니다. 각 작업은 확인 후 개별 실행됩니다.", group: "수익", icon: CreditCard },
-    { id: "store", label: t('systemAdmin.tabs.store', '스토어'), description: "스토어 판매 팩을 관리합니다.", group: "수익", icon: ShoppingBag },
+    { id: "users", label: t('systemAdmin.tabs.users'), description: t('systemAdmin.sectionDescriptions.users'), group: t('systemAdmin.groups.organization'), icon: Users },
+    { id: "companies", label: t('systemAdmin.tabs.hierarchy', '조직/카테고리'), description: t('systemAdmin.sectionDescriptions.hierarchy'), group: t('systemAdmin.groups.organization'), icon: FolderTree },
+    { id: "languages", label: t('systemAdmin.tabs.languages'), description: t('systemAdmin.sectionDescriptions.languages'), group: t('systemAdmin.groups.organization'), icon: Languages },
+    { id: "settings", label: t('systemAdmin.tabs.settings'), description: t('systemAdmin.sectionDescriptions.settings'), group: t('systemAdmin.groups.platform'), icon: Settings, kind: "form" },
+    { id: "ai-usage", label: t('systemAdmin.tabs.aiUsage'), description: t('systemAdmin.sectionDescriptions.aiUsage'), group: t('systemAdmin.groups.platform'), icon: Activity },
+    { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: t('systemAdmin.sectionDescriptions.agentKeys'), group: t('systemAdmin.groups.integrations'), icon: KeyRound },
+    { id: "agent-api", label: t('systemAdmin.tabs.agentApi'), description: t('systemAdmin.sectionDescriptions.agentApi'), group: t('systemAdmin.groups.integrations'), icon: Key },
+    { id: "integration-developers", label: t('systemAdmin.tabs.integrationDevelopers', '연동 신청'), description: t('systemAdmin.sectionDescriptions.integrationDevelopers'), group: t('systemAdmin.groups.integrations'), icon: UserCog },
+    { id: "lms", label: t('systemAdmin.tabs.lms', 'LMS 연동 (LTI / SCORM)'), description: t('systemAdmin.sectionDescriptions.lms'), group: t('systemAdmin.groups.integrations'), icon: Database },
+    { id: "billing", label: t('systemAdmin.tabs.billing', '결제'), description: t('systemAdmin.sectionDescriptions.billing'), group: t('systemAdmin.groups.revenue'), icon: CreditCard },
+    { id: "store", label: t('systemAdmin.tabs.store', '스토어'), description: t('systemAdmin.sectionDescriptions.store'), group: t('systemAdmin.groups.revenue'), icon: ShoppingBag },
   ];
 
   const filteredUsers = users.filter((user) => {
@@ -1204,12 +1204,12 @@ export default function SystemAdminPage() {
         testId="system-admin-page"
         idPrefix="system-admin"
         title={t('systemAdmin.title')}
-        breadcrumb="시스템 관리"
+        breadcrumb={t('systemAdmin.breadcrumb')}
         sections={systemAdminSections}
         active={activeTab}
         onActiveChange={setActiveTab}
         dirty={settingsDirty}
-        dirtyLabel="저장하지 않은 AI/음성 설정"
+        dirtyLabel={t('systemAdmin.dirtyLabel')}
         pending={settingsPending}
         onDiscard={discardSettingsDrafts}
         headerActions={activeTab === "settings" ? (
@@ -1221,12 +1221,12 @@ export default function SystemAdminPage() {
             data-testid="button-save-settings-top"
           >
             {settingsPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {settingsPending ? t('systemAdmin.settings.saving') : "AI/음성 설정 저장"}
+            {settingsPending ? t('systemAdmin.settings.saving') : t('systemAdmin.settings.saveAiVoice')}
           </button>
         ) : undefined}
         toolbar={activeTab === "settings" ? (
           <p className="w-full rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900" data-testid="settings-save-scope-note">
-            상단 저장 버튼은 기능별 AI 모델과 음성 오디오(AGC) 변경 사항만 저장합니다. 화상 아바타 접근, LiveAvatar, 기본 소개 영상, 보존 기간 등 나머지 항목은 각 카드에서 바로 저장됩니다.
+            {t('systemAdmin.settings.saveScopeNote')}
           </p>
         ) : undefined}
         footerNote={activeTab === "settings" && !settingsDirty && !settingsPending

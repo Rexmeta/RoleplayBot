@@ -6,6 +6,42 @@ import ko from '@/locales/ko.json';
 import en from '@/locales/en.json';
 import ja from '@/locales/ja.json';
 import zh from '@/locales/zh.json';
+import koExtra from '@/locales/ko-extra';
+import enExtra from '@/locales/en-extra';
+import jaExtra from '@/locales/ja-extra';
+import zhExtra from '@/locales/zh-extra';
+import jaAutoTranslations from '@/locales/ja-auto';
+import zhAutoTranslations from '@/locales/zh-auto';
+
+function mergeTranslations(
+  base: Record<string, any>,
+  additions: Record<string, any>,
+): Record<string, any> {
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(additions)) {
+    const current = merged[key];
+    merged[key] = value && typeof value === 'object' && !Array.isArray(value)
+      ? mergeTranslations(current && typeof current === 'object' ? current : {}, value)
+      : value;
+  }
+  return merged;
+}
+
+function expandFlatTranslations(
+  entries: Record<string, string>,
+): Record<string, any> {
+  const nested: Record<string, any> = {};
+  for (const [path, value] of Object.entries(entries)) {
+    const segments = path.split('.');
+    let current = nested;
+    for (const segment of segments.slice(0, -1)) {
+      current[segment] ??= {};
+      current = current[segment];
+    }
+    current[segments[segments.length - 1]] = value;
+  }
+  return nested;
+}
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'ko', name: '한국어', flag: '🇰🇷' },
@@ -15,12 +51,13 @@ export const SUPPORTED_LANGUAGES = [
 ] as const;
 
 export type LanguageCode = typeof SUPPORTED_LANGUAGES[number]['code'];
+const supportedLanguageCodes = SUPPORTED_LANGUAGES.map(({ code }) => code);
 
 const resources = {
-  ko: { translation: ko },
-  en: { translation: en },
-  ja: { translation: ja },
-  zh: { translation: zh },
+  ko: { translation: mergeTranslations(ko, koExtra) },
+  en: { translation: mergeTranslations(en, enExtra) },
+  ja: { translation: mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)) },
+  zh: { translation: mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)) },
 };
 
 i18n
@@ -28,6 +65,8 @@ i18n
   .use(initReactI18next)
   .init({
     resources,
+    supportedLngs: supportedLanguageCodes,
+    load: 'languageOnly',
     fallbackLng: 'ko',
     debug: false,
     interpolation: {
@@ -37,6 +76,10 @@ i18n
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'preferredLanguage',
       caches: ['localStorage'],
+      convertDetectedLanguage: (language) => {
+        const baseLanguage = language.toLowerCase().split('-')[0];
+        return supportedLanguageCodes.includes(baseLanguage as LanguageCode) ? baseLanguage : language;
+      },
     },
   });
 

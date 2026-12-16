@@ -78,7 +78,10 @@ export function UserProfileMenu() {
     }
   };
 
-  const currentLang = SUPPORTED_LANGUAGES.find(lang => lang.code === i18n.language) || SUPPORTED_LANGUAGES[0];
+  const activeLanguage = SUPPORTED_LANGUAGES.find(
+    lang => lang.code === (i18n.resolvedLanguage || i18n.language).split('-')[0],
+  )?.code || SUPPORTED_LANGUAGES[0].code;
+  const currentLang = SUPPORTED_LANGUAGES.find(lang => lang.code === activeLanguage) || SUPPORTED_LANGUAGES[0];
   const role = user?.role || "user";
   const roleInfo = roleConfig[role] || roleConfig.user;
   const assignedCategory = categories?.find(c => String(c.id) === String(user?.assignedCategoryId));
@@ -158,12 +161,12 @@ export function UserProfileMenu() {
                 <DropdownMenuItem
                   key={lang.code}
                   onClick={() => handleLanguageChange(lang.code)}
-                  className={i18n.language === lang.code ? 'bg-slate-100' : ''}
+                  className={activeLanguage === lang.code ? 'bg-slate-100' : ''}
                   data-testid={`menu-language-${lang.code}`}
                 >
                   <span className="mr-2">{lang.flag}</span>
                   <span>{lang.name}</span>
-                  {i18n.language === lang.code && (
+                  {activeLanguage === lang.code && (
                     <span className="ml-auto text-green-500">✓</span>
                   )}
                 </DropdownMenuItem>

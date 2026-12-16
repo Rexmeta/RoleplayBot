@@ -175,7 +175,7 @@ function PersonaSegmentFeedbackPanel({ segments }: { segments: PersonaSegmentFee
             <div>
               <div className="font-semibold text-slate-800 text-sm">{seg.personaName}</div>
               <div className="text-xs text-slate-500">
-                {t('feedback.segment.turns', { defaultValue: `Turn ${seg.turnStart + 1} – ${seg.turnEnd + 1}` })}
+                {t('feedback.segment.turns', { start: seg.turnStart + 1, end: seg.turnEnd + 1 })}
               </div>
             </div>
             {seg.feedback.overallScore != null && (

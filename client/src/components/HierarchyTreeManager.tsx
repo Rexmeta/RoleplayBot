@@ -80,15 +80,15 @@ interface User {
 
 type DialogType = 'company' | 'organization' | 'category' | null;
 
-const HIERARCHY_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'basic', label: '기본 정보', description: '이름, 코드, 설명을 입력합니다.', group: '항목', icon: FolderTree },
-  { id: 'placement', label: '소속 위치', description: '회사 > 조직 > 카테고리 계층에서의 위치입니다.', group: '항목', icon: MapPin },
-];
 type DialogMode = 'create' | 'edit';
 
 export function HierarchyTreeManager() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const hierarchySections: readonly EditorSectionDef[] = [
+    { id: 'basic', label: t('hierarchy.basicSection', '기본 정보'), description: t('hierarchy.basicSectionDescription', '이름, 코드, 설명을 입력합니다.'), group: t('hierarchy.itemGroup', '항목'), icon: FolderTree },
+    { id: 'placement', label: t('hierarchy.placementSection', '소속 위치'), description: t('hierarchy.placementSectionDescription', '회사 > 조직 > 카테고리 계층에서의 위치입니다.'), group: t('hierarchy.itemGroup', '항목'), icon: MapPin },
+  ];
   
   const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(new Set());
   const [expandedOrgs, setExpandedOrgs] = useState<Set<string>>(new Set());
@@ -428,8 +428,8 @@ export function HierarchyTreeManager() {
   const placementOrg = organizations.find(o => o.id === formData.organizationId);
   const placementCompany = companies.find(c => c.id === (formData.companyId || placementOrg?.companyId));
   const placementSummary = dialogType === 'company'
-    ? '회사는 계층의 최상위 항목입니다.'
-    : [placementCompany?.name, dialogType === 'category' ? placementOrg?.name : null].filter(Boolean).join(' > ') || '미할당';
+    ? t('hierarchy.companyRoot', '회사는 계층의 최상위 항목입니다.')
+    : [placementCompany?.name, dialogType === 'category' ? placementOrg?.name : null].filter(Boolean).join(' > ') || t('hierarchy.unassigned', '미할당');
 
   if (companiesLoading) {
     return (
@@ -809,7 +809,7 @@ export function HierarchyTreeManager() {
         pending={isPending}
         onClose={closeDialog}
         onSubmit={submitWith(handleSubmit)}
-        sections={HIERARCHY_SECTIONS}
+        sections={hierarchySections}
         formId="hierarchy-editor-form"
         saveTestId="button-save-hierarchy"
         saveLabel={dialogMode === 'edit' ? t('common.save', '저장') : t('common.create', '생성')}
@@ -839,7 +839,7 @@ export function HierarchyTreeManager() {
               />
             </Field>
             {(dialogType === 'company' || dialogType === 'organization') && (
-              <Field label={t('companyOrg.code', '코드')} htmlFor="hierarchy-code" optional hint="영문 대문자로 저장됩니다. 최대 20자.">
+              <Field label={t('companyOrg.code', '코드')} htmlFor="hierarchy-code" optional hint={t('hierarchy.codeHint', '영문 대문자로 저장됩니다. 최대 20자.')}>
                 <Input
                   id="hierarchy-code"
                   value={formData.code}
@@ -860,7 +860,7 @@ export function HierarchyTreeManager() {
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="placement">
-          <EditorGroup title="소속 위치" description="계층에서 이 항목이 놓일 위치입니다. 생성 후에는 이 화면에서 소속을 바꿀 수 없습니다.">
+          <EditorGroup title={t('hierarchy.placementSection', '소속 위치')} description={t('hierarchy.placementSectionDescription', '계층에서 이 항목이 놓일 위치입니다.')}>
             {dialogType === 'organization' && dialogMode === 'create' ? (
               <Field label={t('companyOrg.company', '소속 회사')} htmlFor="hierarchy-company">
                 <Select

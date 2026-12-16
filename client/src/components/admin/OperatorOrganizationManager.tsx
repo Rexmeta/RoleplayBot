@@ -59,14 +59,13 @@ interface Organization {
   } | null;
 }
 
-const ORG_SECTIONS: readonly EditorSectionDef[] = [
-  { id: "basic", label: "기본 정보", description: "조직 이름, 코드, 설명입니다.", group: "조직", icon: Building2 },
-  { id: "company", label: "소속 회사", description: "조직이 속한 회사입니다. 생성 후에는 바꿀 수 없습니다.", group: "조직", icon: MapPin },
-];
-
 export function OperatorOrganizationManager() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const organizationSections: readonly EditorSectionDef[] = [
+    { id: "basic", label: t('operatorOrg.basicSection'), description: t('operatorOrg.basicDescription'), group: t('operatorOrg.sectionGroup'), icon: Building2 },
+    { id: "company", label: t('operatorOrg.companySection'), description: t('operatorOrg.companyDescription'), group: t('operatorOrg.sectionGroup'), icon: MapPin },
+  ];
   const { user } = useAuth();
   const currentUser = user as UserInfo | null;
   
@@ -294,7 +293,7 @@ export function OperatorOrganizationManager() {
         pending={createMutation.isPending || updateMutation.isPending}
         onClose={() => { setIsDialogOpen(false); setEditingOrg(null); }}
         onSubmit={submitWith(handleSubmit)}
-        sections={ORG_SECTIONS}
+        sections={organizationSections}
         formId="operator-org-editor-form"
         saveTestId="button-save-operator-org"
         saveLabel={editingOrg ? t('common.save', '저장') : t('common.create', '생성')}
@@ -352,7 +351,7 @@ export function OperatorOrganizationManager() {
                 <Input id="operator-org-company-readonly" value={editingOrg.company?.name || ''} readOnly className="bg-slate-100" />
               </Field>
             ) : (
-              <p className="text-sm text-slate-600">담당 회사에 생성됩니다. 소속 회사는 운영자 권한 범위로 정해집니다.</p>
+              <p className="text-sm text-slate-600">{t('orgCategoryTree.form.operatorCompanyHint')}</p>
             )}
           </EditorGroup>
         </ContentEditorRegion>
