@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronRight, Info, X } from 'lucide-react';
 import {
   focusSectionHeading, LeaveConfirmDialog, SectionMobileNav, SectionPager, SectionSidebar,
@@ -58,10 +59,13 @@ const defaultClose = () => {
   else window.location.assign('/');
 };
 
-export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveChange, onClose = defaultClose, closeLabel = '닫기',
-  dirty = false, dirtyLabel = '저장하지 않은 변경 사항', pending = false, onDiscard, keepVisited = false,
+export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveChange, onClose = defaultClose, closeLabel: closeLabelProp,
+  dirty = false, dirtyLabel: dirtyLabelProp, pending = false, onDiscard, keepVisited = false,
   headerActions, sectionActions, toolbar, footerNote, hideSectionHeading = false,
   idPrefix = 'workspace', testId, children }: AdminWorkspaceProps) {
+  const { t } = useTranslation();
+  const closeLabel = closeLabelProp ?? t('admin.workspace.close');
+  const dirtyLabel = dirtyLabelProp ?? t('admin.workspace.unsavedChanges');
   const root = useRef<HTMLDivElement>(null);
   const [visited, setVisited] = useState<Set<string>>(() => new Set([active]));
   const [target, setTarget] = useState<Target | null>(null);
@@ -118,12 +122,13 @@ export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveCh
   };
   const select = (id: string) => request({ kind: 'section', id });
   const tabs = { idPrefix, testIdPrefix: 'tab-' };
-  const status = pending ? '저장 중…' : dirty ? dirtyLabel : isForm ? '변경 없음' : '조회 및 개별 작업';
+  const status = pending ? t('admin.workspace.saving') : dirty ? dirtyLabel : isForm ? t('admin.workspace.noChanges') : t('admin.workspace.viewAndIndividualActions');
   const footer = footerNote ?? (pending
-    ? '저장이 끝날 때까지 이동할 수 없습니다.'
-    : dirty ? <>저장하지 않은 변경 사항이 있습니다. 이동하면 확인을 요청합니다.</>
-    : isForm ? <><Check size={15} />저장된 상태입니다.</>
-    : <><Info size={15} />이 화면에는 일괄 저장이 없습니다. 각 항목은 해당 버튼으로 바로 저장됩니다.</>);
+    ? t('admin.workspace.waitForSave')
+    : dirty ? t('admin.workspace.unsavedNavigationNotice')
+    : isForm ? <><Check size={15} />{t('admin.workspace.saved')}</>
+    : <><Info size={15} />{t('admin.workspace.noBulkSave')}</>);
+  const sectionNavLabel = t('admin.workspace.sectionNavLabel', { title });
 
   return <div ref={root} className="admin-workspace" data-testid={testId}>
     <header className="scenario-editor-header">
@@ -137,11 +142,11 @@ export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveCh
         <button type="button" className="scenario-editor-button" onClick={() => request({ kind: 'close' })} disabled={pending}
           aria-label={closeLabel} data-testid="workspace-close"><X size={16} aria-hidden="true" /><span className="hidden sm:inline">{closeLabel}</span></button>
       </div>
-      <SectionMobileNav sections={sections} active={section.id} onSelect={select} label={`${title} 섹션`} tabs={tabs} disabled={pending} />
+      <SectionMobileNav sections={sections} active={section.id} onSelect={select} label={sectionNavLabel} tabs={tabs} disabled={pending} />
     </header>
     <div className="admin-workspace-body">
       <div className="scenario-editor-layout">
-        <SectionSidebar sections={sections} active={section.id} onSelect={select} label={`${title} 섹션`} tabs={tabs} disabled={pending} />
+         <SectionSidebar sections={sections} active={section.id} onSelect={select} label={sectionNavLabel} tabs={tabs} disabled={pending} />
         <main className="scenario-editor-main">
           {(!hideSectionHeading || sectionActions) && <div className="scenario-editor-heading">
             {!hideSectionHeading && <div className="min-w-0">
@@ -166,8 +171,8 @@ export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveCh
       </div>
     </footer>
     <LeaveConfirmDialog open={!!target} onOpenChange={open => { if (!open) setTarget(null); }} onConfirm={discardAndContinue}
-      title={target?.kind === 'close' ? '저장하지 않고 닫을까요?' : '저장하지 않고 이동할까요?'}
-      description={`'${section.label}'에서 저장하지 않은 변경 내용은 사라집니다. 계속 편집하려면 취소하세요.`}
-      confirmLabel={target?.kind === 'close' ? '저장하지 않고 닫기' : '저장하지 않고 이동'} />
+      title={target?.kind === 'close' ? t('admin.workspace.confirmCloseTitle') : t('admin.workspace.confirmNavigateTitle')}
+      description={t('admin.workspace.unsavedDescription', { section: section.label })}
+      confirmLabel={target?.kind === 'close' ? t('admin.workspace.closeWithoutSaving') : t('admin.workspace.navigateWithoutSaving')} />
   </div>;
 }

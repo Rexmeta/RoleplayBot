@@ -1058,8 +1058,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       || (!(scenario as any)._translated ? scenario : null);
     if (!originalScenario) {
       toast({
-        title: isLoadingOriginalScenarios ? '원본 시나리오를 불러오는 중입니다' : '원본 시나리오를 찾을 수 없습니다',
-        description: '번역된 제목을 원본 시나리오로 저장하지 않도록 잠시 후 다시 시도해 주세요.',
+        title: isLoadingOriginalScenarios ? t('admin.scenarioManager.loadingOriginal') : t('admin.scenarioManager.originalNotFound'),
+        description: t('admin.scenarioManager.originalScenarioRetryHint'),
         variant: 'destructive',
       });
       return;

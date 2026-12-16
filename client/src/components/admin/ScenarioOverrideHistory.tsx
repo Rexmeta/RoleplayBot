@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { OverrideAuditEntry, OverrideAuditSummary } from "@shared/organizationOverrideAudit";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ function summary(value: OverrideAuditSummary) {
 
 /** Remount on organization/filter changes so pagination never crosses scopes. */
 export function ScenarioOverrideHistory({ organizationId, scenarioId }: { organizationId: string; scenarioId: string }) {
+  const { t } = useTranslation();
   const [pageCursors, setPageCursors] = useState<(AuditCursor | null)[]>([null]);
   const [pageIndex, setPageIndex] = useState(0);
   const cursor = pageCursors[pageIndex] ?? null;
@@ -48,7 +50,7 @@ export function ScenarioOverrideHistory({ organizationId, scenarioId }: { organi
     <CardContent className="space-y-3">
       <p className="text-sm text-muted-foreground">성공한 저장·삭제만 표시합니다. 관리자 식별자와 항목별 요약만 기록하며 지침 원문은 보관하지 않습니다. 기존 실행 스냅샷은 변경되지 않습니다.</p>
       <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>이력 새로고침</Button>
-      {query.isLoading ? <p role="status">변경 이력을 불러오는 중입니다.</p>
+       {query.isLoading ? <p role="status">{t("admin.scenarioOverride.loadingHistory")}</p>
         : query.isError ? <p role="alert">변경 이력을 불러오지 못했습니다. 다시 시도하세요.</p>
         : !query.data?.entries.length ? <p>기록된 변경 이력이 없습니다.</p>
         : <Table><TableHeader><TableRow>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
@@ -28,6 +29,7 @@ function getCultureProfileType(profile: CultureProfile): "country" | "company" |
 }
 
 export function CultureProfilesManager({ showCreateAction = true }: { showCreateAction?: boolean } = {}) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [search, setSearch] = useState("");
@@ -266,7 +268,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
             confidence={confidenceFilter}
             onConfidenceChange={setConfidenceFilter}
           />
-          {profilesQuery.isLoading ? <div className="space-y-2" aria-label="프로필 로딩 중">{[0, 1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-md bg-slate-100" />)}</div>
+          {profilesQuery.isLoading ? <div className="space-y-2" aria-label={t("admin.cultureMap.loadingProfiles")}>{[0, 1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-md bg-slate-100" />)}</div>
             : profilesQuery.isError ? <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">프로필을 불러오지 못했습니다.<Button variant="link" onClick={() => profilesQuery.refetch()}>다시 시도</Button></div>
             : filtered.length === 0 ? <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center"><p className="font-medium text-slate-700">{profiles.length ? "조건에 맞는 프로필이 없습니다" : "아직 프로필이 없습니다"}</p><p className="mt-1 text-sm text-slate-500">{profiles.length ? "검색어, 지역 또는 신뢰도 조건을 바꿔 보세요. 비교 선택은 유지됩니다." : "직접 정의한 문화 행동 컨텍스트를 추가하세요."}</p>{profiles.length > 0 && <Button type="button" variant="link" className="mt-2" onClick={resetFilters}>필터 모두 초기화</Button>}</div>
                : <><p className="text-xs text-slate-500">{filtered.length}개 표시 · {comparisonIds.length}개 비교 선택</p><ul aria-label="문화 프로필 목록" className="grid grid-cols-1 gap-2 pr-1 min-[560px]:grid-cols-2">{filtered.map((profile) => (
@@ -329,7 +331,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       {historyTarget && <div role="dialog" aria-modal="true" aria-labelledby="culture-history-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistoryTarget(null); }}>
         <div className="max-h-[80dvh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
           <div className="flex items-center justify-between"><h3 id="culture-history-title" className="text-lg font-semibold">{historyTarget.name} · 버전 기록</h3><Button variant="ghost" onClick={() => setHistoryTarget(null)}>닫기</Button></div>
-          {historyQuery.isLoading ? <p className="py-6 text-sm text-slate-500">기록을 불러오는 중…</p>
+          {historyQuery.isLoading ? <p className="py-6 text-sm text-slate-500">{t("admin.cultureMap.loadingHistory")}</p>
             : historyQuery.isError ? <div role="alert" className="py-5 text-sm text-red-700">버전 기록을 불러오지 못했습니다.<Button variant="link" onClick={() => historyQuery.refetch()}>다시 시도</Button></div>
             : <ol className="mt-4 space-y-3">{(historyQuery.data ?? []).map((entry) => <li key={entry.version} className="rounded border border-slate-200 p-3"><div className="flex justify-between font-medium"><span>버전 {entry.version} · {entry.content.name}</span><time className="text-xs font-normal text-slate-500">{new Date(entry.createdAt).toLocaleString()}</time></div><p className="mt-1 text-sm text-slate-600">{entry.content.country}{entry.content.region ? ` · ${entry.content.region}` : ""} — {entry.content.description}</p></li>)}</ol>}
         </div>

@@ -13,6 +13,7 @@ import zhExtra from '@/locales/zh-extra';
 import jaAutoTranslations from '@/locales/ja-auto';
 import zhAutoTranslations from '@/locales/zh-auto';
 import myPageTranslations from '@/locales/my-page';
+import adminManagementTranslations from '@/locales/admin-management';
 
 function mergeTranslations(
   base: Record<string, any>,
@@ -55,10 +56,10 @@ export type LanguageCode = typeof SUPPORTED_LANGUAGES[number]['code'];
 const supportedLanguageCodes = SUPPORTED_LANGUAGES.map(({ code }) => code);
 
 const resources = {
-  ko: { translation: mergeTranslations(mergeTranslations(ko, koExtra), expandFlatTranslations(myPageTranslations.ko)) },
-  en: { translation: mergeTranslations(mergeTranslations(en, enExtra), expandFlatTranslations(myPageTranslations.en)) },
-  ja: { translation: mergeTranslations(mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)), expandFlatTranslations(myPageTranslations.ja)) },
-  zh: { translation: mergeTranslations(mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)), expandFlatTranslations(myPageTranslations.zh)) },
+  ko: { translation: mergeTranslations(mergeTranslations(mergeTranslations(ko, koExtra), expandFlatTranslations(myPageTranslations.ko)), expandFlatTranslations(adminManagementTranslations.ko)) },
+  en: { translation: mergeTranslations(mergeTranslations(mergeTranslations(en, enExtra), expandFlatTranslations(myPageTranslations.en)), expandFlatTranslations(adminManagementTranslations.en)) },
+  ja: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)), expandFlatTranslations(myPageTranslations.ja)), expandFlatTranslations(adminManagementTranslations.ja)) },
+  zh: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)), expandFlatTranslations(myPageTranslations.zh)), expandFlatTranslations(adminManagementTranslations.zh)) },
 };
 
 i18n

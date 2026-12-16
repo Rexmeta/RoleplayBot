@@ -95,13 +95,13 @@ export default function AdminManagement() {
   }, []);
 
   const sections: WorkspaceSectionDef[] = [
-    { id: "manage-scenarios", label: "시나리오", description: "역할극 시나리오를 만들고 수정합니다. 각 시나리오는 편집 화면에서 개별 저장됩니다.", group: "훈련 콘텐츠", icon: FileText, count: Array.isArray(scenariosData) ? scenariosData.length : undefined },
-    { id: "culture-map", label: "Culture Map", description: "문화 프로필과 문화 차원 지도를 관리합니다.", group: "훈련 콘텐츠", icon: Globe2, count: Array.isArray(cultureProfilesData) ? cultureProfilesData.length : undefined },
-    { id: "manage-personas", label: "페르소나", description: "대화 상대 페르소나를 만들고 수정합니다.", group: "훈련 콘텐츠", icon: UserRound, count: Array.isArray(personasData) ? personasData.length : undefined },
-    { id: "evaluation-criteria", label: "평가기준", description: "대화 평가에 쓰이는 루브릭과 기준을 관리합니다.", group: "평가와 난이도", icon: ClipboardCheck, count: Array.isArray(criteriaSetsData) ? criteriaSetsData.length : undefined },
-    { id: "difficulty-settings", label: "대화 난이도", description: "레벨별 AI 응답 지침을 편집합니다. 레벨마다 편집 화면에서 저장합니다.", group: "평가와 난이도", icon: Gauge, count: difficultyCount },
-    { id: "manage-structure", label: "조직/카테고리", description: "조직과 카테고리 구조를 관리합니다.", group: "조직 운영", icon: Building2, count: Array.isArray(organizationsData) ? organizationsData.length : undefined },
-    { id: "scenario-overrides", label: "조직 Override", description: "조직별로 시나리오 설정을 덮어씁니다. 변경 내용은 이 화면의 저장 버튼으로 저장합니다.", group: "조직 운영", icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
+    { id: "manage-scenarios", label: t("admin.contentManagement.sections.scenarios"), description: t("admin.contentManagement.descriptions.scenarios"), group: t("admin.contentManagement.groups.training"), icon: FileText, count: Array.isArray(scenariosData) ? scenariosData.length : undefined },
+    { id: "culture-map", label: t("admin.contentManagement.sections.cultureMap"), description: t("admin.contentManagement.descriptions.cultureMap"), group: t("admin.contentManagement.groups.training"), icon: Globe2, count: Array.isArray(cultureProfilesData) ? cultureProfilesData.length : undefined },
+    { id: "manage-personas", label: t("admin.contentManagement.sections.personas"), description: t("admin.contentManagement.descriptions.personas"), group: t("admin.contentManagement.groups.training"), icon: UserRound, count: Array.isArray(personasData) ? personasData.length : undefined },
+    { id: "evaluation-criteria", label: t("admin.contentManagement.sections.evaluationCriteria"), description: t("admin.contentManagement.descriptions.evaluationCriteria"), group: t("admin.contentManagement.groups.evaluation"), icon: ClipboardCheck, count: Array.isArray(criteriaSetsData) ? criteriaSetsData.length : undefined },
+    { id: "difficulty-settings", label: t("admin.contentManagement.sections.difficulty"), description: t("admin.contentManagement.descriptions.difficulty"), group: t("admin.contentManagement.groups.evaluation"), icon: Gauge, count: difficultyCount },
+    { id: "manage-structure", label: t("admin.contentManagement.sections.structure"), description: t("admin.contentManagement.descriptions.structure"), group: t("admin.contentManagement.groups.organization"), icon: Building2, count: Array.isArray(organizationsData) ? organizationsData.length : undefined },
+    { id: "scenario-overrides", label: t("admin.contentManagement.sections.overrides"), description: t("admin.contentManagement.descriptions.overrides"), group: t("admin.contentManagement.groups.organization"), icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
   ];
   const overrideGuardActive = activeTab === "scenario-overrides" && overrideDirty;
 
@@ -115,7 +115,7 @@ export default function AdminManagement() {
         testId="admin-management"
         idPrefix="admin-management"
         title={t('admin.contentManagement.title')}
-        breadcrumb="콘텐츠 관리"
+        breadcrumb={t("admin.contentManagement.title")}
         sections={sections}
         active={activeTab}
         onActiveChange={setActiveTab}
@@ -126,7 +126,7 @@ export default function AdminManagement() {
         }
         keepVisited
         dirty={overrideGuardActive}
-        dirtyLabel="저장하지 않은 조직 Override"
+        dirtyLabel={t("admin.contentManagement.dirtyOverride")}
         onDiscard={(id) => { if (id === "scenario-overrides") setOverrideDirty(false); }}
       >
         <WorkspacePanel id="manage-scenarios">
@@ -158,7 +158,7 @@ export default function AdminManagement() {
 
         <WorkspacePanel id="scenario-overrides">
           {(isAdmin || currentUser?.role === "operator") && <ScenarioOverrideManager />}
-          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">관리자 또는 권한이 위임된 운영자만 접근할 수 있습니다.</p>}
+          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">{t("admin.contentManagement.operatorAccessDenied")}</p>}
         </WorkspacePanel>
       </AdminWorkspace>
     </div>

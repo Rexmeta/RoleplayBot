@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -88,13 +89,14 @@ export function SectionMobileNav({ sections, active, onSelect, label, tabs, disa
 export function SectionPager({ sections, active, onSelect, disabled }: {
   sections: readonly SectionDef[]; active: string; onSelect: (id: string) => void; disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const index = Math.max(0, sections.findIndex(s => s.id === active));
   return <>
     <button type="button" className="scenario-editor-button" disabled={disabled || index === 0}
-      onClick={() => onSelect(sections[index - 1].id)} data-testid="section-prev"><ChevronLeft size={16} />이전</button>
+      onClick={() => onSelect(sections[index - 1].id)} data-testid="section-prev"><ChevronLeft size={16} />{t('admin.workspace.previous')}</button>
     <span className="shrink-0 whitespace-nowrap text-xs text-slate-500">{index + 1} / {sections.length}</span>
     <button type="button" className="scenario-editor-button" disabled={disabled || index === sections.length - 1}
-      onClick={() => onSelect(sections[index + 1].id)} data-testid="section-next">다음<ChevronRight size={16} /></button>
+      onClick={() => onSelect(sections[index + 1].id)} data-testid="section-next">{t('admin.workspace.next')}<ChevronRight size={16} /></button>
   </>;
 }
 
@@ -115,15 +117,21 @@ export function useBeforeUnloadGuard(active: boolean) {
   }, [active]);
 }
 
-export function LeaveConfirmDialog({ open, onOpenChange, onConfirm, title = '저장하지 않고 닫을까요?',
-  description = '저장하지 않은 변경 내용은 사라집니다. 계속 편집하려면 취소하세요.', confirmLabel = '저장하지 않고 닫기' }: {
+export function LeaveConfirmDialog({ open, onOpenChange, onConfirm, title, description, confirmLabel }: {
   open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void;
   title?: React.ReactNode; description?: React.ReactNode; confirmLabel?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   return <AlertDialog open={open} onOpenChange={onOpenChange}>
     <AlertDialogContent>
-      <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>{description}</AlertDialogDescription></AlertDialogHeader>
-      <AlertDialogFooter><AlertDialogCancel data-testid="leave-cancel">계속 편집</AlertDialogCancel><AlertDialogAction onClick={onConfirm} data-testid="leave-confirm">{confirmLabel}</AlertDialogAction></AlertDialogFooter>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{title ?? t('admin.workspace.confirmCloseTitle')}</AlertDialogTitle>
+        <AlertDialogDescription>{description ?? t('admin.workspace.unsavedDescriptionGeneric')}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel data-testid="leave-cancel">{t('admin.workspace.continueEditing')}</AlertDialogCancel>
+        <AlertDialogAction onClick={onConfirm} data-testid="leave-confirm">{confirmLabel ?? t('admin.workspace.closeWithoutSaving')}</AlertDialogAction>
+      </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;
 }

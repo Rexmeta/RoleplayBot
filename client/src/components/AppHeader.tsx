@@ -134,7 +134,7 @@ export function AppHeader({
                   data-testid="content-management-btn"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5" />
-                  콘텐츠 관리
+                  {t('menu.contentManagement')}
                 </Link>
               )}
               <UserProfileMenu />
@@ -176,7 +176,7 @@ export function AppHeader({
                 data-testid="content-management-btn"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" />
-                콘텐츠 관리
+                {t('menu.contentManagement')}
               </Link>
             )}
             <UserProfileMenu />

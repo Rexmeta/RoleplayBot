@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiRequest } from '@/lib/queryClient';
@@ -76,6 +77,7 @@ const provisioningLabels: Record<AvatarAsset['status'], string> = {
 };
 
 function AssetThumbnail({ asset }: { asset: AvatarAsset }) {
+  const { t } = useTranslation();
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const name = displayCatalogName(asset.name);
@@ -113,15 +115,15 @@ function AssetThumbnail({ asset }: { asset: AvatarAsset }) {
       {asset.imageAssetId && thumbnailUrl && !unavailable ? (
         <img
           src={thumbnailUrl}
-          alt={`${name} 썸네일`}
+          alt={t("admin.personaAvatar.thumbnailAlt", { name })}
           loading="lazy"
           className="h-full w-full object-cover"
           onError={() => setUnavailable(true)}
         />
       ) : (
-        <div role="img" aria-label={`${name} 미리보기 없음`} className="flex flex-col items-center gap-1 px-1 text-center text-[10px] text-slate-500">
+        <div role="img" aria-label={t("admin.personaAvatar.previewUnavailableFor", { name })} className="flex flex-col items-center gap-1 px-1 text-center text-[10px] text-slate-500">
           <ImageIcon size={22} aria-hidden="true" />
-          <span>{asset.imageAssetId && !unavailable ? '미리보기 불러오는 중' : '미리보기 없음'}</span>
+          <span>{asset.imageAssetId && !unavailable ? t("admin.personaAvatar.loadingPreview") : t("admin.personaAvatar.noPreview")}</span>
         </div>
       )}
     </div>
@@ -143,6 +145,7 @@ function errorMessage(error: unknown): string {
 
 export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAvatarChange, videoManagementAllowed = true, activeVideoEnabled = false,
   creationSource, personaId, seedSource = '', seedDraft = null, onSeedDraftChange }: Props) {
+  const { t } = useTranslation();
   const [assets, setAssets] = useState<AvatarAsset[] | null>(null);
   const [stockAvatars, setStockAvatars] = useState<PersonaStockAvatar[] | null>(null);
   const [voiceCatalog, setVoiceCatalog] = useState<AssetResponse['voiceCatalog'] | null>(null);
@@ -415,7 +418,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={loadAssets} disabled={loading || testBusy}>
-              {loading ? '목록 조회 중…' : assets === null ? '아바타 목록 조회' : '목록 새로고침'}
+              {loading ? t("admin.personaAvatar.loadingList") : assets === null ? t("admin.personaAvatar.loadList") : t("admin.personaAvatar.refreshList")}
             </Button>
             {projectId && <span className="text-xs text-slate-500">프로젝트 {projectId}</span>}
           </div>
@@ -424,7 +427,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
             <div role="status" className="space-y-2 rounded-md border border-slate-200 p-3">
               <div className="h-3 w-2/5 animate-pulse rounded bg-slate-200" />
               <div className="h-3 w-4/5 animate-pulse rounded bg-slate-100" />
-              <span className="sr-only">아바타 목록을 불러오는 중입니다.</span>
+              <span className="sr-only">{t("admin.personaAvatar.loadingAvatars")}</span>
             </div>
           )}
           {error && (
@@ -474,7 +477,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
                 </p>
               </div>
               {!voiceCatalog ? (
-                <p className="text-xs text-slate-600">음성 목록은 아바타 목록 조회 후 표시됩니다.</p>
+                <p className="text-xs text-slate-600">{t("admin.personaAvatar.voicesAppearAfterLoading")}</p>
               ) : selectedVoiceProvider?.status !== 'available' ? (
                 <p className="text-xs text-amber-900" role="status">
                   {liveAvatar.providerId === 'anam' ? 'Anam' : 'Tavus'} 음성 목록을 현재 확인할 수 없습니다. provider 설정 또는 카탈로그 상태를 확인하세요.
@@ -538,7 +541,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
                   <span role="status">{voiceSearch ? `검색 결과 ${selectableVoices.length}개` : `불러온 선택 가능 음성 ${providerVoices.length}개`}</span>
                   {voiceNextOffset !== null && <Button type="button" size="sm" variant="outline"
                     disabled={loading || loadingVoices || testBusy || creationBusy} onClick={() => void loadRemainingVoices()}>
-                    {loadingVoices ? '나머지 음성 불러오는 중…' : '나머지 음성 불러오기'}
+                    {loadingVoices ? t("admin.personaAvatar.loadingMoreVoices") : t("admin.personaAvatar.loadMoreVoices")}
                   </Button>}
                 </div>
               )}
