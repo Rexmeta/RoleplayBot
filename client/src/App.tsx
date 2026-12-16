@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { safeAuthTarget, solutionLaunch } from '@shared/solutionLaunch';
 import { Switch, Route, Redirect, useSearch, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
@@ -8,35 +8,47 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { useAuth } from "@/hooks/useAuth";
 import "@/lib/i18n";
-import Intro from "@/pages/intro";
-import Home from "@/pages/home";
-import MyPage from "@/pages/MyPage";
-import Analytics from "@/pages/Analytics";
-import AdminDashboard from "@/pages/admin-dashboard";
-import AdminManagement from "@/pages/admin-management";
-import AIGeneratorPage from "@/pages/ai-generator";
-import SystemAdminPage from "@/pages/system-admin";
-import ConversationView from "@/pages/ConversationView";
-import FeedbackView from "@/pages/FeedbackView";
-import ParticipantHistory from "@/pages/ParticipantHistory";
-import HelpPage from "@/pages/HelpPage";
-import IntegrationPage from "@/pages/IntegrationPage";
-import PrivacyPolicy from "@/pages/privacy-policy";
-import AboutPage from "@/pages/AboutPage";
-import NotFound from "@/pages/not-found";
-import { AuthPage } from "@/pages/AuthPage";
-import FreeChatPage from "@/pages/FreeChatPage";
-import StorePage from "@/pages/StorePage";
-import PersonaDiscoveryPage from "@/pages/PersonaDiscoveryPage";
-import PersonaProfilePage from "@/pages/PersonaProfilePage";
-import PersonaCreatePage from "@/pages/PersonaCreatePage";
-import PersonaScenesPage from "@/pages/PersonaScenesPage";
-import PersonaSceneCreatePage from "@/pages/PersonaSceneCreatePage";
-import PersonaSceneDetailPage from "@/pages/PersonaSceneDetailPage";
-import HRAnalytics from "@/pages/HRAnalytics";
-import GuestDemoPage from "@/pages/GuestDemoPage";
-import PlayPage from "@/pages/PlayPage";
-import LmsPlayPage from "@/pages/LmsPlayPage";
+
+const Intro = lazy(() => import("@/pages/intro"));
+const Home = lazy(() => import("@/pages/home"));
+const MyPage = lazy(() => import("@/pages/MyPage"));
+const Analytics = lazy(() => import("@/pages/Analytics"));
+const AdminDashboard = lazy(() => import("@/pages/admin-dashboard"));
+const AdminManagement = lazy(() => import("@/pages/admin-management"));
+const AIGeneratorPage = lazy(() => import("@/pages/ai-generator"));
+const SystemAdminPage = lazy(() => import("@/pages/system-admin"));
+const ConversationView = lazy(() => import("@/pages/ConversationView"));
+const FeedbackView = lazy(() => import("@/pages/FeedbackView"));
+const ParticipantHistory = lazy(() => import("@/pages/ParticipantHistory"));
+const HelpPage = lazy(() => import("@/pages/HelpPage"));
+const IntegrationPage = lazy(() => import("@/pages/IntegrationPage"));
+const PrivacyPolicy = lazy(() => import("@/pages/privacy-policy"));
+const AboutPage = lazy(() => import("@/pages/AboutPage"));
+const NotFound = lazy(() => import("@/pages/not-found"));
+const AuthPage = lazy(() => import("@/pages/AuthPage").then((m) => ({ default: m.AuthPage })));
+const FreeChatPage = lazy(() => import("@/pages/FreeChatPage"));
+const StorePage = lazy(() => import("@/pages/StorePage"));
+const PersonaDiscoveryPage = lazy(() => import("@/pages/PersonaDiscoveryPage"));
+const PersonaProfilePage = lazy(() => import("@/pages/PersonaProfilePage"));
+const PersonaCreatePage = lazy(() => import("@/pages/PersonaCreatePage"));
+const PersonaScenesPage = lazy(() => import("@/pages/PersonaScenesPage"));
+const PersonaSceneCreatePage = lazy(() => import("@/pages/PersonaSceneCreatePage"));
+const PersonaSceneDetailPage = lazy(() => import("@/pages/PersonaSceneDetailPage"));
+const HRAnalytics = lazy(() => import("@/pages/HRAnalytics"));
+const GuestDemoPage = lazy(() => import("@/pages/GuestDemoPage"));
+const PlayPage = lazy(() => import("@/pages/PlayPage"));
+const LmsPlayPage = lazy(() => import("@/pages/LmsPlayPage"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-3"></div>
+        <p className="text-sm text-gray-600">로딩 중...</p>
+      </div>
+    </div>
+  );
+}
 
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
   const { user } = useAuth();
@@ -131,12 +143,14 @@ function App() {
       <AuthProvider>
         <TooltipProvider>
           <Toaster />
-          <Switch>
-            <Route path="/guest-demo" component={GuestDemoPage} />
-            <Route path="/play/:token" component={PlayPage} />
-            <Route path="/lms-play/:token" component={LmsPlayPage} />
-            <Route component={ProtectedRouter} />
-          </Switch>
+          <Suspense fallback={<PageLoader />}>
+            <Switch>
+              <Route path="/guest-demo" component={GuestDemoPage} />
+              <Route path="/play/:token" component={PlayPage} />
+              <Route path="/lms-play/:token" component={LmsPlayPage} />
+              <Route component={ProtectedRouter} />
+            </Switch>
+          </Suspense>
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

@@ -23,11 +23,9 @@ import { isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { generateAgentApiKey, computeExpiryDate } from "../utils/agentApiKey";
 import { sanitizeOrigins } from "../services/agentPlayLink";
+import { integrationApplicationSchema, createIntegrationApplication } from "../services/integrationApplication";
 
-export const integrationApplicationSchema = z.object({
-  serviceName: z.string().trim().min(1, "서비스 이름을 입력해주세요").max(100),
-  purpose: z.string().trim().max(1000).default(""),
-});
+export { integrationApplicationSchema, createIntegrationApplication };
 
 const createKeySchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -116,15 +114,6 @@ async function setKeyScenarios(ownerUserId: string, scenarioIds: string[]) {
       await db.insert(agentKeyScenarios).values(scenarioIds.map((scenarioId) => ({ agentKeyId: k.id, scenarioId })));
     }
   }
-}
-
-export async function createIntegrationApplication(userId: string, input: z.infer<typeof integrationApplicationSchema>) {
-  const [row] = await db
-    .insert(integrationDevelopers)
-    .values({ userId, serviceName: input.serviceName, purpose: input.purpose })
-    .onConflictDoNothing()
-    .returning();
-  return row ?? null;
 }
 
 async function revokeActiveKeys(ownerUserId: string, actorUserId: string, reason: string) {
