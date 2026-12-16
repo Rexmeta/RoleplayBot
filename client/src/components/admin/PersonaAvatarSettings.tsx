@@ -61,8 +61,8 @@ type Props = {
 
 let catalogRequestSequence = 0;
 
-function displayCatalogName(name: string): string {
-  return name;
+function displayCatalogName(name: string, genericAvatarLabel: string): string {
+  return name.replace(/\b(Tavus|Anam)\b/gi, genericAvatarLabel);
 }
 
 const provisioningTranslationKeys: Record<AvatarAsset['status'], string> = {
@@ -80,7 +80,7 @@ function AssetThumbnail({ asset }: { asset: AvatarAsset }) {
   const { t } = useTranslation();
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const name = displayCatalogName(asset.name);
+  const name = displayCatalogName(asset.name, t('admin.personaAvatar.genericAvatarLabel'));
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
@@ -275,7 +275,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
     customLiveProviders.includes(asset.providerId)
   );
   const browsedAssets = selectableAssets.filter(asset => browseProvider === 'all' || asset.providerId === browseProvider);
-  const localizedCatalogName = displayCatalogName;
+  const localizedCatalogName = (name: string) => displayCatalogName(name, t('admin.personaAvatar.genericAvatarLabel'));
   const customProviderUnavailable = browseProvider !== 'all' && !customLiveProviders.includes(browseProvider);
 
   const chooseAsset = (assetId: string) => {

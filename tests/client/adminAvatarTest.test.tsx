@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import React from "react";
 vi.mock("../../client/src/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin" } }) }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "ko" } }) }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 const fakes = vi.hoisted(() => ({ rooms: [] as any[], api: vi.fn() }));

@@ -163,7 +163,7 @@ describe("seed editor mock UI", () => {
     expect(history.getAttribute("role")).toBe("note");
     expect(history.textContent).toContain("아바타 라우터가 반환한 처리 결과");
     expect(history.textContent).toContain("과거 모델 오류 원문");
-    expect(history.textContent).toContain("이미지 처리 단계 inspection");
+    expect(history.textContent).toContain("이미지 처리 단계 검사");
     expect(history.textContent).not.toContain("현재 모델 상태");
     expect(history.textContent).not.toContain("제공자 아바타 생성이 전송되지 않았습니다");
     expect(screen.queryByRole("alert")).toBeNull();

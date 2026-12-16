@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import React from "react";
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "ko" } }) }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AnamAvatarTestPanel } from "../../client/src/components/admin/AnamAvatarTestPanel";
