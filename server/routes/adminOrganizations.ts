@@ -5,7 +5,8 @@ import { fileManager } from "../services/fileManager";
 import { isOperatorOrAdmin, isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { db } from "../storage/db";
-import { auditLogs } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import { auditLogs, scenarios } from "@shared/schema";
 
 const BULK_ANONYMIZE_MAX = 500;
 const bulkAnonymizeSchema = z.object({
@@ -288,9 +289,22 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
 
     console.log(`[Categories API] User: ${user.email}, role: ${user.role}, assignedCompanyId: ${user.assignedCompanyId}, assignedOrgId: ${user.assignedOrganizationId}, assignedCatId: ${user.assignedCategoryId}`);
 
-    let allCategories = await storage.getAllCategories();
-    const organizations = await storage.getAllOrganizations();
-    const companies = await storage.getAllCompanies();
+    let [allCategories, organizations, companies, activeScenarios] = await Promise.all([
+      storage.getAllCategories(),
+      storage.getAllOrganizations(),
+      storage.getAllCompanies(),
+      db
+        .select({ categoryId: scenarios.categoryId })
+        .from(scenarios)
+        .where(eq(scenarios.isDeleted, false)),
+    ]);
+
+    const categoryContentCounts = new Map<string, number>();
+    for (const sc of activeScenarios) {
+      if (!sc.categoryId) continue;
+      const key = String(sc.categoryId);
+      categoryContentCounts.set(key, (categoryContentCounts.get(key) ?? 0) + 1);
+    }
 
     console.log(`[Categories API] Total categories: ${allCategories.length}, Total orgs: ${organizations.length}`);
 
@@ -317,6 +331,7 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
       const company = org ? companies.find(c => c.id === org.companyId) : null;
       return {
         ...category,
+        contentCount: categoryContentCounts.get(String(category.id)) ?? 0,
         organization: org ? { id: org.id, name: org.name, code: org.code } : null,
         company: company ? { id: company.id, name: company.name, code: company.code } : null,
       };

@@ -22,7 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
   Loader2, Plus, Pencil, Trash2, Building2, Users, FolderTree, 
-  ChevronRight, ChevronDown, MoreHorizontal, UserCircle, MapPin
+  ChevronRight, ChevronDown, MoreHorizontal, UserCircle, MapPin, FileText
 } from "lucide-react";
 import {
   Popover,
@@ -54,6 +54,7 @@ interface Organization {
   companyId: string;
   isActive: boolean;
   createdAt: string;
+  contentCount?: number;
 }
 
 interface Category {
@@ -64,6 +65,7 @@ interface Category {
   companyId: string | null;
   isActive: boolean;
   createdAt: string;
+  contentCount?: number;
 }
 
 interface User {
@@ -544,6 +546,7 @@ export function HierarchyTreeManager() {
             ) : (
               companies.map((company) => {
                 const orgs = getOrgsForCompany(company.id);
+                const companyContentCount = orgs.reduce((sum, org) => sum + (org.contentCount ?? 0), 0);
                 const isExpanded = expandedCompanies.has(company.id);
                 
                 return (
@@ -567,6 +570,10 @@ export function HierarchyTreeManager() {
                           <span className="text-sm text-muted-foreground hidden sm:inline">
                             {t('hierarchy.orgCount', '{{count}}개 조직', { count: orgs.length })}
                           </span>
+                          <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`company-content-count-${company.id}`}>
+                            <FileText className="h-3 w-3 text-muted-foreground" />
+                            {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: companyContentCount })}
+                          </Badge>
                           <OperatorBadge operators={getOperatorsForCompany(company.id)} level="company" />
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -631,6 +638,10 @@ export function HierarchyTreeManager() {
                                         <span className="text-xs text-muted-foreground hidden sm:inline">
                                           {t('hierarchy.catCount', '{{count}}개 카테고리', { count: cats.length })}
                                         </span>
+                                        <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`org-content-count-${org.id}`}>
+                                          <FileText className="h-3 w-3 text-muted-foreground" />
+                                          {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: org.contentCount ?? 0 })}
+                                        </Badge>
                                         <OperatorBadge operators={getOperatorsForOrg(org.id)} level="org" />
                                         <DropdownMenu>
                                           <DropdownMenuTrigger asChild>
@@ -677,6 +688,10 @@ export function HierarchyTreeManager() {
                                                 <span className="text-sm">{cat.name}</span>
                                               </div>
                                               <div className="flex items-center gap-2 flex-wrap">
+                                                <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`category-content-count-${cat.id}`}>
+                                                  <FileText className="h-3 w-3 text-muted-foreground" />
+                                                  {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: cat.contentCount ?? 0 })}
+                                                </Badge>
                                                 <Badge variant={cat.isActive ? "default" : "secondary"} className="text-xs hidden sm:inline-flex">
                                                   {cat.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
                                                 </Badge>
@@ -743,6 +758,10 @@ export function HierarchyTreeManager() {
                         <span className="text-sm">{cat.name}</span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`category-content-count-${cat.id}`}>
+                          <FileText className="h-3 w-3 text-muted-foreground" />
+                          {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: cat.contentCount ?? 0 })}
+                        </Badge>
                         <OperatorBadge operators={getOperatorsForCategory(cat.id)} level="category" />
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
