@@ -141,6 +141,45 @@ describe('POST /generate-scenario-image', () => {
     const { status } = await post('/generate-scenario-image', {});
     expect(status).toBe(400);
   });
+
+  it('builds a context-rich prompt from scenario fields when customPrompt is empty', async () => {
+    const { status, body } = await post('/generate-scenario-image', {
+      scenarioTitle: '글로벌 반도체 공급망 납기 지연 협상',
+      description: '핵심 부품 납기가 3주 지연되어 고객사 임원과 긴급 대안을 협의하는 상황',
+      theme: '위기 협상',
+      industry: '제조업',
+      situation: '고객사 구매 총괄이 계약 해지를 경고하며 즉각적인 보상을 요구하고 있다.',
+      stakes: '연간 120억 규모 계약 유지 여부',
+      timeline: '오늘 오후 5시 최종 합의 마감',
+      playerRole: { department: 'SCM팀', position: '팀장' },
+      personas: [{ gender: 'female', department: '구매본부', position: '상무', stance: '강경한 보상 요구' }],
+      objectives: ['핵심 계약 유지 및 단계적 납품 일정 합의'],
+      customPrompt: '   ',
+    });
+
+    expect(status).toBe(200);
+    expect(body.prompt).toContain('글로벌 반도체 공급망 납기 지연 협상');
+    expect(body.prompt).toContain('핵심 부품 납기가 3주 지연되어');
+    expect(body.prompt).toContain('고객사 구매 총괄이 계약 해지를 경고하며');
+    expect(body.prompt).toContain('연간 120억 규모 계약 유지 여부');
+    expect(body.prompt).toContain('오늘 오후 5시 최종 합의 마감');
+    expect(body.prompt).toContain('SCM팀 팀장');
+    expect(body.prompt).toContain('female 구매본부 상무');
+    expect(body.prompt).toContain('핵심 계약 유지 및 단계적 납품 일정 합의');
+  });
+
+  it('escapes HTML payloads inside scenario context fields when customPrompt is empty', async () => {
+    const { status, body } = await post('/generate-scenario-image', {
+      scenarioTitle: '안전 테스트 <script>alert(1)</script>',
+      situation: '<img src=x onerror=alert(1)> 상황',
+    });
+
+    expect(status).toBe(200);
+    expect(body.prompt).not.toContain('<script>');
+    expect(body.prompt).toContain('&lt;script&gt;');
+    expect(body.prompt).not.toContain('<img');
+    expect(body.prompt).toContain('&lt;img');
+  });
 });
 
 describe('POST /generate-preview', () => {

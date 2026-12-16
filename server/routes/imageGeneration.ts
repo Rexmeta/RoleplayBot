@@ -28,7 +28,21 @@ const genAI = new GoogleGenAI({ apiKey });
 const router = Router();
 
 router.post('/generate-scenario-image', asyncHandler(async (req, res) => {
-  const { scenarioId, scenarioTitle, description, theme, industry, situation, customPrompt } = req.body;
+  const {
+    scenarioId,
+    scenarioTitle,
+    description,
+    theme,
+    industry,
+    situation,
+    timeline,
+    stakes,
+    playerRole,
+    personas,
+    objectives,
+    skills,
+    customPrompt,
+  } = req.body;
 
   if (!scenarioTitle) {
     throw createHttpError(400, '시나리오 제목이 필요합니다.');
@@ -37,9 +51,10 @@ router.post('/generate-scenario-image', asyncHandler(async (req, res) => {
   const imageModel = await getModelForFeature('image');
 
   let oldImagePath: string | null = null;
+  let existingScenario: any = null;
   if (scenarioId) {
     try {
-      const existingScenario = await fileManager.getScenarioById(scenarioId);
+      existingScenario = await fileManager.getScenarioById(scenarioId);
       oldImagePath = existingScenario?.image || null;
     } catch (e) {
       // 기존 시나리오를 찾지 못해도 진행
@@ -48,11 +63,42 @@ router.post('/generate-scenario-image', asyncHandler(async (req, res) => {
 
   let imagePrompt: string;
   if (customPrompt && customPrompt.trim()) {
-    imagePrompt = `Photorealistic professional business photograph: ${escapeHtml(customPrompt)}. `;
+    imagePrompt = `Photorealistic professional business photograph: ${escapeHtml(customPrompt.trim())}. `;
     imagePrompt += `High quality corporate photography, natural lighting, sharp focus, professional setting, modern business environment. `;
     imagePrompt += `NO text, NO speech bubbles, NO captions, NO graphic overlays.`;
   } else {
-    imagePrompt = generateImagePrompt(scenarioTitle, description, theme, industry, situation);
+    const resolvedDescription = description || existingScenario?.description;
+    const resolvedTheme = theme || existingScenario?.theme;
+    const resolvedIndustry = industry || existingScenario?.industry;
+    const resolvedSituation = situation || existingScenario?.context?.situation;
+    const resolvedTimeline = timeline || existingScenario?.context?.timeline;
+    const resolvedStakes = stakes || existingScenario?.context?.stakes;
+    const resolvedPlayerRole = playerRole || existingScenario?.context?.playerRole;
+    const resolvedPersonas = Array.isArray(personas) && personas.length > 0
+      ? personas
+      : existingScenario?.personas;
+    const resolvedObjectives = Array.isArray(objectives) && objectives.length > 0
+      ? objectives
+      : existingScenario?.objectives;
+    const resolvedSkills = Array.isArray(skills) && skills.length > 0
+      ? skills
+      : existingScenario?.skills;
+
+    imagePrompt = generateImagePrompt(
+      scenarioTitle,
+      resolvedDescription,
+      resolvedTheme,
+      resolvedIndustry,
+      resolvedSituation,
+      {
+        timeline: resolvedTimeline,
+        stakes: resolvedStakes,
+        playerRole: resolvedPlayerRole,
+        personas: resolvedPersonas,
+        objectives: resolvedObjectives,
+        skills: resolvedSkills,
+      },
+    );
   }
 
   console.log(`🎨 Gemini 이미지 생성 요청: ${scenarioTitle}`);
@@ -162,79 +208,175 @@ router.post('/generate-scenario-image', asyncHandler(async (req, res) => {
   });
 }));
 
-function generateImagePrompt(title: string, description?: string, theme?: string, industry?: string, situation?: string): string {
-  const parts: string[] = [];
+export interface ScenarioImageExtraContext {
+  timeline?: string;
+  stakes?: string;
+  playerRole?: {
+    position?: string;
+    department?: string;
+    experience?: string;
+    responsibility?: string;
+  };
+  personas?: Array<{
+    name?: string;
+    gender?: string;
+    department?: string;
+    position?: string;
+    stance?: string;
+  }>;
+  objectives?: string[];
+  skills?: string[];
+}
 
-  // 시나리오 내용을 바탕으로 장면 묘사 구성
+function sanitizePromptText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  const collapsed = value.replace(/\s+/g, ' ').trim();
+  if (!collapsed) return '';
+  const clipped = collapsed.length > maxLen ? `${collapsed.slice(0, maxLen).trim()}...` : collapsed;
+  return escapeHtml(clipped);
+}
+
+function generateImagePrompt(
+  title: string,
+  description?: string,
+  theme?: string,
+  industry?: string,
+  situation?: string,
+  extra?: ScenarioImageExtraContext,
+): string {
+  const parts: string[] = [];
   const sceneParts: string[] = [];
+
+  const combinedText = [title, description, theme, industry, situation, extra?.stakes]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .join(' ');
+  const combinedLower = combinedText.toLowerCase();
 
   // 업종별 기본 배경
   const industryBackground: Record<string, string> = {
     '제조업': 'industrial factory or manufacturing facility',
-    'IT': 'modern tech office with computers and screens',
-    '금융': 'professional banking or financial office',
-    '의료': 'hospital or medical facility',
-    '교육': 'educational institution or classroom setting',
-    '유통': 'retail or logistics warehouse environment',
-    '건설': 'construction site or engineering office',
+    'IT': 'modern tech office with computers and glass walls',
+    '금융': 'professional banking or financial corporate office',
+    '의료': 'modern hospital or clinical consultation room',
+    '교육': 'educational institution or seminar room',
+    '유통': 'retail store or logistics operations center',
+    '건설': 'construction site or architectural engineering office',
+    '컨설팅': 'executive consulting boardroom',
+    '공공': 'formal public institution conference room',
   };
-  const background = (industry && industryBackground[industry]) || 'modern corporate office environment';
+  const background =
+    (industry && industryBackground[industry]) ||
+    (industry ? `authentic ${sanitizePromptText(industry, 60)} workplace environment` : 'modern corporate workplace environment');
 
-  // 제목에서 상황 유형 추론
-  let sceneType = 'professional business conversation between colleagues';
-  if (title.includes('파업') || title.includes('노사')) {
-    sceneType = 'tense labor negotiation meeting between management and workers';
-  } else if (title.includes('협상') || title.includes('갈등')) {
-    sceneType = 'business negotiation meeting with professionals at a conference table';
-  } else if (title.includes('위기') || title.includes('crisis') || title.includes('긴급')) {
-    sceneType = 'urgent crisis management meeting with concerned professionals';
-  } else if (title.includes('발표') || title.includes('프레젠테이션')) {
+  // 제목·상황에서 장면 유형 추론
+  let sceneType = 'authentic workplace conversation between professionals';
+  if (combinedText.includes('파업') || combinedText.includes('노사')) {
+    sceneType = 'tense labor negotiation meeting between management and union representatives';
+  } else if (combinedText.includes('협상') || combinedText.includes('계약') || combinedLower.includes('negotiat')) {
+    sceneType = 'focused business negotiation meeting at a conference table';
+  } else if (combinedText.includes('위기') || combinedLower.includes('crisis') || combinedText.includes('긴급') || combinedText.includes('장애')) {
+    sceneType = 'urgent crisis response meeting with concerned professionals';
+  } else if (combinedText.includes('발표') || combinedText.includes('프레젠테이션') || combinedLower.includes('pitch')) {
     sceneType = 'business presentation in a meeting room';
-  } else if (title.includes('면담') || title.includes('상담')) {
-    sceneType = 'one-on-one professional consultation in an office';
-  } else if (title.includes('회의') || title.includes('미팅')) {
+  } else if (combinedText.includes('면담') || combinedText.includes('상담') || combinedText.includes('코칭') || combinedText.includes('피드백') || combinedText.includes('평가')) {
+    sceneType = 'one-on-one professional coaching or performance feedback meeting';
+  } else if (combinedText.includes('클레임') || combinedText.includes('항의') || combinedText.includes('불만') || combinedText.includes('고객')) {
+    sceneType = 'professional client service or customer resolution meeting';
+  } else if (combinedText.includes('영업') || combinedText.includes('세일즈') || combinedLower.includes('sales')) {
+    sceneType = 'B2B sales consultation meeting between account manager and client';
+  } else if (combinedText.includes('회의') || combinedText.includes('미팅')) {
     sceneType = 'corporate team meeting around a conference table';
-  } else if (title.includes('공장') || title.includes('생산') || title.includes('제조')) {
+  } else if (combinedText.includes('공장') || combinedText.includes('생산') || combinedText.includes('제조')) {
     sceneType = 'factory floor or production line discussion';
-  } else if (title.includes('개발') || title.includes('앱') || title.includes('소프트웨어')) {
-    sceneType = 'software development team collaborating at workstations';
-  } else if (title.includes('고객') || title.includes('클라이언트')) {
-    sceneType = 'professional client meeting in a business setting';
-  } else if (title.includes('신입') || title.includes('직원') || title.includes('팀원')) {
-    sceneType = 'workplace mentoring or team interaction scene';
+  } else if (combinedText.includes('개발') || combinedText.includes('소프트웨어') || combinedText.includes('서비스')) {
+    sceneType = 'product and engineering team collaborating at workstations';
+  } else if (combinedText.includes('신입') || combinedText.includes('온보딩') || combinedText.includes('팀원')) {
+    sceneType = 'workplace mentoring and team collaboration scene';
   }
 
   sceneParts.push(sceneType);
   sceneParts.push(`in a ${background}`);
 
-  // description에서 핵심 맥락 추출하여 장면에 반영
-  if (description && description.trim()) {
-    const descLower = description.toLowerCase();
-    if (descLower.includes('supply') || description.includes('공급') || description.includes('납품')) {
-      sceneParts.push('with supply chain or logistics context visible');
-    } else if (description.includes('예산') || description.includes('비용') || descLower.includes('budget')) {
-      sceneParts.push('with financial documents or budget reports visible');
-    } else if (description.includes('팀') || description.includes('조직')) {
-      sceneParts.push('showing team dynamics and organizational setting');
-    }
+  if (combinedLower.includes('긴장') || combinedText.includes('갈등') || combinedText.includes('어려운') || combinedText.includes('압박')) {
+    sceneParts.push('with a tense yet professional atmosphere');
+  } else if (combinedText.includes('협력') || combinedText.includes('협업')) {
+    sceneParts.push('with a collaborative and focused atmosphere');
   }
 
-  // situation에서 장면 분위기 추출
-  if (situation && situation.trim()) {
-    const sitLower = situation.toLowerCase();
-    if (sitLower.includes('긴장') || situation.includes('갈등') || situation.includes('어려운')) {
-      sceneParts.push('with a tense but professional atmosphere');
-    } else if (situation.includes('협력') || situation.includes('협업')) {
-      sceneParts.push('with a collaborative and focused atmosphere');
-    }
+  parts.push(`Photorealistic documentary-style editorial photograph of ${sceneParts.join(', ')}.`);
+
+  // 실제 시나리오 컨텍스트 반영
+  const contextLines: string[] = [];
+  const cleanTitle = sanitizePromptText(title, 120);
+  if (cleanTitle) contextLines.push(`Scenario topic: ${cleanTitle}`);
+
+  const cleanTheme = sanitizePromptText(theme, 80);
+  if (cleanTheme) contextLines.push(`Theme: ${cleanTheme}`);
+
+  const cleanIndustry = sanitizePromptText(industry, 80);
+  if (cleanIndustry) contextLines.push(`Industry: ${cleanIndustry}`);
+
+  const cleanDescription = sanitizePromptText(description, 260);
+  if (cleanDescription) contextLines.push(`Summary: ${cleanDescription}`);
+
+  const cleanSituation = sanitizePromptText(situation, 320);
+  if (cleanSituation && cleanSituation !== cleanDescription) {
+    contextLines.push(`Situation: ${cleanSituation}`);
   }
 
-  const sceneDescription = sceneParts.join(', ');
+  const cleanStakes = sanitizePromptText(extra?.stakes, 180);
+  if (cleanStakes) contextLines.push(`Stakes & emotional tone: ${cleanStakes}`);
 
-  parts.push(`Photorealistic documentary-style photograph of ${sceneDescription}.`);
-  parts.push('Professional corporate photography, natural lighting, real business setting,');
-  parts.push('sharp focus, high quality, authentic workplace scene, cinematic composition.');
-  parts.push('NO text, NO speech bubbles, NO captions, NO graphic overlays, NO watermarks.');
+  const cleanTimeline = sanitizePromptText(extra?.timeline, 120);
+  if (cleanTimeline) contextLines.push(`Timeframe/urgency: ${cleanTimeline}`);
+
+  // 등장인물 구성 (플레이어 역할 + 상대 페르소나)
+  const participantDescriptions: string[] = [];
+  if (extra?.playerRole) {
+    const roleBits = [
+      sanitizePromptText(extra.playerRole.department, 40),
+      sanitizePromptText(extra.playerRole.position, 40),
+    ].filter(Boolean);
+    if (roleBits.length > 0) {
+      participantDescriptions.push(`protagonist (${roleBits.join(' ')})`);
+    }
+  }
+  if (Array.isArray(extra?.personas) && extra.personas.length > 0) {
+    const personaBits = extra.personas.slice(0, 3).map((p) => {
+      const genderWord = p.gender === 'female' ? 'female' : p.gender === 'male' ? 'male' : '';
+      const role = [sanitizePromptText(p.department, 35), sanitizePromptText(p.position, 35)]
+        .filter(Boolean)
+        .join(' ');
+      const stance = sanitizePromptText(p.stance, 60);
+      const base = [genderWord, role || 'colleague'].filter(Boolean).join(' ');
+      return stance ? `${base} (${stance})` : base;
+    });
+    if (personaBits.length > 0) {
+      participantDescriptions.push(`counterpart(s): ${personaBits.join(', ')}`);
+    }
+  }
+  if (participantDescriptions.length > 0) {
+    contextLines.push(`Participants: ${participantDescriptions.join('; ')}`);
+  }
+
+  if (Array.isArray(extra?.objectives) && extra.objectives.length > 0) {
+    const objText = extra.objectives
+      .slice(0, 2)
+      .map((o) => sanitizePromptText(o, 100))
+      .filter(Boolean)
+      .join('; ');
+    if (objText) contextLines.push(`Key focus: ${objText}`);
+  }
+
+  if (contextLines.length > 0) {
+    parts.push(`Reflect this specific scenario context visually: ${contextLines.join('. ')}.`);
+  }
+
+  parts.push(
+    'Translate the scenario context into concrete visual details: authentic physical setting, appropriate attire, natural body language, realistic facial expressions, and relevant workplace props.',
+  );
+  parts.push('Natural lighting, shallow depth of field, cinematic 3:2 composition, sharp focus, high quality photography.');
+  parts.push('STRICTLY NO text, NO words, NO letters, NO labels, NO speech bubbles, NO captions, NO graphic overlays, NO watermarks.');
 
   return parts.join(' ');
 }

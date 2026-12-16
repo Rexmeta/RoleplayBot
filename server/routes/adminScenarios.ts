@@ -527,13 +527,32 @@ export default function createAdminScenariosRouter(isAuthenticated: any) {
   }));
 
   router.post("/api/admin/scenarios/default-image-prompt", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
-    const { scenarioTitle, description, theme, industry, situation } = req.body;
+    const {
+      scenarioTitle,
+      description,
+      theme,
+      industry,
+      situation,
+      timeline,
+      stakes,
+      playerRole,
+      personas,
+      objectives,
+      skills,
+    } = req.body;
 
     if (!scenarioTitle) {
       throw createHttpError(400, "scenarioTitle is required");
     }
 
-    const prompt = generateImagePrompt(scenarioTitle, description, theme, industry, situation);
+    const prompt = generateImagePrompt(scenarioTitle, description, theme, industry, situation, {
+      timeline,
+      stakes,
+      playerRole,
+      personas,
+      objectives,
+      skills,
+    });
     res.json({ success: true, prompt });
   }));
 

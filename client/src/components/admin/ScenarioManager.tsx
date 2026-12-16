@@ -1387,9 +1387,21 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         scenarioId: editingScenario?.id || undefined,
         scenarioTitle: formData.title,
         description: formData.description,
+        theme: formData.theme,
         industry: formData.industry,
         situation: formData.context?.situation,
-        customPrompt: formData.imagePrompt || undefined,
+        timeline: formData.context?.timeline,
+        stakes: formData.context?.stakes,
+        playerRole: formData.context?.playerRole,
+        personas: formData.personas?.map(p => ({
+          gender: p.gender,
+          department: p.department,
+          position: p.position,
+          stance: p.stance,
+        })),
+        objectives: formData.objectives,
+        skills: formData.skills,
+        customPrompt: formData.imagePrompt?.trim() || undefined,
       });
       
       const data = await response.json();
@@ -1672,6 +1684,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         theme: formData.theme,
         industry: formData.industry,
         situation: formData.context?.situation,
+        timeline: formData.context?.timeline,
+        stakes: formData.context?.stakes,
+        playerRole: formData.context?.playerRole,
+        personas: formData.personas?.map(p => ({
+          gender: p.gender,
+          department: p.department,
+          position: p.position,
+          stance: p.stance,
+        })),
+        objectives: formData.objectives,
+        skills: formData.skills,
       });
       
       const data = await response.json();
