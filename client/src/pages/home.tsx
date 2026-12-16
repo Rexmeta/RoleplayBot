@@ -619,9 +619,21 @@ export default function Home() {
   };
   const handleLiveAvatarExit = () => {
     liveAvatarScenarioRef.current = null;
-    setScenarioDetail(selectedScenario);
+    setScenarioDetail(null);
     setIsTransitioningToFeedback(false);
     setIsVideoTransitioning(false);
+    if (selectedScenario) {
+      setCurrentView("persona-selection");
+      setSelectedPersona(null);
+      setConversationId(null);
+      setScenarioRunId(null);
+      setCompletedPersonaIds([]);
+      setConversationIds([]);
+      setStrategyReflectionSubmitted(false);
+      setStrategyEvaluation(null);
+      setHasSeenIntroVideo(false);
+      return;
+    }
     handleReturnToScenarios();
   };
 

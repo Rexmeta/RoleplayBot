@@ -106,13 +106,12 @@ describe("live avatar return destination", () => {
     await act(async () => { finishOld(saved("old")); });
     expect(screen.getByTestId("selected-runtime-persona").textContent).toContain("new:new:");
   });
-  it("opens the same scenario's detail view after exit, and lets it close normally", async () => {
+  it("returns to the scenario start (persona-selection) page after exit without opening the detail sheet", async () => {
     await enterConversation();
     fireEvent.click(screen.getByRole("button", { name: "라이브 대화 종료" }));
-    expect((await screen.findByRole("dialog", { name: "시나리오 상세 보기" })).textContent).toContain("협업 시나리오");
-    expect(screen.queryByRole("button", { name: "라이브 대화 종료" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "상세 닫기" }));
+    await screen.findByRole("button", { name: "상대역 선택" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "라이브 대화 종료" })).toBeNull();
     expect(mocks.api).toHaveBeenCalledTimes(1); // Only the original conversation creation.
   });
   it("preserves the normal chat exit destination without opening a detail sheet", async () => {
