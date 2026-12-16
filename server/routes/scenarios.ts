@@ -31,6 +31,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
 
     res.set('Cache-Control', 'private, no-store');
     let userLanguage = 'ko';
+    let isStaffViewer = false;
     // 일반 사용자에게는 공개 시나리오만 노출
     let scenarios = allScenarios.filter((s: any) => s.isPublic === true);
     let filteredScenarios = scenarios;
@@ -43,6 +44,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
 
         if (user) {
           userLanguage = (user as any).preferredLanguage || 'ko';
+          isStaffViewer = user.role === 'admin' || user.role === 'operator';
 
           const isGuestAccount = user.email === 'guest@mothle.com';
           if (isGuestAccount) {
@@ -127,6 +129,43 @@ export default function createScenariosRouter(isAuthenticated: any) {
         }
       } catch (tokenError) {
         // Token verification failed - treat as unauthenticated user
+      }
+    }
+
+    // Resolve inactive owning organizations so learners never see unrunnable 409 cards
+    // and staff immediately see which organization is inactive.
+    if (filteredScenarios.length > 0) {
+      try {
+        const [allCategories, allOrganizations, allCompanies] = await Promise.all([
+          storage.getAllCategories(),
+          storage.getAllOrganizations(),
+          storage.getAllCompanies(),
+        ]);
+        const catOrgMap = new Map(allCategories.map((c: any) => [String(c.id), c.organizationId ?? null]));
+        const orgMap = new Map(allOrganizations.map((o: any) => [String(o.id), o]));
+        const companyMap = new Map(allCompanies.map((c: any) => [String(c.id), c]));
+
+        filteredScenarios = filteredScenarios
+          .map((s: any) => {
+            if (s.isExternalPublic === true && !s.organizationId) return s;
+            const ownerOrgId = s.organizationId ?? (s.categoryId ? catOrgMap.get(String(s.categoryId)) : null) ?? null;
+            if (!ownerOrgId) return s;
+            const org = orgMap.get(String(ownerOrgId));
+            const company = org ? companyMap.get(String(org.companyId)) : null;
+            if (!org || !company || !org.isActive || !company.isActive) {
+              if (!isStaffViewer) return null;
+              const label = !org
+                ? "알 수 없는 조직"
+                : !org.isActive
+                  ? org.name
+                  : `${company?.name ?? "알 수 없는 회사"} / ${org.name}`;
+              return { ...s, inactiveOrganizationName: label };
+            }
+            return s;
+          })
+          .filter(Boolean);
+      } catch (err) {
+        console.warn('[Scenarios API] Failed to annotate inactive organization status:', err);
       }
     }
 
