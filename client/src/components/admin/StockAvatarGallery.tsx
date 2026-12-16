@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { PersonaStockAvatar } from '@shared/avatar/personaAvatar';
 import { isSelectableStockAvatar } from '@shared/avatar/personaAvatar';
 
@@ -24,8 +25,8 @@ function initials(name: string): string {
   return parts.slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toUpperCase();
 }
 
-function providerLabel(providerId: string): string {
-  if (providerId === 'tavus' || providerId === 'anam') return '외부 서비스';
+function providerLabel(providerId: string, t: (key: string) => string): string {
+  if (providerId === 'tavus' || providerId === 'anam') return t('admin.personaAvatar.externalService');
   return providerId;
 }
 
@@ -52,6 +53,7 @@ function Thumb({ url, name }: { url: string | null | undefined; name: string }) 
 }
 
 export function StockAvatarGallery({ avatars, selectedId, selectedProviderId, disabled = false, onSelect, displayName }: Props) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [model, setModel] = useState('all');
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -97,19 +99,19 @@ export function StockAvatarGallery({ avatars, selectedId, selectedProviderId, di
   return (
     <div className="space-y-3" data-testid="gallery-stock-avatars">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="sr-only" htmlFor="stock-avatar-search">이름으로 검색</label>
+        <label className="sr-only" htmlFor="stock-avatar-search">{t('admin.personaAvatar.gallery.search')}</label>
         <input
           id="stock-avatar-search"
           type="search"
           value={query}
           onChange={event => setQuery(event.target.value)}
-          placeholder="이름으로 검색"
+          placeholder={t('admin.personaAvatar.gallery.search')}
           data-testid="input-stock-avatar-search"
           className="h-9 flex-1 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
         {models.length > 0 && (
           <>
-            <label className="sr-only" htmlFor="stock-avatar-model">모델 필터</label>
+            <label className="sr-only" htmlFor="stock-avatar-model">{t('admin.personaAvatar.gallery.modelFilter')}</label>
             <select
               id="stock-avatar-model"
               value={model}
@@ -117,29 +119,31 @@ export function StockAvatarGallery({ avatars, selectedId, selectedProviderId, di
               data-testid="select-stock-avatar-model"
               className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="all">모든 모델</option>
+              <option value="all">{t('admin.personaAvatar.gallery.allModels')}</option>
               {models.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </>
         )}
       </div>
       <p className="text-xs text-slate-500" aria-live="polite" data-testid="text-stock-avatar-count">
-        {filtered.length === list.length ? `${list.length}개 아바타` : `${list.length}개 중 ${filtered.length}개 표시`}
+        {filtered.length === list.length
+          ? t('admin.personaAvatar.gallery.countAll', { count: list.length })
+          : t('admin.personaAvatar.gallery.countFiltered', { total: list.length, count: filtered.length })}
       </p>
 
       {filtered.length === 0 ? (
         <div className="rounded-md border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
-          {list.length === 0 ? '조회 가능한 기본 아바타가 없습니다.' : '검색 조건에 맞는 아바타가 없습니다.'}
+          {t(list.length === 0 ? 'admin.personaAvatar.gallery.empty' : 'admin.personaAvatar.gallery.noMatch')}
           {list.length > 0 && (
             <button type="button" className="ml-2 font-semibold text-indigo-700 hover:underline" onClick={() => { setQuery(''); setModel('all'); }}>
-              필터 초기화
+              {t('admin.personaAvatar.gallery.reset')}
             </button>
           )}
         </div>
       ) : (
         <div
           role="radiogroup"
-          aria-label="기본 아바타"
+          aria-label={t('admin.personaAvatar.gallery.groupLabel')}
           className="grid max-h-[28rem] grid-cols-2 gap-2 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
         >
           {filtered.map((avatar, index) => {
@@ -173,9 +177,9 @@ export function StockAvatarGallery({ avatars, selectedId, selectedProviderId, di
                 <div className="min-w-0 px-2 py-1.5">
                   <p className="truncate text-xs font-semibold text-slate-800" title={name}>{name}</p>
                   <p className="truncate text-[11px] text-slate-500">
-                    {providerLabel(avatar.providerId)}{avatar.model ? ` · ${avatar.model}` : ''}
+                    {providerLabel(avatar.providerId, t)}{avatar.model ? ` · ${avatar.model}` : ''}
                   </p>
-                  {!selectable && <p className="text-[11px] font-medium text-amber-700">선택 불가</p>}
+                  {!selectable && <p className="text-[11px] font-medium text-amber-700">{t('admin.personaAvatar.gallery.unavailable')}</p>}
                 </div>
               </button>
             );

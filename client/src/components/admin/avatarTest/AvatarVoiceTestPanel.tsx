@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import ManagedAvatarRoom from "@/components/chat/ManagedAvatarRoom";
@@ -7,7 +8,18 @@ import { avatarTestReady, avatarTestTerminal } from "@shared/avatar/adminAvatarT
 import type { AvatarVoiceChoice, AvatarVoiceTestCatalogPage, AvatarVoiceTestSession } from "@shared/avatar/voiceTest";
 import type { PersonaVoice } from "@shared/avatar/personaAvatar";
 
-const genderLabels = { male: "남성", female: "여성", neutral: "중립", unclassified: "미분류" } as const;
+const genderKeys = {
+  male: "admin.avatarTest.voice.gender.male",
+  female: "admin.avatarTest.voice.gender.female",
+  neutral: "admin.avatarTest.voice.gender.neutral",
+  unclassified: "admin.avatarTest.voice.gender.unclassified",
+} as const;
+const sessionStatusKeys = {
+  active: "admin.avatarTest.status.active",
+  ended: "admin.avatarTest.status.ended",
+  expired: "admin.avatarTest.status.expired",
+  failed: "admin.avatarTest.status.failed",
+} as const;
 type Props = {
   target: string;
   initialVoice?: AvatarVoiceChoice;
@@ -15,18 +27,19 @@ type Props = {
   onActivityChange?: (active: boolean) => void;
 };
 
-function diagnosticError(error: unknown) {
+function diagnosticError(error: unknown, t: (key: string) => string) {
   const message = error instanceof Error ? error.message : "";
-  if (message.includes("avatar_voice_test_unsupported")) return "현재 연결된 라우터가 이 음성 테스트를 지원하지 않습니다.";
+  if (message.includes("avatar_voice_test_unsupported")) return t("admin.avatarTest.error.voiceUnsupported");
   try {
     // apiRequest includes the HTTP status before the validated BFF error body.
     const result = JSON.parse(message.slice(message.indexOf(": ") + 2));
     if (typeof result.error === "string" && result.error !== result.code) return result.error;
   } catch { /* Use the diagnostic fallback below. */ }
-  return "아바타 라우터 요청을 완료하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도하세요.";
+  return t("admin.avatarTest.error.routerRequest");
 }
 
 export function AvatarVoiceTestPanel({ target, initialVoice, initialVoiceName, onActivityChange }: Props) {
+  const { t } = useTranslation();
   const base = `/api/live-avatar/voice-test/${encodeURIComponent(target)}`;
   const [choice, setChoice] = useState<AvatarVoiceChoice | undefined>(initialVoice);
   const [voices, setVoices] = useState<PersonaVoice[]>([]);
@@ -128,7 +141,7 @@ export function AvatarVoiceTestPanel({ target, initialVoice, initialVoiceName, o
         const next: AvatarVoiceTestSession = await response.json();
         if (!cancelled && next.id === sessionRef.current?.id && !avatarTestTerminal(sessionRef.current)) saveSession(next);
       } catch {
-        if (!cancelled) setError("테스트 세션 상태를 읽지 못했습니다. 라우터 연결을 확인해 주세요.");
+        if (!cancelled) setError(t("admin.avatarTest.error.sessionRead"));
       } finally { polling = false; }
     }, 2000);
     return () => { cancelled = true; window.clearInterval(timer); };
@@ -146,7 +159,7 @@ export function AvatarVoiceTestPanel({ target, initialVoice, initialVoiceName, o
       if (mounted.current) setPlaybackId(next.id);
       else keepaliveEnd();
     } catch (cause) {
-      if (mounted.current) setError(diagnosticError(cause));
+      if (mounted.current) setError(diagnosticError(cause, t));
     } finally {
       pending.current = false;
       if (mounted.current) setBusy(false);
@@ -163,7 +176,7 @@ export function AvatarVoiceTestPanel({ target, initialVoice, initialVoiceName, o
       const next: AvatarVoiceTestSession = await response.json();
       saveSession(next);
     } catch (cause) {
-      if (mounted.current) setError(diagnosticError(cause));
+      if (mounted.current) setError(diagnosticError(cause, t));
     } finally {
       pending.current = false;
       if (mounted.current) setBusy(false);
@@ -175,51 +188,51 @@ export function AvatarVoiceTestPanel({ target, initialVoice, initialVoiceName, o
   const requestedLabel = request && (voices.find(voice => voice.id === request.voiceId)?.name ||
     (request.voiceId === initialVoice?.voiceId && initialVoiceName) || request.voiceId);
   const invalidChoice = !!choice && (status === "unsupported" || status === "unconfigured" || status === "unavailable");
-  const catalogWarning = status === "unsupported" ? "현재 라우터에서 음성 선택을 지원하지 않습니다."
-    : status === "unavailable" || status === "unconfigured" ? "이 공급자의 음성 목록을 사용할 수 없습니다." : "";
-  return <section className="space-y-3 rounded-md border p-3" aria-label="라이브 아바타 음성 선택 테스트">
-    <h4 className="font-semibold">음성 선택 테스트</h4>
+  const catalogWarning = status === "unsupported" ? t("admin.avatarTest.voice.unsupported")
+    : status === "unavailable" || status === "unconfigured" ? t("admin.avatarTest.voice.unavailable") : "";
+  return <section className="space-y-3 rounded-md border p-3" aria-label={t("admin.avatarTest.voice.liveTitle")}>
+    <h4 className="font-semibold">{t("admin.avatarTest.voice.title")}</h4>
     <p className="text-sm text-muted-foreground">
-      라우터 음성을 골라 마이크로 대화해 보세요. 마이크 음성은 선택한 공급자로 전달됩니다.
-      다른 음성은 테스트를 종료한 뒤 선택할 수 있으며, 페르소나 설정은 바뀌지 않습니다.
+      {t("admin.avatarTest.voice.description")}
     </p>
     <label className="block text-sm font-medium">
-      테스트 음성 모델
+      {t("admin.avatarTest.voice.model")}
       <select className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-sm sm:max-w-md"
         value={choice?.voiceId ?? ""} disabled={busy || active} onChange={event => {
           const voice = voices.find(item => item.id === event.target.value);
           setChoice(voice ? { voiceId: voice.id, ...(voice.gender === "unclassified" ? {} : { gender: voice.gender }) } : undefined);
         }}>
-        <option value="">공급자 기본 음성</option>
-        {choice && !knownChoice && <option value={choice.voiceId}>{initialVoiceName || choice.voiceId} · 페르소나 선택</option>}
-        {voices.map(voice => <option key={voice.id} value={voice.id}>{voice.name} · {genderLabels[voice.gender]}</option>)}
+        <option value="">{t("admin.avatarTest.voice.default")}</option>
+        {choice && !knownChoice && <option value={choice.voiceId}>{initialVoiceName || choice.voiceId} · {t("admin.avatarTest.voice.personaChoice")}</option>}
+        {voices.map(voice => <option key={voice.id} value={voice.id}>{voice.name} · {t(genderKeys[voice.gender])}</option>)}
       </select>
     </label>
-    {loadingVoices && <p role="status" className="text-sm text-muted-foreground">라우터 음성 목록을 불러오는 중…</p>}
+    {checking && <p role="status" className="text-sm text-muted-foreground">{t("admin.avatarTest.voice.checking")}</p>}
+    {loadingVoices && <p role="status" className="text-sm text-muted-foreground">{t("admin.avatarTest.voice.loading")}</p>}
     {catalogWarning && <p role="status" className="text-sm text-muted-foreground">{catalogWarning}</p>}
     {catalogError && <div className="flex flex-wrap items-center gap-2">
-      <p role="alert" className="text-sm text-destructive">라우터 음성 목록을 불러오지 못했습니다.</p>
-      <Button type="button" size="sm" variant="outline" onClick={() => void loadVoices(catalogOffset)}>목록 다시 불러오기</Button>
+      <p role="alert" className="text-sm text-destructive">{t("admin.avatarTest.voice.loadFailed")}</p>
+      <Button type="button" size="sm" variant="outline" onClick={() => void loadVoices(catalogOffset)}>{t("admin.avatarTest.voice.reload")}</Button>
     </div>}
     {status === "available" && !loadingVoices && !catalogError && voices.length === 0 && nextOffset === null &&
-      <p role="status" className="text-sm text-muted-foreground">선택할 수 있는 음성이 없습니다. 공급자 기본 음성으로 테스트할 수 있습니다.</p>}
+      <p role="status" className="text-sm text-muted-foreground">{t("admin.avatarTest.voice.empty")}</p>}
     {nextOffset !== null && !catalogError && <Button type="button" size="sm" variant="outline" disabled={loadingVoices}
-      onClick={() => void loadVoices(nextOffset)}>음성 더 보기</Button>}
+       onClick={() => void loadVoices(nextOffset)}>{t("admin.avatarTest.voice.more")}</Button>}
     <div className="flex flex-wrap items-center gap-2">
       {!active && <Button type="button" onClick={() => void start()} disabled={busy || checking || invalidChoice}>
-        {busy ? "라우터 연결 중…" : "선택 음성으로 테스트"}
+        {busy ? t("admin.avatarTest.voice.connecting") : t("admin.avatarTest.voice.start")}
       </Button>}
       {active && <Button type="button" variant="outline" onClick={() => void end()} disabled={busy || session.stopRequested}>
-        {session.stopRequested ? "종료 처리 중…" : "테스트 종료"}
+        {session.stopRequested ? t("admin.avatarTest.voice.stopping") : t("admin.avatarTest.voice.stop")}
       </Button>}
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {session && <p role="status" className="text-sm text-muted-foreground">
-      요청한 음성: {requestedLabel || "공급자 기본 음성"} · {session.cleanupPending ? "정리 중" : active ? "테스트 진행 중" : "테스트 종료"}
+      {t("admin.avatarTest.voice.requested")} {requestedLabel || t("admin.avatarTest.voice.default")} · {session.cleanupPending ? t("admin.avatarTest.voice.cleanup") : active ? t("admin.avatarTest.voice.testing") : t("admin.avatarTest.voice.ended")}
     </p>}
     {session && <AvatarSessionTiming timing={session.timing} />}
     {active && endpoint && playbackId !== session.id && !session.stopRequested &&
-      <p className="text-sm text-muted-foreground">기존 테스트가 남아 있습니다. 종료한 뒤 새 음성으로 연결할 수 있습니다.</p>}
+      <p className="text-sm text-muted-foreground">{t("admin.avatarTest.voice.existingSession")}</p>}
     {active && endpoint && roomId === session.id && !session.stopRequested &&
       <div className="h-80 overflow-hidden rounded-md"><ManagedAvatarRoom endpoint={endpoint} onError={setError} /></div>}
   </section>;

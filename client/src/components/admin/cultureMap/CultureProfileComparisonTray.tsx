@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { CultureProfile } from "@shared/cultureMap";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, X } from "lucide-react";
@@ -19,6 +20,7 @@ export function CultureProfileComparisonTray({
   onCompare,
   onHeightChange,
 }: CultureProfileComparisonTrayProps) {
+  const { t } = useTranslation();
   const trayRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -45,23 +47,23 @@ export function CultureProfileComparisonTray({
   return (
     <aside
       ref={trayRef}
-      aria-label="비교할 프로필 선택함"
+      aria-label={t("cultureMap.comparisonTray.aria")}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-teal-200 bg-[#f4faf7]/[.97] px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(19,78,70,0.09)] backdrop-blur-sm sm:px-6"
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h2 className="text-sm font-semibold text-teal-950">비교할 프로필</h2>
-            <span aria-live="polite" className="text-xs tabular-nums text-teal-800">{profiles.length}/5개 선택</span>
+            <h2 className="text-sm font-semibold text-teal-950">{t("cultureMap.comparisonTray.title")}</h2>
+            <span aria-live="polite" className="text-xs tabular-nums text-teal-800">{t("cultureMap.comparisonTray.count", { count: profiles.length })}</span>
           </div>
-          <ul aria-label="비교 선택 프로필 이름" className="mt-2 flex flex-wrap gap-1.5">
+          <ul aria-label={t("cultureMap.comparisonTray.selectedNames")} className="mt-2 flex flex-wrap gap-1.5">
             {profiles.map((profile) => (
-              <li key={profile.id} aria-label={`선택된 프로필 이름: ${profile.name}`} className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-teal-200 bg-white px-2 py-1 text-xs text-teal-950 transition-colors duration-150">
+              <li key={profile.id} aria-label={t("cultureMap.comparisonTray.selectedName", { name: profile.name })} className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-teal-200 bg-white px-2 py-1 text-xs text-teal-950 transition-colors duration-150">
                 <span className="min-w-0 break-all font-medium">{profile.name}</span>
                 <CultureProfileTypeBadge profile={profile} />
                 <button
                   type="button"
-                  aria-label={`${profile.name} 비교에서 제거`}
+                  aria-label={t("cultureMap.comparisonTray.remove", { name: profile.name })}
                   onClick={() => onRemove(profile.id)}
                   className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-teal-800 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
                 >
@@ -72,9 +74,9 @@ export function CultureProfileComparisonTray({
           </ul>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 sm:shrink-0">
-          {!canCompare && <p className="mr-auto text-xs text-slate-600 sm:mr-1">비교하려면 프로필을 하나 더 선택하세요.</p>}
+          {!canCompare && <p className="mr-auto text-xs text-slate-600 sm:mr-1">{t("cultureMap.comparisonTray.addAnother")}</p>}
           <Button type="button" variant="ghost" className="min-h-10 text-teal-900" onClick={onClear}>
-            선택 모두 지우기
+            {t("cultureMap.comparisonTray.clear")}
           </Button>
           <Button
             type="button"
@@ -82,7 +84,7 @@ export function CultureProfileComparisonTray({
             onClick={onCompare}
             className="min-h-10 gap-2 bg-teal-800 text-white hover:bg-teal-900"
           >
-            비교하기 <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {t("cultureMap.comparisonTray.compare")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </div>

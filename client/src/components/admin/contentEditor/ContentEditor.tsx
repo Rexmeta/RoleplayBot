@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronRight, Lock, Save, X } from 'lucide-react';
 import { DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { AutoResizeTextareaHeightProvider } from '@/components/ui/auto-resize-textarea';
@@ -52,6 +53,7 @@ export type ContentEditorProps = {
 export function ContentEditor({ title, revision, pending, onClose, onSubmit, children, isNew, sections, breadcrumb, newTitle,
   formId, saveTestId, closeTestId, baseline: baselineOverride, testId, readOnly = false, saveDisabled = false, saveLabel,
   breadcrumbMode, headerActions, footerActions, notice, onOpenAutoFocus, onCloseAutoFocus }: ContentEditorProps) {
+  const { t } = useTranslation();
   const [active, setActive] = useState(sections[0].id);
   const [initialBaseline] = useState(revision);
   const baseline = baselineOverride ?? initialBaseline;
@@ -98,7 +100,7 @@ export function ContentEditor({ title, revision, pending, onClose, onSubmit, chi
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, [canSave]);
-  const statusText = pending ? '저장 중…' : readOnly ? '읽기 전용' : dirty ? '저장하지 않은 변경 사항' : isNew ? newTitle : '변경 없음';
+  const statusText = pending ? t('admin.workspace.saving') : readOnly ? t('admin.workspace.readOnlyStatus') : dirty ? t('admin.workspace.unsavedChanges') : isNew ? newTitle : t('admin.workspace.noChanges');
 
   return <DialogContent ref={root} className="scenario-editor" data-testid={testId}
     onEscapeKeyDown={event => { event.preventDefault(); requestClose(); }}
@@ -110,20 +112,20 @@ export function ContentEditor({ title, revision, pending, onClose, onSubmit, chi
         <header className="scenario-editor-header">
           <div className="scenario-editor-bar">
             <div className="min-w-0 flex-1">
-              <div className="scenario-editor-breadcrumb">{breadcrumb} <ChevronRight size={12} /> {breadcrumbMode ?? (readOnly ? '살펴보기' : isNew ? '새로 만들기' : '수정')}</div>
+              <div className="scenario-editor-breadcrumb">{breadcrumb} <ChevronRight size={12} /> {breadcrumbMode ?? (readOnly ? t('admin.workspace.inspectMode') : isNew ? t('admin.workspace.createMode') : t('admin.workspace.editMode'))}</div>
               <DialogTitle className="scenario-editor-title">{title || newTitle}</DialogTitle>
               <DialogDescription className="sr-only">
-                {readOnly ? '읽기 전용으로 내용을 살펴봅니다.' : '섹션을 이동하며 편집하세요. 변경 내용은 저장 버튼을 누르면 전체가 함께 저장됩니다.'}
+                {readOnly ? t('admin.workspace.readOnlyDescription') : t('admin.workspace.editorDescription')}
               </DialogDescription>
             </div>
             <span className={`scenario-editor-status ${dirty ? 'is-dirty' : ''}`} role="status">
               {readOnly && <Lock size={13} aria-hidden="true" className="mr-1 inline" />}{statusText}
             </span>
             {headerActions}
-            <button type="button" className="scenario-editor-button" onClick={requestClose} disabled={pending} aria-label="편집 닫기" data-testid={closeTestId}><X size={16} /><span className="hidden sm:inline">닫기</span></button>
-            {!readOnly && <button type="submit" form={formId} className="scenario-editor-button primary" disabled={!canSave} data-testid={saveTestId}><Save size={16} />{pending ? '저장 중…' : (saveLabel ?? '저장')}</button>}
+            <button type="button" className="scenario-editor-button" onClick={requestClose} disabled={pending} aria-label={t('admin.workspace.closeEditor')} data-testid={closeTestId}><X size={16} /><span className="hidden sm:inline">{t('admin.workspace.close')}</span></button>
+            {!readOnly && <button type="submit" form={formId} className="scenario-editor-button primary" disabled={!canSave} data-testid={saveTestId}><Save size={16} />{pending ? t('admin.workspace.saving') : (saveLabel ?? t('admin.workspace.save'))}</button>}
           </div>
-          <SectionMobileNav sections={sections} active={active} onSelect={navigate} label="편집 섹션" />
+          <SectionMobileNav sections={sections} active={active} onSelect={navigate} label={t('admin.workspace.editorSections')} />
         </header>
         <form ref={scroll} id={formId} className="scenario-editor-scroll"
           onSubmit={event => { if (!canSave) { event.preventDefault(); return; } setInvalidMessage(''); onSubmit(event); }}
@@ -132,7 +134,7 @@ export function ContentEditor({ title, revision, pending, onClose, onSubmit, chi
             if (firstInvalid.current) return;
             firstInvalid.current = true;
             const field = event.target as HTMLInputElement;
-            setInvalidMessage(field.validationMessage || '필수 입력 항목을 확인해 주세요.');
+            setInvalidMessage(field.validationMessage || t('admin.workspace.requiredFields'));
             const region = field.closest<HTMLElement>('[data-scenario-editor-section]');
             if (region?.dataset.scenarioEditorSection) setActive(region.dataset.scenarioEditorSection);
             for (let parent = field.parentElement; parent && parent !== root.current; parent = parent.parentElement) {
@@ -141,7 +143,7 @@ export function ContentEditor({ title, revision, pending, onClose, onSubmit, chi
             requestAnimationFrame(() => { field.focus(); field.scrollIntoView?.({ block: 'center' }); firstInvalid.current = false; });
           }}>
           <div className="scenario-editor-layout">
-            <SectionSidebar sections={sections} active={active} onSelect={navigate} label="편집 섹션" />
+            <SectionSidebar sections={sections} active={active} onSelect={navigate} label={t('admin.workspace.editorSections')} />
             <main className="scenario-editor-main">
               <div className="scenario-editor-heading"><h2 data-editor-heading tabIndex={-1}>{section.label}</h2><p>{section.description}</p></div>
               {invalidMessage && <div role="alert" className="scenario-editor-validation">{invalidMessage}</div>}
@@ -152,7 +154,7 @@ export function ContentEditor({ title, revision, pending, onClose, onSubmit, chi
           </div>
         </form>
         <footer className="scenario-editor-footer">
-          <span className="scenario-editor-footer-status">{readOnly ? '읽기 전용 화면입니다.' : dirty ? '변경 내용은 모든 섹션이 함께 저장됩니다.' : <><Check size={15} />섹션을 이동해도 편집 내용은 유지됩니다.</>}</span>
+          <span className="scenario-editor-footer-status">{readOnly ? t('admin.workspace.readOnlyFooter') : dirty ? t('admin.workspace.dirtyFooter') : <><Check size={15} />{t('admin.workspace.cleanFooter')}</>}</span>
           <div className="flex items-center gap-2">
             {footerActions}
             <SectionPager sections={sections} active={section.id} onSelect={navigate} />
