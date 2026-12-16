@@ -73,3 +73,23 @@ Root back-edges pulling `storage.ts` and `auth.ts` into a 44-module runtime cycl
 ## 5. Private Security Review Note (`backup.sql`, `public/uploads`)
 
 - `backup.sql` (3,004,655 bytes) and `public/uploads` are tracked in Git. Per P0 rules, contents are NOT printed here; credential rotation and Git history cleanup must be handled separately with explicit owner approval.
+
+---
+
+## 6. Post-Refactoring Verification & Before/After Metrics (P1–P6)
+
+| Metric | Baseline (P0) | After (P1–P6) | Delta |
+|---|---:|---:|---:|
+| Client initial JS bundle (`dist/public/assets/index-*.js`) | 4,630.79 kB (gzip 1,199.56 kB) | **607.68 kB (gzip 197.63 kB)** | **-86.9% raw / -83.5% gzip** |
+| `node_modules` footprint | 743 MB | **610 MB** | **-133 MB (-17.9%)** |
+| Production `dependencies` count | 122 | **83** (18 test/type moved to `devDependencies`, 21 verified unused removed) | **-39 prod deps (-79 total pkgs)** |
+| `jscpd` clones / duplicated lines | 123 clones / 3,616 lines (2.15%) | **117 clones / 3,383 lines (2.02%)** | **-6 clones / -233 lines** |
+| Vite production build time | 9.46 s | **6.61 s** | **-30.1%** |
+| `npm run check` (`tsc`) | PASS | **PASS** | 0 errors |
+| Targeted regression suites (P3 + P4/P5/P6) | — | **13 files, 404 tests PASS** | 0 regressions |
+
+### Preserved Contracts & Deferred Items (No Unverified Deletions)
+- **P4 (Duplex / Conversation Ledger / Published Runtime Snapshots / Durable Feedback)**: All legacy voice, ledger, and snapshot paths preserved intact; 325/325 preservation tests pass.
+- **P5 (ContentX / AvatarRouter)**: Local generation features retained pending separate external contract verification.
+- **P6 (Modular Monolith / Operational Footprint)**: Route-level lazy loading + production dependency slimming + `SpeechParticleLayer` idle-RAF pause landed; remaining giant admin file splits (`ScenarioManager`, `PersonaManager`, `system-admin`, `openapi/agentApi`) and `conversationLedger` / `storage->recognitionEvidence` cycle decoupling queued as incremental follow-up commits.
+
