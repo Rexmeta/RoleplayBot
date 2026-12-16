@@ -67,6 +67,17 @@ const enExtra = {
     },
   },
   feedback: { segment: { turns: "Turn {{start}}–{{end}}" } },
+  dashboard: {
+    today: "Today", yesterday: "Yesterday", daysAgo: "{{count}} days ago", noScore: "No score",
+    scoreValue: "{{score}} pts", resume: "Resume", startedDate: "Started {{date}}", completedDate: "Completed {{date}}",
+    resumePractice: "Continue practicing", learningSummary: "Learning summary", completedCount: "Completed {{completed}}/{{total}}",
+    averageScore: "Average score", totalPractice: "Total practice", practiceCount: "{{count}} sessions",
+    recentlyCompleted: "Recently completed", rechallenge: "Recommended to retry", todaysRecommendation: "Today's recommendation",
+    categoryAverage: "Category average", viewAllHistory: "View all history on My Page", learningStatus: "{{name}}'s learning progress",
+    personalized: "Personalized", noActiveScenario: "No scenarios in progress.", lastPracticedScenario: "Last practiced scenario",
+    noCompletedScenario: "No completed scenarios yet.", incompleteScenario: "Incomplete scenario", challenge: "Try it",
+    noRecommendation: "No recommended scenarios.", completed: "Completed", categoryAverageScore: "Average score by category",
+  },
   systemAdmin: {
     breadcrumb: "System Management",
     dirtyLabel: "Unsaved AI and voice settings",

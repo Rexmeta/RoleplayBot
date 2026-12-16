@@ -12,6 +12,7 @@ import jaExtra from '@/locales/ja-extra';
 import zhExtra from '@/locales/zh-extra';
 import jaAutoTranslations from '@/locales/ja-auto';
 import zhAutoTranslations from '@/locales/zh-auto';
+import myPageTranslations from '@/locales/my-page';
 
 function mergeTranslations(
   base: Record<string, any>,
@@ -54,10 +55,10 @@ export type LanguageCode = typeof SUPPORTED_LANGUAGES[number]['code'];
 const supportedLanguageCodes = SUPPORTED_LANGUAGES.map(({ code }) => code);
 
 const resources = {
-  ko: { translation: mergeTranslations(ko, koExtra) },
-  en: { translation: mergeTranslations(en, enExtra) },
-  ja: { translation: mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)) },
-  zh: { translation: mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)) },
+  ko: { translation: mergeTranslations(mergeTranslations(ko, koExtra), expandFlatTranslations(myPageTranslations.ko)) },
+  en: { translation: mergeTranslations(mergeTranslations(en, enExtra), expandFlatTranslations(myPageTranslations.en)) },
+  ja: { translation: mergeTranslations(mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)), expandFlatTranslations(myPageTranslations.ja)) },
+  zh: { translation: mergeTranslations(mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)), expandFlatTranslations(myPageTranslations.zh)) },
 };
 
 i18n

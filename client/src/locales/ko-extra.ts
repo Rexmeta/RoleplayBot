@@ -25,6 +25,18 @@ const koExtra = {
     },
   },
   feedback: { segment: { turns: "{{start}}–{{end}}턴" } },
+  dashboard: {
+    today: "오늘", yesterday: "어제", daysAgo: "{{count}}일 전", noScore: "점수 없음",
+    scoreValue: "{{score}}점", resume: "이어하기", startedDate: "{{date}} 시작", completedDate: "{{date}} 완료",
+    resumePractice: "이어서 연습하기", learningSummary: "학습 요약", completedCount: "완료 {{completed}}/{{total}}",
+    averageScore: "평균 점수", totalPractice: "총 연습", practiceCount: "{{count}}회", recentlyCompleted: "최근 완료",
+    rechallenge: "재도전 추천", todaysRecommendation: "오늘의 추천", categoryAverage: "카테고리별 평균",
+    viewAllHistory: "마이페이지에서 전체 기록 보기", learningStatus: "{{name}}님의 학습 현황", personalized: "개인화",
+    noActiveScenario: "진행 중인 시나리오가 없습니다.", lastPracticedScenario: "마지막으로 연습한 시나리오",
+    noCompletedScenario: "아직 완료한 시나리오가 없습니다.", incompleteScenario: "미완료 시나리오",
+    challenge: "도전하기", noRecommendation: "추천할 시나리오가 없습니다.", completed: "완료",
+    categoryAverageScore: "카테고리별 평균 점수",
+  },
   orgCategoryTree: {
     title: "조직 및 카테고리 관리",
     subtitle: "조직과 그 하위 카테고리를 계층 구조로 관리합니다.",
