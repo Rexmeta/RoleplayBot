@@ -5,7 +5,7 @@ import type { Express, RequestHandler } from "express";
 import { storage } from "./storage";
 import { z } from "zod";
 import { redis, redisAvailable } from "./redisClient";
-import { integrationApplicationSchema, createIntegrationApplication } from "./routes/integrationDevelopers";
+import { integrationApplicationSchema, createIntegrationApplication } from "./services/integrationApplication";
 
 /**
  * Detect whether an error originates from the database layer (pg / network).
