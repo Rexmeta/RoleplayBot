@@ -67,6 +67,7 @@ Preferred communication style: Simple, everyday language.
 ## Media Storage (Object Storage)
 - **Architecture**: Database stores object storage keys; frontend utility `toMediaUrl()` converts keys to `/objects?key=...` serving URLs. Backend endpoints serve files directly from Replit Object Storage (GCS and Cloud Run support retired).
 - **Path Normalization**: Object paths are automatically normalized by stripping query strings and legacy prefixes.
+- **Administrator media archive**: System administrators can download image and video files from the configured public and private Object Storage paths as a ZIP; other file types are excluded.
 
 ## Features
 - **Organization scenario overrides**: Administrator editing and delegated-operator read-only inspection use strict shared validation, intersection filters and effective-weight previews. New web/API runs freeze organization instructions, provenance and actual rubric weights in existing run JSON snapshots; later dialogue/reconnect/feedback never reload current overrides. See `docs/organization-overrides.md`.

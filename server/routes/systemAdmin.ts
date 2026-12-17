@@ -13,10 +13,12 @@ import { VALID_REALTIME_MODEL_VALUES } from "../../shared/realtimeModels";
 import { VIDEO_AVATAR_ACCESS_SETTING, parseBooleanSetting } from "../services/videoAvatarAccess";
 import { parseAIModelPolicy, type AIFeature } from "../services/aiServiceFactory";
 import { OpenRouterProvider, normalizeOpenRouterEndpoint, normalizeOpenRouterModel, type OpenRouterCatalogModel } from "../services/providers/openrouterProvider";
+import { createObjectStorageMediaArchive, NoObjectStorageMediaError } from "../services/objectStorageMediaArchive";
 
 export default function createSystemAdminRouter(isAuthenticated: any) {
   const router = Router();
   let productionBackupRunning = false;
+  let mediaBackupRunning = false;
   const catalogCache: { expiresAt: number; models: OpenRouterCatalogModel[] } = { expiresAt: 0, models: [] };
   const detailCache = new Map<string, { expiresAt: number; value: any }>();
   const CATALOG_TTL = 60_000;
@@ -206,6 +208,39 @@ export default function createSystemAdminRouter(isAuthenticated: any) {
       if (error && typeof error === "object" && "status" in error) throw error;
       throw createHttpError(503, "Could not create the production database backup. Check the server backup configuration.");
     }
+  }));
+
+  router.post("/database-backup/object-storage-media", isAuthenticated, isSystemAdmin, asyncHandler(async (_req, res) => {
+    if (mediaBackupRunning) {
+      throw createHttpError(409, "An Object Storage media backup is already running.");
+    }
+    mediaBackupRunning = true;
+
+    let archive: Awaited<ReturnType<typeof createObjectStorageMediaArchive>> | undefined;
+    try {
+      archive = await createObjectStorageMediaArchive();
+    } catch (error) {
+      mediaBackupRunning = false;
+      if (error instanceof NoObjectStorageMediaError) throw createHttpError(404, error.message);
+      throw createHttpError(503, "Could not create the Object Storage media backup. Check storage configuration.");
+    }
+    mediaBackupRunning = false;
+
+    const filename = `roleplayx-object-storage-media-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;
+    res.status(200).set({
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Length": String(archive.size),
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "X-Content-Type-Options": "nosniff",
+      "X-Backup-File-Count": String(archive.fileCount),
+    });
+    const cleanup = () => {
+      void rm(archive!.tempDirectory, { recursive: true, force: true }).catch(() => undefined);
+    };
+    res.once("finish", cleanup);
+    res.once("close", cleanup);
+    createReadStream(archive.archivePath).on("error", () => res.destroy()).pipe(res);
   }));
 
   router.get("/users", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {

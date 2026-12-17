@@ -752,6 +752,37 @@ export default function SystemAdminPage() {
       toast({ title: "백업 실패", description: error.message, variant: "destructive" });
     },
   });
+  const objectStorageMediaBackupMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/system-admin/database-backup/object-storage-media", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("authToken")}` },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || body?.error || "이미지·영상 백업을 만들지 못했습니다.");
+      }
+      return {
+        blob: await response.blob(),
+        fileCount: Number(response.headers.get("X-Backup-File-Count") || 0),
+      };
+    },
+    onSuccess: ({ blob, fileCount }) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `roleplayx-object-storage-media-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast({ title: "이미지·영상 백업 다운로드를 시작했습니다.", description: `${fileCount}개 파일을 ZIP으로 묶었습니다.` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "미디어 백업 실패", description: error.message, variant: "destructive" });
+    },
+  });
 
   const { data: users = [], isLoading: usersLoading } = useQuery<UserData[]>({
     queryKey: ["/api/system-admin/users"],
@@ -2511,7 +2542,7 @@ export default function SystemAdminPage() {
                   현재 프로덕션 PostgreSQL의 스키마와 데이터를 압축된 PostgreSQL 백업 파일로 생성해 다운로드합니다. 사용자 정보와 대화 기록 등 민감한 데이터가 포함됩니다.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  이 백업에는 Object Storage의 이미지·영상 파일은 포함되지 않습니다. 다운로드한 파일은 접근이 제한된 안전한 장소에 보관하세요.
+                  DB 파일에는 Object Storage의 이미지·영상이 포함되지 않습니다. 미디어 파일은 아래 별도 ZIP 다운로드를 사용하세요. 두 백업 모두 접근이 제한된 안전한 장소에 보관하세요.
                 </p>
                 <Button
                   onClick={() => productionBackupMutation.mutate()}
@@ -2521,6 +2552,28 @@ export default function SystemAdminPage() {
                   {productionBackupMutation.isPending
                     ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />백업 생성 중…</>
                     : <><Download className="mr-2 h-4 w-4" />프로덕션 백업 다운로드</>}
+                </Button>
+              </CardContent>
+            </Card>
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Download className="h-5 w-5" />
+                  Object Storage 이미지·영상 백업
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  설정된 공개·비공개 Object Storage 경로에서 이미지와 영상 파일만 찾아 ZIP 파일로 다운로드합니다. 파일은 저장 경로별 폴더로 구분되며, 문서 등 다른 파일 형식은 포함하지 않습니다.
+                </p>
+                <Button
+                  onClick={() => objectStorageMediaBackupMutation.mutate()}
+                  disabled={objectStorageMediaBackupMutation.isPending}
+                  data-testid="button-download-object-storage-media-backup"
+                >
+                  {objectStorageMediaBackupMutation.isPending
+                    ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />미디어 백업 생성 중…</>
+                    : <><Download className="mr-2 h-4 w-4" />이미지·영상 다운로드</>}
                 </Button>
               </CardContent>
             </Card>
