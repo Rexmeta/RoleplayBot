@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -81,6 +80,44 @@ interface User {
 type DialogType = 'company' | 'organization' | 'category' | null;
 
 type DialogMode = 'create' | 'edit';
+
+function ActiveStatusToggle({
+  isActive,
+  disabled,
+  activeLabel,
+  inactiveLabel,
+  ariaLabel,
+  testId,
+  onToggle,
+}: {
+  isActive: boolean;
+  disabled: boolean;
+  activeLabel: string;
+  inactiveLabel: string;
+  ariaLabel: string;
+  testId: string;
+  onToggle: (isActive: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isActive}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={() => onToggle(!isActive)}
+      data-testid={testId}
+      className={`inline-flex h-7 min-w-[76px] items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+        isActive
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          : "border-muted bg-muted/50 text-muted-foreground hover:bg-muted"
+      }`}
+    >
+      <span className={`h-2 w-2 rounded-full ${isActive ? "bg-emerald-500" : "bg-muted-foreground/50"}`} aria-hidden="true" />
+      <span>{isActive ? activeLabel : inactiveLabel}</span>
+    </button>
+  );
+}
 
 export function HierarchyTreeManager() {
   const { t } = useTranslation();
@@ -592,15 +629,14 @@ export function HierarchyTreeManager() {
                           </Button>
                         </CollapsibleTrigger>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant={company.isActive ? "default" : "secondary"} className="hidden sm:inline-flex">
-                            {company.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
-                          </Badge>
-                          <Switch
-                            checked={company.isActive}
+                          <ActiveStatusToggle
+                            isActive={company.isActive}
                             disabled={toggleActiveMutation.isPending}
-                            onCheckedChange={(isActive) => toggleActiveMutation.mutate({ type: "company", id: company.id, isActive })}
-                            aria-label={`${company.name} ${t('common.status', '상태')}`}
-                            data-testid={`toggle-company-active-${company.id}`}
+                            activeLabel={t('common.active', '활성')}
+                            inactiveLabel={t('common.inactive', '비활성')}
+                            ariaLabel={`${company.name} ${company.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}`}
+                            testId={`toggle-company-active-${company.id}`}
+                            onToggle={(isActive) => toggleActiveMutation.mutate({ type: "company", id: company.id, isActive })}
                           />
                           <span className="text-sm text-muted-foreground hidden sm:inline">
                             {t('hierarchy.orgCount', '{{count}}개 조직', { count: orgs.length })}
@@ -667,15 +703,14 @@ export function HierarchyTreeManager() {
                                         </Button>
                                       </CollapsibleTrigger>
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <Badge variant={org.isActive ? "default" : "secondary"} className="text-xs hidden sm:inline-flex">
-                                          {org.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
-                                        </Badge>
-                                        <Switch
-                                          checked={org.isActive}
+                                        <ActiveStatusToggle
+                                          isActive={org.isActive}
                                           disabled={toggleActiveMutation.isPending}
-                                          onCheckedChange={(isActive) => toggleActiveMutation.mutate({ type: "organization", id: org.id, isActive })}
-                                          aria-label={`${org.name} ${t('common.status', '상태')}`}
-                                          data-testid={`toggle-organization-active-${org.id}`}
+                                          activeLabel={t('common.active', '활성')}
+                                          inactiveLabel={t('common.inactive', '비활성')}
+                                          ariaLabel={`${org.name} ${org.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}`}
+                                          testId={`toggle-organization-active-${org.id}`}
+                                          onToggle={(isActive) => toggleActiveMutation.mutate({ type: "organization", id: org.id, isActive })}
                                         />
                                         <span className="text-xs text-muted-foreground hidden sm:inline">
                                           {t('hierarchy.catCount', '{{count}}개 카테고리', { count: cats.length })}
@@ -734,15 +769,14 @@ export function HierarchyTreeManager() {
                                                   <FileText className="h-3 w-3 text-muted-foreground" />
                                                   {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: cat.contentCount ?? 0 })}
                                                 </Badge>
-                                                <Badge variant={cat.isActive ? "default" : "secondary"} className="text-xs hidden sm:inline-flex">
-                                                  {cat.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
-                                                </Badge>
-                                                <Switch
-                                                  checked={cat.isActive}
+                                                <ActiveStatusToggle
+                                                  isActive={cat.isActive}
                                                   disabled={toggleActiveMutation.isPending}
-                                                  onCheckedChange={(isActive) => toggleActiveMutation.mutate({ type: "category", id: cat.id, isActive })}
-                                                  aria-label={`${cat.name} ${t('common.status', '상태')}`}
-                                                  data-testid={`toggle-category-active-${cat.id}`}
+                                                  activeLabel={t('common.active', '활성')}
+                                                  inactiveLabel={t('common.inactive', '비활성')}
+                                                  ariaLabel={`${cat.name} ${cat.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}`}
+                                                  testId={`toggle-category-active-${cat.id}`}
+                                                  onToggle={(isActive) => toggleActiveMutation.mutate({ type: "category", id: cat.id, isActive })}
                                                 />
                                                 <OperatorBadge operators={getOperatorsForCategory(cat.id)} level="category" />
                                                 <DropdownMenu>

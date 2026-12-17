@@ -103,14 +103,17 @@ it("toggles active status for companies, organizations, and categories from the 
   const user = userEvent.setup();
   render(<HierarchyTreeManager />);
 
+  expect(screen.getByRole("switch", { name: "운영 회사 활성" }).textContent).toBe("활성");
   await user.click(screen.getByTestId("toggle-company-active-company-1"));
   await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/system-admin/companies/company-1", { isActive: false }));
 
   await user.click(screen.getByRole("button", { name: /운영 회사/ }));
+  expect(screen.getByRole("switch", { name: "운영 조직 활성" }).textContent).toBe("활성");
   await user.click(screen.getByTestId("toggle-organization-active-org-1"));
   await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/system-admin/organizations/org-1", { isActive: false }));
 
   await user.click(screen.getByRole("button", { name: /운영 조직/ }));
+  expect(screen.getByRole("switch", { name: "기존 카테고리 활성" }).textContent).toBe("활성");
   await user.click(screen.getByTestId("toggle-category-active-category-1"));
   await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/admin/categories/category-1", { isActive: false }));
 });
