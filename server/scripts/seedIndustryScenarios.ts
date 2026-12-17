@@ -11,7 +11,7 @@ import {
   buildScoringRubric,
   type IndustryScenarioDefinition,
 } from "../data/industryScenarioDefinitions";
-import { USE_CASE_ORGANIZATION_NAME, USE_CASE_SCENARIO_DEFINITIONS } from "../data/useCaseScenarioDefinitions";
+import { USE_CASE_SCENARIO_DEFINITIONS } from "../data/useCaseScenarioDefinitions";
 
 export function buildIndustryScenarioRow(def: IndustryScenarioDefinition, categoryId: string) {
   const p = def.persona;
@@ -44,17 +44,29 @@ export function buildIndustryScenarioRow(def: IndustryScenarioDefinition, catego
 }
 
 export async function seedIndustryScenarios() {
-  await seedGroup("Industries", INDUSTRY_SCENARIO_DEFINITIONS);
-  await seedGroup(USE_CASE_ORGANIZATION_NAME, USE_CASE_SCENARIO_DEFINITIONS);
+  await seedGroup(INDUSTRIES_ORG_ID, INDUSTRY_SCENARIO_DEFINITIONS);
+  await seedGroup(USE_CASES_ORG_ID, USE_CASE_SCENARIO_DEFINITIONS);
 }
 
-async function seedGroup(orgName: string, defs: IndustryScenarioDefinition[]) {
-  const [org] = await db.select().from(organizations).where(eq(organizations.name, orgName)).limit(1);
-  if (!org) throw new Error(`'${orgName}' 조직을 찾을 수 없습니다.`);
+// 조직 이름은 환경마다 바뀔 수 있다(운영에서는 Industries가 이름이 변경됨). ID로 찾는다.
+const INDUSTRIES_ORG_ID = "b27d96f1-bdfc-4492-a9ce-f76c6971ce46";
+const USE_CASES_ORG_ID = "2f70bd45-7514-4640-8acf-0f3a9913cbcc";
+
+// 운영에서는 Insurance 카테고리가 "추후 입력"으로 이름이 바뀌어 있어(같은 ID) 이름으로 못 찾을 때 ID로 찾는다.
+const CATEGORY_ID_FALLBACK: Record<string, string> = { insurance: "b16e9e1f-6b51-462a-b40e-6faf61ee2dd1" };
+
+async function seedGroup(orgId: string, defs: IndustryScenarioDefinition[]) {
+  const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId)).limit(1);
+  if (!org) throw new Error(`조직(${orgId})을 찾을 수 없습니다.`);
 
   for (const def of defs) {
-    const [cat] = await db.select().from(categories)
+    const fallbackId = CATEGORY_ID_FALLBACK[def.categoryName.toLowerCase()];
+    const [byName] = await db.select().from(categories)
       .where(and(eq(categories.organizationId, org.id), ilike(categories.name, def.categoryName))).limit(1);
+    const [byId] = !byName && fallbackId
+      ? await db.select().from(categories).where(and(eq(categories.organizationId, org.id), eq(categories.id, fallbackId))).limit(1)
+      : [];
+    const cat = byName ?? byId;
     if (!cat) throw new Error(`카테고리 '${def.categoryName}'를 찾을 수 없습니다.`);
 
     await db.transaction(async (tx) => {

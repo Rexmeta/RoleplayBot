@@ -4,7 +4,6 @@
  */
 import type { IndustryScenarioDefinition } from "./industryScenarioDefinitions";
 
-export const USE_CASE_ORGANIZATION_NAME = "Use cases";
 
 export const USE_CASE_SCENARIO_DEFINITIONS: IndustryScenarioDefinition[] = [
   {
