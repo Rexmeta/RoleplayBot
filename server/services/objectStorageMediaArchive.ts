@@ -77,15 +77,31 @@ function configuredLocations(): Array<{ scope: string; location: StorageLocation
   return locations;
 }
 
-async function waitForZipOutputDrain(
-  getPendingDrain: () => Promise<void> | null,
-): Promise<void> {
-  const pending = getPendingDrain();
-  if (pending) await pending;
+function raceWithAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  if (signal.aborted) return Promise.reject(new Error("Media backup request was cancelled."));
+
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(new Error("Media backup request was cancelled."));
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  return Promise.race([work, aborted]).finally(() => {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  });
 }
 
-export async function createObjectStorageMediaArchive(): Promise<ObjectStorageMediaArchive> {
+async function waitForZipOutputDrain(
+  getPendingDrain: () => Promise<void> | null,
+  signal?: AbortSignal,
+): Promise<void> {
+  const pending = getPendingDrain();
+  if (pending) await raceWithAbort(pending, signal);
+}
+
+export async function createObjectStorageMediaArchive(signal?: AbortSignal): Promise<ObjectStorageMediaArchive> {
   const locations = configuredLocations();
+  if (signal?.aborted) throw new Error("Media backup request was cancelled.");
   const tempDirectory = await mkdtemp(join(tmpdir(), "roleplayx-media-backup-"));
   const archivePath = join(tempDirectory, "object-storage-media.zip");
   const output = createWriteStream(archivePath, { mode: 0o600 });
@@ -118,8 +134,11 @@ export async function createObjectStorageMediaArchive(): Promise<ObjectStorageMe
       let query: GetFilesOptions | undefined = { prefix, autoPaginate: false, maxResults: 500 };
 
       while (query) {
-        const [files, nextQuery]: GetFilesResponse = await bucket.getFiles(query);
+        if (signal?.aborted) throw new Error("Media backup request was cancelled.");
+        const [files, nextQuery]: GetFilesResponse = await raceWithAbort(bucket.getFiles(query), signal);
+        if (signal?.aborted) throw new Error("Media backup request was cancelled.");
         for (const file of files) {
+          if (signal?.aborted) throw new Error("Media backup request was cancelled.");
           if (!file.name || file.name.endsWith("/")) continue;
           const relativePath = prefix && file.name.startsWith(prefix)
             ? file.name.slice(prefix.length)
@@ -133,20 +152,24 @@ export async function createObjectStorageMediaArchive(): Promise<ObjectStorageMe
 
           const entry = new ZipPassThrough(archiveName);
           zip.add(entry);
-          await waitForZipOutputDrain(() => pendingDrain);
+          await waitForZipOutputDrain(() => pendingDrain, signal);
 
           const objectStream = file.createReadStream();
+          const onAbort = () => objectStream.destroy(new Error("Media backup request was cancelled."));
+          signal?.addEventListener("abort", onAbort, { once: true });
           try {
             for await (const chunk of objectStream) {
               entry.push(new Uint8Array(chunk), false);
-              await waitForZipOutputDrain(() => pendingDrain);
+              await waitForZipOutputDrain(() => pendingDrain, signal);
               if (zipError) throw zipError;
             }
             entry.push(new Uint8Array(0), true);
-            await waitForZipOutputDrain(() => pendingDrain);
+            await waitForZipOutputDrain(() => pendingDrain, signal);
           } catch (error) {
             objectStream.destroy();
             throw error;
+          } finally {
+            signal?.removeEventListener("abort", onAbort);
           }
           fileCount += 1;
         }

@@ -212,19 +212,29 @@ export default function createSystemAdminRouter(isAuthenticated: any) {
 
   router.post("/database-backup/object-storage-media", isAuthenticated, isSystemAdmin, asyncHandler(async (_req, res) => {
     if (mediaBackupRunning) {
-      throw createHttpError(409, "An Object Storage media backup is already running.");
+      throw createHttpError(409, "A media backup is being prepared. Wait for it to finish before retrying.");
     }
     mediaBackupRunning = true;
 
     let archive: Awaited<ReturnType<typeof createObjectStorageMediaArchive>> | undefined;
+    const abortController = new AbortController();
+    res.once("close", () => {
+      if (!res.writableEnded) abortController.abort();
+    });
     try {
-      archive = await createObjectStorageMediaArchive();
+      archive = await createObjectStorageMediaArchive(abortController.signal);
     } catch (error) {
-      mediaBackupRunning = false;
+      if (abortController.signal.aborted || res.destroyed || res.writableEnded) return;
       if (error instanceof NoObjectStorageMediaError) throw createHttpError(404, error.message);
       throw createHttpError(503, "Could not create the Object Storage media backup. Check storage configuration.");
+    } finally {
+      mediaBackupRunning = false;
     }
-    mediaBackupRunning = false;
+    if (!archive) return;
+    if (res.destroyed || res.writableEnded) {
+      await rm(archive.tempDirectory, { recursive: true, force: true }).catch(() => undefined);
+      return;
+    }
 
     const filename = `roleplayx-object-storage-media-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;
     res.status(200).set({

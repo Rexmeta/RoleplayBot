@@ -53,4 +53,21 @@ describe("Object Storage media archive", () => {
       await rm(archive.tempDirectory, { recursive: true, force: true });
     }
   });
+
+  it("cleans up the archive when the request is cancelled during Object Storage listing", async () => {
+    vi.stubEnv("PUBLIC_OBJECT_SEARCH_PATHS", "/backup-bucket/public");
+    const controller = new AbortController();
+    const bucket = {
+      getFiles: vi.fn(() => new Promise<any>((resolve) => {
+        setTimeout(() => resolve([[], {}]), 80);
+      })),
+    };
+    getObjectStorageClient.mockReturnValue({ bucket: vi.fn(() => bucket) });
+
+    const archivePromise = createObjectStorageMediaArchive(controller.signal);
+    const abortTimer = setTimeout(() => controller.abort(), 5);
+    await expect(archivePromise).rejects.toThrow("cancelled");
+    clearTimeout(abortTimer);
+    expect(bucket.getFiles).toHaveBeenCalledTimes(1);
+  });
 });

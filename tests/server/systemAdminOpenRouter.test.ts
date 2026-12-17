@@ -1,14 +1,19 @@
 import express from "express";
 import request from "supertest";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { upsertSystemSetting } = vi.hoisted(() => ({
+const { upsertSystemSetting, createObjectStorageMediaArchive, NoObjectStorageMediaError } = vi.hoisted(() => ({
   upsertSystemSetting: vi.fn(async (setting: any) => ({
     id: "setting-1",
     ...setting,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   })),
+  createObjectStorageMediaArchive: vi.fn(),
+  NoObjectStorageMediaError: class extends Error {},
 }));
 
 vi.mock("../../server/storage", () => ({
@@ -17,6 +22,11 @@ vi.mock("../../server/storage", () => ({
 
 vi.mock("../../server/middleware/authMiddleware", () => ({
   isSystemAdmin: (_req: any, _res: any, next: any) => next(),
+}));
+
+vi.mock("../../server/services/objectStorageMediaArchive", () => ({
+  createObjectStorageMediaArchive,
+  NoObjectStorageMediaError,
 }));
 
 import createSystemAdminRouter from "../../server/routes/systemAdmin";
@@ -129,6 +139,33 @@ describe("OpenRouter system admin controls", () => {
       else process.env.PRODUCTION_DATABASE_URL = priorProductionUrl;
       if (priorNeonUrl === undefined) delete process.env.NEON_DATABASE_URL;
       else process.env.NEON_DATABASE_URL = priorNeonUrl;
+    }
+  });
+
+  it("releases the media backup lock after an export failure so the next request can retry", async () => {
+    const tempDirectory = await mkdtemp(join(tmpdir(), "media-backup-route-test-"));
+    const archivePath = join(tempDirectory, "test.zip");
+    await writeFile(archivePath, "zip-test");
+    createObjectStorageMediaArchive
+      .mockRejectedValueOnce(new Error("simulated storage failure"))
+      .mockResolvedValueOnce({
+        tempDirectory,
+        archivePath,
+        fileCount: 2,
+        size: 8,
+      });
+
+    try {
+      const app = makeApp();
+      const first = await request(app).post("/api/system-admin/database-backup/object-storage-media");
+      expect(first.status).toBe(503);
+
+      const second = await request(app).post("/api/system-admin/database-backup/object-storage-media");
+      expect(second.status).toBe(200);
+      expect(second.headers["x-backup-file-count"]).toBe("2");
+      expect(createObjectStorageMediaArchive).toHaveBeenCalledTimes(2);
+    } finally {
+      await rm(tempDirectory, { recursive: true, force: true });
     }
   });
 

@@ -165,10 +165,12 @@ app.use((req, res, next) => {
 // container and causing cascading 503 errors for other requests.
 const REQUEST_TIMEOUT_MS = 30_000; // 30 seconds
 const LONG_REQUEST_TIMEOUT_MS = 120_000; // 2 minutes for image/video generation
+const MEDIA_BACKUP_TIMEOUT_MS = 300_000; // 5 minutes for large Object Storage archives
 app.use((req, res, next) => {
   // Skip health checks
   if (req.path.startsWith('/_ah/')) return next();
 
+  const isMediaBackupEndpoint = req.path.includes('/database-backup/object-storage-media');
   const isSlowEndpoint = 
     req.path.includes('/api/image/') || 
     req.path.includes('/api/video/') ||
@@ -180,11 +182,14 @@ app.use((req, res, next) => {
     req.path.includes('/generate-player-constraints') ||
     req.path.includes('/generate-npc-behavior-harness') ||
     req.path.includes('/fill-scenario-fields') ||
+    isMediaBackupEndpoint ||
     (req.method === 'POST' && req.path.includes('/feedback')) ||
     req.path.includes('/dry-run') ||
     req.path.includes('/video/generate-clip');
   
-  const timeoutMs = isSlowEndpoint ? LONG_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+  const timeoutMs = isMediaBackupEndpoint
+    ? MEDIA_BACKUP_TIMEOUT_MS
+    : isSlowEndpoint ? LONG_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
 
   res.setTimeout(timeoutMs, () => {
     if (!res.headersSent) {
