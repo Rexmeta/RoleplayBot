@@ -1,6 +1,6 @@
 /**
  * 수동 실행용: `npx tsx server/scripts/seedIndustryScenarios.ts`
- * "Industries" 조직의 카테고리별로 대표 시나리오 1개 + 평가 루브릭(승인 상태) 1세트를 만든다.
+ * "Industries"·"Use cases" 조직의 카테고리별로 대표 시나리오 1개 + 평가 루브릭(승인 상태) 1세트를 만든다.
  * 이미 있으면 건너뛴다(멱등). 서버 시작 시 자동 실행하지 않는다.
  */
 import { and, eq, ilike } from "drizzle-orm";
@@ -11,6 +11,7 @@ import {
   buildScoringRubric,
   type IndustryScenarioDefinition,
 } from "../data/industryScenarioDefinitions";
+import { USE_CASE_ORGANIZATION_NAME, USE_CASE_SCENARIO_DEFINITIONS } from "../data/useCaseScenarioDefinitions";
 
 export function buildIndustryScenarioRow(def: IndustryScenarioDefinition, categoryId: string) {
   const p = def.persona;
@@ -43,10 +44,15 @@ export function buildIndustryScenarioRow(def: IndustryScenarioDefinition, catego
 }
 
 export async function seedIndustryScenarios() {
-  const [org] = await db.select().from(organizations).where(eq(organizations.name, "Industries")).limit(1);
-  if (!org) throw new Error("'Industries' 조직을 찾을 수 없습니다.");
+  await seedGroup("Industries", INDUSTRY_SCENARIO_DEFINITIONS);
+  await seedGroup(USE_CASE_ORGANIZATION_NAME, USE_CASE_SCENARIO_DEFINITIONS);
+}
 
-  for (const def of INDUSTRY_SCENARIO_DEFINITIONS) {
+async function seedGroup(orgName: string, defs: IndustryScenarioDefinition[]) {
+  const [org] = await db.select().from(organizations).where(eq(organizations.name, orgName)).limit(1);
+  if (!org) throw new Error(`'${orgName}' 조직을 찾을 수 없습니다.`);
+
+  for (const def of defs) {
     const [cat] = await db.select().from(categories)
       .where(and(eq(categories.organizationId, org.id), ilike(categories.name, def.categoryName))).limit(1);
     if (!cat) throw new Error(`카테고리 '${def.categoryName}'를 찾을 수 없습니다.`);
