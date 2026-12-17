@@ -238,6 +238,7 @@ export function HierarchyTreeManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       closeDialog();
       toast({ title: t('common.success', '성공'), description: t('hierarchy.categoryCreated', '카테고리가 생성되었습니다.') });
     },
@@ -253,6 +254,7 @@ export function HierarchyTreeManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       closeDialog();
       toast({ title: t('common.success', '성공'), description: t('hierarchy.categoryUpdated', '카테고리가 수정되었습니다.') });
     },
@@ -268,6 +270,7 @@ export function HierarchyTreeManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       toast({ title: t('common.success', '성공'), description: t('hierarchy.categoryDeleted', '카테고리가 삭제되었습니다.') });
     },
     onError: (error: Error) => {

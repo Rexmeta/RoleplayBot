@@ -373,12 +373,15 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
         name: name.trim(),
         description: description || null,
         organizationId: effectiveOrganizationId,
-        order: order || 0,
+        order: Number.isFinite(Number(order)) ? Number(order) : 0,
       });
       res.json(category);
     } catch (error: any) {
       if (error.message?.includes("unique") || error.code === "23505") {
         throw createHttpError(400, "Category name already exists");
+      }
+      if (error.code === "23503") {
+        throw createHttpError(400, "Selected organization does not exist");
       }
       throw error;
     }
