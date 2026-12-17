@@ -4,6 +4,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { AvatarTestSession, avatarTestReady } from "@shared/avatar/adminAvatarTest";
 import { onFirstVideoFrame } from "@/lib/avatar/firstVideoFrame";
 import { useAuth } from "@/hooks/useAuth";
+import { useTranslation } from "react-i18next";
 
 type Connection = { url: string; token: string; expiresAt: string };
 
@@ -26,6 +27,9 @@ type Options = {
 
 export function useAvatarTestRoom({ endpoint = "/api/live-avatar/test", videoFit = "cover", session, sessionRef, mountedRef, stoppedRef, stoppingRef, pollFailedRef, onError }: Options) {
   const { user } = useAuth();
+  const { t } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const userId = user?.id;
   const userRef = useRef(userId);
   userRef.current = userId;
@@ -156,7 +160,7 @@ export function useAvatarTestRoom({ endpoint = "/api/live-avatar/test", videoFit
             setVideoTrack(null);
             videoSubscribedRef.current = false;
             audioSubscribedRef.current = false;
-            onError("아바타 미디어 연결이 끊겼습니다. 세션 상태를 확인한 뒤 수동으로 다시 연결하세요.");
+            onError(tRef.current("admin.avatarTest.room.disconnected"));
           }
         });
         await room.connect(connection.url, connection.token, { autoSubscribe: true });
@@ -177,7 +181,7 @@ export function useAvatarTestRoom({ endpoint = "/api/live-avatar/test", videoFit
           if (roomRef.current === room) roomRef.current = null;
           tokenRef.current = null;
           setMediaConnected(false);
-          onError("아바타 미디어 연결에 실패했습니다. 상태를 확인한 뒤 수동으로 다시 연결하세요.");
+          onError(tRef.current("admin.avatarTest.room.connectionFailed"));
         }
       } finally {
         if (generationRef.current === generation) {

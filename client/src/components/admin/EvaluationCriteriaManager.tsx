@@ -1495,7 +1495,7 @@ AI: 지연된 이유가 더 있나요?
                           <div className="space-y-1">
                             <p className="font-medium text-slate-500 mb-1">v{v.version ?? 1} 차원</p>
                             {compareDims.length === 0 ? (
-                              <p className="text-slate-400 italic">데이터 로딩 중...</p>
+                              <p className="text-slate-400 italic">{t('common.loading')}</p>
                             ) : compareDims.map((d: any) => (
                               <div key={d.key} className={`flex items-center justify-between px-2 py-1 rounded ${!currentKeys.has(d.key) ? 'bg-red-50 border border-red-200' : d.weight !== currentDims.find((c: any) => c.key === d.key)?.weight ? 'bg-yellow-50 border border-yellow-200' : 'bg-white border border-slate-200'}`}>
                                 <span className={!currentKeys.has(d.key) ? 'text-red-700 line-through' : 'text-slate-700'}>{d.name}</span>
@@ -1643,7 +1643,7 @@ AI: 지연된 이유가 더 있나요?
         {/* ── 품질 점수 탭 ── */}
         <TabsContent value="quality" className="mt-3">
           {!qualityScore ? (
-            <div className="py-6 text-center text-slate-400 text-sm">품질 점수를 불러오는 중...</div>
+            <div className="py-6 text-center text-slate-400 text-sm">{t('admin.evaluationCriteria.loadingQualityScore')}</div>
           ) : qualityScore.error ? (
             <div className="py-4 text-center text-red-500 text-sm">{qualityScore.error}</div>
           ) : (
@@ -1962,7 +1962,7 @@ AI: 지연된 이유가 더 있나요?
         {/* ── 번역 현황 탭 ── */}
         <TabsContent value="translation" className="mt-3">
           {allLanguages.length === 0 ? (
-            <div className="py-6 text-center text-slate-400 text-sm">지원 언어를 불러오는 중...</div>
+            <div className="py-6 text-center text-slate-400 text-sm">{t('admin.evaluationCriteria.loadingLanguages')}</div>
           ) : (
             <div className="space-y-2">
               {allLanguages.map((lang: any) => {

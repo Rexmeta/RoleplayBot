@@ -1,4 +1,9 @@
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
+import i18n from '../client/src/lib/i18n';
+
+beforeEach(async () => {
+  await i18n.changeLanguage('ko');
+});
 
 if (typeof globalThis.setImmediate === 'undefined') {
   (globalThis as any).setImmediate = (fn: (...args: any[]) => void, ...args: any[]) =>

@@ -629,49 +629,7 @@ async function initializeApp() {
     console.error('Database migration failed (non-fatal):', error);
   }
 
-  // Step 9: Seed sample personas (idempotent)
-  recordStep('seed_sample_personas', 'start');
-  initStatus = 'seeding_sample_personas';
-  try {
-    const { seedSamplePersonas, migrateSamplePersonaAvatars } = await import('./scripts/seedSamplePersonas');
-    await seedSamplePersonas();
-    await migrateSamplePersonaAvatars();
-    const { generateSamplePersonaImages } = await import('./scripts/generateSamplePersonaImages');
-    // 표정 이미지 일관성 수정: 현재 neutral 기준으로 모든 표정 재생성 (1회성 수정)
-    const forceExpressionsRegen = process.env.FORCE_EXPRESSIONS_REGEN === 'true';
-    generateSamplePersonaImages(false, forceExpressionsRegen).catch((err: any) => {
-      console.warn('샘플 페르소나 이미지 생성 건너뜀 (non-fatal):', err.message);
-    });
-    recordStep('seed_sample_personas', 'done');
-  } catch (error: any) {
-    recordStep('seed_sample_personas', 'error', error?.message);
-    console.error('Sample persona seeding failed (non-fatal):', error);
-  }
-
-  // Step 10: Seed sample scenes (idempotent)
-  recordStep('seed_sample_scenes', 'start');
-  initStatus = 'seeding_sample_scenes';
-  try {
-    const { seedSampleScenes } = await import('./scripts/seedSampleScenes');
-    await seedSampleScenes();
-    recordStep('seed_sample_scenes', 'done');
-  } catch (error: any) {
-    recordStep('seed_sample_scenes', 'error', error?.message);
-    console.error('Sample scene seeding failed (non-fatal):', error);
-  }
-
-  // Step 10b: Seed external-connection scenarios (idempotent)
-  recordStep('seed_external_scenarios', 'start');
-  try {
-    const { seedExternalScenarios } = await import('./scripts/seedExternalScenarios');
-    await seedExternalScenarios();
-    recordStep('seed_external_scenarios', 'done');
-  } catch (error: any) {
-    recordStep('seed_external_scenarios', 'error', error?.message);
-    console.error('External scenario seeding failed (non-fatal):', error);
-  }
-
-  // Step 11a: Seed default billing plans (idempotent)
+  // Step 9: Seed default billing plans (idempotent, fast)
   recordStep('seed_billing_plans', 'start');
   initStatus = 'seeding_billing_plans';
   try {
@@ -682,19 +640,8 @@ async function initializeApp() {
     console.error('Billing plan seeding failed (non-fatal):', error);
   }
 
-  // Step 11: Upload workplace scene images to object storage (idempotent)
-  recordStep('seed_scene_images', 'start');
-  initStatus = 'seeding_scene_images';
-  try {
-    const { seedSceneImages } = await import('./scripts/seedSceneImages');
-    await seedSceneImages();
-    recordStep('seed_scene_images', 'done');
-  } catch (error: any) {
-    recordStep('seed_scene_images', 'error', error?.message);
-    console.error('Scene image upload failed (non-fatal):', error);
-  }
-
-  // All routes, middleware, and database are ready - open the gate.
+  // All routes, middleware, and database are ready - open the gate immediately
+  // so Autoscale healthchecks and API requests do not stall on idempotent seeding.
   appReady = true;
   initStatus = 'ready';
 
@@ -702,7 +649,7 @@ async function initializeApp() {
   console.log('=== Application Ready ===');
   console.log(`Total startup time: ${Date.now() - startupTimestamp}ms`);
 
-  // Background: non-essential cache warming.
+  // Background: idempotent sample seeding & non-essential cache warming.
   warmCacheInBackground();
 }
 
@@ -739,6 +686,42 @@ function warmCacheInBackground() {
     } catch (error) {
       console.error('MBTI cache preload failed (non-fatal):', error);
     }
+
+    // Idempotent sample data & image seeding (non-blocking)
+    try {
+      const { seedSamplePersonas, migrateSamplePersonaAvatars } = await import('./scripts/seedSamplePersonas');
+      await seedSamplePersonas();
+      await migrateSamplePersonaAvatars();
+      const { generateSamplePersonaImages } = await import('./scripts/generateSamplePersonaImages');
+      const forceExpressionsRegen = process.env.FORCE_EXPRESSIONS_REGEN === 'true';
+      generateSamplePersonaImages(false, forceExpressionsRegen).catch((err: any) => {
+        console.warn('샘플 페르소나 이미지 생성 건너뜀 (non-fatal):', err.message);
+      });
+    } catch (error: any) {
+      console.error('Sample persona seeding failed (non-fatal):', error);
+    }
+
+    try {
+      const { seedSampleScenes } = await import('./scripts/seedSampleScenes');
+      await seedSampleScenes();
+    } catch (error: any) {
+      console.error('Sample scene seeding failed (non-fatal):', error);
+    }
+
+    try {
+      const { seedExternalScenarios } = await import('./scripts/seedExternalScenarios');
+      await seedExternalScenarios();
+    } catch (error: any) {
+      console.error('External scenario seeding failed (non-fatal):', error);
+    }
+
+    try {
+      const { seedSceneImages } = await import('./scripts/seedSceneImages');
+      await seedSceneImages();
+    } catch (error: any) {
+      console.error('Scene image upload failed (non-fatal):', error);
+    }
+
     console.log('Background initialization complete');
   })();
 }

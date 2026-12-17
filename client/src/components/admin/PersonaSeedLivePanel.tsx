@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PersonaAvatarValidationPanel } from "@/components/admin/PersonaAvatarValidationPanel";
@@ -14,36 +15,58 @@ type Candidate = NonNullable<PersonaSeedState["options"]>["candidates"][number];
 const basePath = (personaId: string) =>
   `/api/admin/personas/live-avatar/personas/${encodeURIComponent(personaId)}/seed`;
 
-function messageFor(error: unknown): string {
+function messageFor(error: unknown, t: (key: string, options?: Record<string, unknown>) => string): string {
   const message = error instanceof Error ? error.message : "";
   try {
     const payload = JSON.parse(message.replace(/^\d{3}:\s*/, ""));
     if (typeof payload?.avatarRouter?.code === "string" && typeof payload?.avatarRouter?.error === "string") {
-      return `아바타 라우터 응답 · ${payload.avatarRouter.code}: ${payload.avatarRouter.error}`;
+      return t("admin.personaSeed.error.routerResponse", { code: payload.avatarRouter.code, error: payload.avatarRouter.error });
     }
   } catch { /* Local/transport failures have no Router response. */ }
-  if (/persona_seed_save_image_first/.test(message)) return "기본 이미지를 먼저 저장하세요. 저장된 이미지만 시드로 사용할 수 있습니다.";
-  if (/persona_seed_reset_blocked/.test(message)) return "생성 진행 중이거나 결과가 불확실하여 초기화할 수 없습니다. 상태를 조회하고 작업 완료 또는 조정 후 다시 시도하세요.";
-  if (/persona_seed_reset_stale/.test(message)) return "다른 화면에서 준비 상태가 변경되었습니다. 상태를 다시 조회하세요.";
-  if (/persona_seed_creation_blocked/.test(message)) return "현재 상태에서는 생성 요청을 보낼 수 없습니다. 새 생성 요청은 전송하지 않았습니다. 상태를 조회해 최신 작업 상태를 확인하세요.";
-  if (/persona_seed_register_first/.test(message)) return "현재 저장된 기본 이미지를 먼저 시드로 등록하세요. 등록된 이미지가 없어 생성 요청은 전송하지 않았습니다.";
-  if (/persona_seed_upload_mismatch/.test(message)) return "라우터가 반환한 시드 이미지가 전송한 원본과 일치하지 않아 아바타 생성 요청을 보내지 않았습니다.";
-  if (/persona_seed_image_unavailable|persona_seed_source_unsupported/.test(message)) return "저장된 시드 이미지 파일을 읽을 수 없어 전송하지 못했습니다. 기본 이미지를 확인하세요.";
-  if (/persona_seed_consent_required/.test(message)) return "이미지 사용 권리와 외부 전송 동의를 확인하세요.";
-  if (/persona_seed_upload_avatar_test_upstream_(\d+)/.test(message)) return `시드 이미지 업로드 단계에서 HTTP ${message.match(/persona_seed_upload_avatar_test_upstream_(\d+)/)?.[1]} 응답을 받았습니다. 아바타 생성 API는 호출하지 않았습니다.`;
-  if (/persona_seed_upload_avatar_test_/.test(message)) return "시드 이미지 업로드 응답을 확인하지 못했습니다. 아바타 생성 API는 호출하지 않았습니다.";
-  if (/avatar_test_upstream_(\d+)/.test(message)) return `아바타 라우터 응답: HTTP ${message.match(/avatar_test_upstream_(\d+)/)?.[1]}. 상세 메시지가 없는 응답입니다.`;
-  if (/403|scope|forbidden/i.test(message)) return "시드 라이브 설정 권한을 확인하세요.";
-  if (/fetch|network/i.test(message)) return "서버에 연결하지 못했습니다. 상태를 조회해 결과를 확인하세요.";
-  return "요청을 완료하지 못했습니다. 상태를 조회해 결과를 확인하세요.";
+  if (/persona_seed_save_image_first/.test(message)) return t("admin.personaSeed.error.saveImageFirst");
+  if (/persona_seed_reset_blocked/.test(message)) return t("admin.personaSeed.error.resetBlocked");
+  if (/persona_seed_reset_stale/.test(message)) return t("admin.personaSeed.error.resetStale");
+  if (/persona_seed_creation_blocked/.test(message)) return t("admin.personaSeed.error.creationBlocked");
+  if (/persona_seed_register_first/.test(message)) return t("admin.personaSeed.error.registerFirst");
+  if (/persona_seed_upload_mismatch/.test(message)) return t("admin.personaSeed.error.uploadMismatch");
+  if (/persona_seed_image_unavailable|persona_seed_source_unsupported/.test(message)) return t("admin.personaSeed.error.imageUnavailable");
+  if (/persona_seed_consent_required/.test(message)) return t("admin.personaSeed.error.consent");
+  const uploadStatus = message.match(/persona_seed_upload_avatar_test_upstream_(\d+)/)?.[1];
+  if (uploadStatus) return t("admin.personaSeed.error.uploadStatus", { status: uploadStatus });
+  if (/persona_seed_upload_avatar_test_/.test(message)) return t("admin.personaSeed.error.uploadUnconfirmed");
+  const routerStatus = message.match(/avatar_test_upstream_(\d+)/)?.[1];
+  if (routerStatus) return t("admin.personaSeed.error.routerStatus", { status: routerStatus });
+  if (/403|scope|forbidden/i.test(message)) return t("admin.personaSeed.error.permission");
+  if (/fetch|network/i.test(message)) return t("admin.personaSeed.error.network");
+  return t("admin.personaSeed.error.request");
 }
 
-const stageLabels: Record<PersonaSeedState["stage"], string> = {
-  idle: "대기", registering: "등록 중", registered: "등록됨", creating: "생성 요청 중", submitted: "제출 완료",
+const stageKeys: Record<PersonaSeedState["stage"], string> = {
+  idle: "admin.personaSeed.stage.idle",
+  registering: "admin.personaSeed.stage.registering",
+  registered: "admin.personaSeed.stage.registered",
+  creating: "admin.personaSeed.stage.creating",
+  submitted: "admin.personaSeed.stage.submitted",
 };
-const statusLabels: Record<Candidate["status"], string> = {
-  queued: "대기열", submitting: "제출 중", processing: "처리 중", ready: "준비됨", failed: "실패",
-  reconciliation_required: "조정 필요", deleting: "삭제 중", deleted: "삭제됨",
+const statusKeys: Record<Candidate["status"], string> = {
+  queued: "admin.personaSeed.candidate.queued",
+  submitting: "admin.personaSeed.candidate.submitting",
+  processing: "admin.personaSeed.candidate.processing",
+  ready: "admin.personaSeed.candidate.ready",
+  failed: "admin.personaSeed.candidate.failed",
+  reconciliation_required: "admin.personaSeed.candidate.reconciliationRequired",
+  deleting: "admin.personaSeed.candidate.deleting",
+  deleted: "admin.personaSeed.candidate.deleted",
+};
+const failureStageKeys: Record<string, string> = {
+  create: "admin.personaSeed.failureStage.create",
+  status: "admin.personaSeed.failureStage.status",
+  delete: "admin.personaSeed.failureStage.delete",
+  unknown: "admin.personaSeed.failureStage.unknown",
+  configuration: "admin.personaSeed.failureStage.configuration",
+  inspection: "admin.personaSeed.failureStage.inspection",
+  regeneration: "admin.personaSeed.failureStage.regeneration",
+  verification: "admin.personaSeed.failureStage.verification",
 };
 
 export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, onSelect, onActivityChange }: {
@@ -52,6 +75,7 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
   onSelect: (avatar: PersonaLiveAvatar | null) => void;
   onActivityChange?: (active: boolean) => void;
 }) {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const identity = `${user?.id ?? ""}|${personaId}|${seedSourceIdentity(source)}`;
   const identityRef = useRef(identity);
@@ -104,9 +128,9 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
       if (!live(epoch) || requestRef.current !== request) return;
       apply(next);
       if (!next.uncertain) setUncertainFence(false);
-      if (!quiet) setNotice("서버의 최신 시드 상태를 확인했습니다. 새 요청은 보내지 않았습니다.");
+      if (!quiet) setNotice(t("admin.personaSeed.notice.refreshed"));
     } catch (cause) {
-      if (live(epoch) && requestRef.current === request && !quiet) setError(messageFor(cause));
+      if (live(epoch) && requestRef.current === request && !quiet) setError(messageFor(cause, t));
     } finally { if (live(epoch) && requestRef.current === request) setLoading(false); }
   };
   const refreshRef = useRef(refresh);
@@ -158,12 +182,12 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
       if (!live(epoch)) return;
       const msg = cause instanceof Error ? cause.message : "";
       if (/persona_seed_upload_|persona_seed_image_unavailable|persona_seed_source_unsupported/.test(msg)) {
-        setNotice("이미지 전송 단계에서 중단되어 아바타 생성 API는 호출하지 않았습니다.");
+        setNotice(t("admin.personaSeed.notice.uploadStopped"));
       } else if (!/persona_seed_save_image_first|persona_seed_reset_blocked|persona_seed_reset_stale|persona_seed_creation_blocked|persona_seed_register_first|persona_seed_consent_required/.test(msg)) {
         setUncertainFence(true);
-        setNotice("요청 결과가 불확실할 수 있습니다. 상태를 조회하세요. 직접 다시 요청하면 같은 등록 시드의 생성 요청을 라우터에 전달합니다.");
+        setNotice(t("admin.personaSeed.notice.uncertain"));
       }
-      setError(messageFor(cause));
+      setError(messageFor(cause, t));
     } finally {
       postingRef.current = false;
       if (live(epoch)) setBusy(false);
@@ -194,20 +218,20 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
     ...(likeness === "real_person" ? { consentReference: consentReference.trim() } : {}),
   });
   const register = () => canRegister && void post("", registration(),
-    "시드 이미지만 등록했습니다. 아바타 생성 API는 아직 호출하지 않았습니다. 비용 확인 후 생성 요청을 눌러야 합니다.");
+    t("admin.personaSeed.notice.registered"));
   const uploadAndCreate = () => {
     if (!canUploadAndCreate) return;
     setCostConfirmed(false);
     void post("/create", { costConfirmed: true, registration: registration() },
-      "시드 이미지 전송과 아바타 생성 요청을 라우터가 접수했습니다. 아직 생성 완료는 아니며 진행 상황을 조회합니다.");
+      t("admin.personaSeed.notice.uploaded"));
   };
   const create = () => {
     if (!canCreate) return;
     setCostConfirmed(false);
-    void post("/create", { costConfirmed: true }, "라우터가 생성 요청을 접수했습니다. 생성·기존 자산 재사용 여부는 라우터가 판단합니다. 상태 조회로 진행 상황을 확인하세요.");
+    void post("/create", { costConfirmed: true }, t("admin.personaSeed.notice.created"));
   };
   const reset = () => canReset && void post("/reset", { confirmed: true, draft: state!.draft },
-    "생성 준비 상태를 초기화했습니다. 권리·전송 동의를 다시 확인하고 이미지를 등록한 후 새 생성 요청을 제출하세요.", () => {
+    t("admin.personaSeed.notice.reset"), () => {
       setRightsConfirmed(false); setTransferConfirmed(false); setCostConfirmed(false);
       setLikeness("synthetic"); setConsentReference(""); setSelectedId(null); setValidateOpen(null);
       setResetOpen(false);
@@ -229,69 +253,70 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
   return <section className="rounded-md border border-slate-200 bg-white p-4" aria-labelledby="persona-seed-live-title" data-testid="panel-persona-seed-live">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h4 id="persona-seed-live-title" className="text-sm font-bold text-slate-900">기본 이미지로 라이브 아바타 준비</h4>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">저장된 시드 이미지를 아바타 라우터에 전달하고 라우터의 응답을 표시합니다. 이미지 처리와 아바타 생성은 라우터가 담당합니다.</p>
+        <h4 id="persona-seed-live-title" className="text-sm font-bold text-slate-900">{t("admin.personaSeed.title")}</h4>
+        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">{t("admin.personaSeed.description")}</p>
       </div>
       <Button type="button" size="sm" variant="outline" onClick={() => void refresh()} disabled={loading || busy || !source} data-testid="button-seed-refresh">
-        <RefreshCw className="mr-2 h-4 w-4" />{loading ? "확인 중…" : "상태 조회"}
+        <RefreshCw className="mr-2 h-4 w-4" />{loading ? t("admin.personaSeed.checking") : t("admin.personaSeed.checkStatus")}
       </Button>
     </div>
     <p className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-      생성 진행 상태와 오류 메시지는 아바타 라우터가 반환한 내용입니다. 이 앱에서 별도의 모델 진단이나 학습 처리를 수행하지 않습니다.
+      {t("admin.personaSeed.routerNotice")}
     </p>
-    {!source && <p className="mt-3 text-xs text-slate-600">기본 이미지를 저장하면 시드 설정을 시작할 수 있습니다.</p>}
+    {!source && <p className="mt-3 text-xs text-slate-600">{t("admin.personaSeed.saveFirst")}</p>}
     {source && previewUrl && <PersonaSeedImagePreview key={previewUrl} url={previewUrl} registered={Boolean(registeredDraft)} version={registeredDraft?.imageVersion} />}
     {loading && !state && <div className="mt-3 h-14 animate-pulse rounded-md bg-slate-100" />}
     {state && <div className={`mt-3 grid gap-2 rounded-md border p-3 text-xs sm:grid-cols-3 ${uncertain ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-slate-50"}`} data-testid="status-seed-state">
-      <p><span className="font-semibold">단계</span><br />{stageLabels[state.stage]}</p>
-      <p><span className="font-semibold">이미지 버전</span><br />{state.draft ? `v${state.draft.imageVersion}` : "미등록"}</p>
-      <p><span className="font-semibold">다음 작업</span><br />{state.options?.nextAction ??
-        (state.stage === "submitted" ? "생성 접수됨 · 처리 상태 조회 중" : state.draft ? "이미지 등록됨 · 생성 요청 필요" : "등록 필요")}</p>
+      <p><span className="font-semibold">{t("admin.personaSeed.status.step")}</span><br />{t(stageKeys[state.stage])}</p>
+      <p><span className="font-semibold">{t("admin.personaSeed.status.imageVersion")}</span><br />{state.draft ? `v${state.draft.imageVersion}` : t("admin.personaSeed.status.unregistered")}</p>
+      <p><span className="font-semibold">{t("admin.personaSeed.status.nextAction")}</span><br />{state.options?.nextAction
+        ? t(`admin.personaSeed.nextAction.${state.options.nextAction}`)
+        : t(state.stage === "submitted" ? "admin.personaSeed.status.creating" : state.draft ? "admin.personaSeed.status.createNeeded" : "admin.personaSeed.status.registerNeeded")}</p>
     </div>}
-    {state?.stage === "registered" && !uncertain && <p role="status" className="mt-2 text-xs text-slate-700" data-testid="status-seed-transmission">시드 이미지 전송 완료 · 아바타 생성 요청 전입니다. 아래 비용 확인 후 생성 요청을 누르세요.</p>}
-    {state?.stage === "submitted" && !uncertain && <p role="status" className="mt-2 text-xs text-slate-700" data-testid="status-seed-transmission">시드 이미지 등록 확인 · 아바타 생성 API 접수 완료입니다. 접수는 생성 완료와 다릅니다.</p>}
+    {state?.stage === "registered" && !uncertain && <p role="status" className="mt-2 text-xs text-slate-700" data-testid="status-seed-transmission">{t("admin.personaSeed.status.registeredMessage")}</p>}
+    {state?.stage === "submitted" && !uncertain && <p role="status" className="mt-2 text-xs text-slate-700" data-testid="status-seed-transmission">{t("admin.personaSeed.status.submittedMessage")}</p>}
     {uncertain && <div role="alert" className="mt-3 flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-      <AlertTriangle className="h-4 w-4 shrink-0" /><p>이전 요청 결과가 불확실합니다. 상태 조회를 권장합니다. 직접 다시 요청하면 같은 등록 시드로 라우터에 전달하며, 생성·중복 처리 여부는 라우터가 판단합니다. 비용이 발생할 수 있습니다.</p>
+      <AlertTriangle className="h-4 w-4 shrink-0" /><p>{t("admin.personaSeed.uncertain")}</p>
     </div>}
 
     {!registeredDraft && source && <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
       <fieldset className="text-xs font-semibold text-slate-700">
-        <legend>인물 유형</legend>
+        <legend>{t("admin.personaSeed.form.likeness")}</legend>
         <div className="mt-1 flex items-center gap-2">
           {(["synthetic", "real_person"] as const).map(v => <button key={v} type="button" aria-pressed={likeness === v} onClick={() => setLikeness(v)} data-testid={`button-likeness-${v}`}
-            className={`rounded border px-3 py-1.5 font-normal ${likeness === v ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-slate-200 text-slate-600"}`}>{v === "synthetic" ? "합성 인물" : "실존 인물"}</button>)}
+            className={`rounded border px-3 py-1.5 font-normal ${likeness === v ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-slate-200 text-slate-600"}`}>{v === "synthetic" ? t("admin.personaSeed.form.synthetic") : t("admin.personaSeed.form.realPerson")}</button>)}
         </div>
       </fieldset>
-      {likeness === "real_person" && <label className="block text-xs font-semibold text-slate-700">동의 증빙 참조
+      {likeness === "real_person" && <label className="block text-xs font-semibold text-slate-700">{t("admin.personaSeed.form.consentReference")}
         <input value={consentReference} onChange={e => setConsentReference(e.target.value.slice(0, 200))} maxLength={200} data-testid="input-seed-consent"
-          className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal" placeholder="내부 승인 번호 또는 증빙 참조" />
+          className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal" placeholder={t("admin.personaSeed.form.consentPlaceholder")} />
       </label>}
       <div className="grid gap-2 text-xs text-slate-700 md:grid-cols-2">
-        <Confirm checked={rightsConfirmed} onChange={setRightsConfirmed} label="이미지 사용 권리와 초상 사용 권한을 확인했습니다." />
-        <Confirm checked={transferConfirmed} onChange={setTransferConfirmed} label="저장된 이미지가 외부 서비스에 전송됨을 확인했습니다." />
-        <Confirm checked={costConfirmed} onChange={setCostConfirmed} label="외부 제공자 비용이 발생할 수 있음을 확인했습니다." />
+        <Confirm checked={rightsConfirmed} onChange={setRightsConfirmed} label={t("admin.personaSeed.form.rights")} />
+        <Confirm checked={transferConfirmed} onChange={setTransferConfirmed} label={t("admin.personaSeed.form.transfer")} />
+        <Confirm checked={costConfirmed} onChange={setCostConfirmed} label={t("admin.personaSeed.form.cost")} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={uploadAndCreate} disabled={!canUploadAndCreate} data-testid="button-seed-upload-create">{busy ? "이미지 전송 및 생성 요청 중…" : "시드 이미지 전송하고 아바타 생성"}</Button>
-        <Button type="button" size="sm" variant="outline" onClick={register} disabled={!canRegister} data-testid="button-seed-register">시드만 등록</Button>
+        <Button type="button" size="sm" onClick={uploadAndCreate} disabled={!canUploadAndCreate} data-testid="button-seed-upload-create">{busy ? t("admin.personaSeed.form.uploading") : t("admin.personaSeed.form.uploadAndCreate")}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={register} disabled={!canRegister} data-testid="button-seed-register">{t("admin.personaSeed.form.registerOnly")}</Button>
       </div>
-      <p className="text-xs text-slate-600">생성 버튼은 저장된 이미지 파일을 라우터에 전송하고, 반환된 이미지 ID로 생성 API까지 호출합니다. 시드만 등록하면 생성은 시작하지 않습니다.</p>
+      <p className="text-xs text-slate-600">{t("admin.personaSeed.form.createDescription")}</p>
     </div>}
 
     {registeredDraft && <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
-      <Confirm checked={costConfirmed} onChange={setCostConfirmed} label="외부 제공자 비용이 발생할 수 있음을 확인했습니다." />
+      <Confirm checked={costConfirmed} onChange={setCostConfirmed} label={t("admin.personaSeed.form.cost")} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" size="sm" onClick={create} disabled={!canCreate} data-testid="button-seed-create">{busy ? "처리 중…" : retryAllowed ? "라이브 아바타 다시 생성 요청" : "라이브 아바타 생성 요청"}</Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => setResetOpen(true)} disabled={!canReset} data-testid="button-seed-reset">초기화하고 다시 제출</Button>
-        {!creationAllowed && <span className="text-xs text-slate-500">현재 상태에서는 새 생성이 허용되지 않습니다.</span>}
+        <Button type="button" size="sm" onClick={create} disabled={!canCreate} data-testid="button-seed-create">{busy ? t("admin.personaSeed.form.processing") : retryAllowed ? t("admin.personaSeed.form.retryCreate") : t("admin.personaSeed.form.create")}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setResetOpen(true)} disabled={!canReset} data-testid="button-seed-reset">{t("admin.personaSeed.form.reset")}</Button>
+        {!creationAllowed && <span className="text-xs text-slate-500">{t("admin.personaSeed.form.creationBlocked")}</span>}
       </div>
-      <p role="note" className="text-xs text-slate-600" data-testid="text-seed-retry-available">버튼을 누르면 등록된 시드의 생성 요청을 라우터에 전달합니다. 앱은 이전 후보 상태로 요청을 차단하지 않으며, 생성·재사용·거절은 라우터가 판단합니다. 자동 재시도는 하지 않습니다.</p>
-      {!canReset && !busy && !loading && <p className="text-xs text-slate-500">진행 중이거나 결과가 불확실한 작업은 완료 또는 조정 후 초기화할 수 있습니다.</p>}
-      {resetOpen && <div className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950" role="group" aria-label="생성 준비 초기화 확인">
-        <p>현재 초안 연결과 생성 준비 상태를 초기화합니다. 기존 아바타 자산은 삭제하지 않으며, 저장된 페르소나는 저장 전까지 변경되지 않습니다. 다시 제출하면 새 생성 비용이 발생할 수 있습니다.</p>
+      <p role="note" className="text-xs text-slate-600" data-testid="text-seed-retry-available">{t("admin.personaSeed.form.retryDescription")}</p>
+      {!canReset && !busy && !loading && <p className="text-xs text-slate-500">{t("admin.personaSeed.form.resetBlocked")}</p>}
+      {resetOpen && <div className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950" role="group" aria-label={t("admin.personaSeed.reset.title")}>
+        <p>{t("admin.personaSeed.reset.description")}</p>
         <div className="flex gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => setResetOpen(false)} disabled={busy}>취소</Button>
-          <Button type="button" size="sm" onClick={reset} disabled={!canReset} data-testid="button-seed-reset-confirm">초기화 확인</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setResetOpen(false)} disabled={busy}>{t("admin.personaSeed.reset.cancel")}</Button>
+          <Button type="button" size="sm" onClick={reset} disabled={!canReset} data-testid="button-seed-reset-confirm">{t("admin.personaSeed.reset.confirm")}</Button>
         </div>
       </div>}
     </div>}
@@ -302,28 +327,28 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
         const selectable = c.status !== "deleting" && c.status !== "deleted";
         return <li key={c.avatarAssetId} className={`rounded-md border p-3 text-xs ${selectedId === c.avatarAssetId ? "border-indigo-400 bg-indigo-50/50" : "border-slate-200"}`} data-testid={`card-seed-candidate-${c.avatarAssetId}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p><span className="font-semibold text-slate-800">{statusLabels[c.status]}</span>
-              <span className="ml-2 text-slate-500">{verified ? "재생 검증됨 · 활성화 가능" : "미검증 · 초안 연결만 가능"}</span></p>
+            <p><span className="font-semibold text-slate-800">{t(statusKeys[c.status])}</span>
+              <span className="ml-2 text-slate-500">{t(verified ? "admin.personaSeed.candidate.verified" : "admin.personaSeed.candidate.unverified")}</span></p>
             <div className="flex gap-2">
-              {c.nextAction === "validate" && <Button type="button" size="sm" variant="outline" disabled={validationBusy || busy} onClick={() => setValidateOpen(validateOpen === c.avatarAssetId ? null : c.avatarAssetId)} aria-expanded={validateOpen === c.avatarAssetId} data-testid={`button-seed-validate-${c.avatarAssetId}`}>재생 점검 {validateOpen === c.avatarAssetId ? "닫기" : "열기"}</Button>}
+              {c.nextAction === "validate" && <Button type="button" size="sm" variant="outline" disabled={validationBusy || busy} onClick={() => setValidateOpen(validateOpen === c.avatarAssetId ? null : c.avatarAssetId)} aria-expanded={validateOpen === c.avatarAssetId} data-testid={`button-seed-validate-${c.avatarAssetId}`}>{t("admin.personaSeed.candidate.validate")} {t(validateOpen === c.avatarAssetId ? "admin.personaSeed.candidate.close" : "admin.personaSeed.candidate.open")}</Button>}
               <Button type="button" size="sm" variant={selectedId === c.avatarAssetId ? "default" : "outline"} disabled={!selectable || !state.draft || validationBusy || busy} onClick={() => select(c)} data-testid={`button-seed-select-${c.avatarAssetId}`}>
-                {selectedId === c.avatarAssetId ? <><CheckCircle2 className="mr-1 h-4 w-4" />초안에 연결됨</> : "초안으로 선택"}
+                {selectedId === c.avatarAssetId ? <><CheckCircle2 className="mr-1 h-4 w-4" />{t("admin.personaSeed.candidate.connected")}</> : t("admin.personaSeed.candidate.select")}
               </Button>
             </div>
           </div>
           {c.failure && <div role="note" className="mt-2 space-y-1 rounded border border-slate-200 bg-slate-50 p-2 text-slate-700" data-testid={`history-seed-failure-${c.avatarAssetId}`}>
-            <p className="font-semibold">아바타 라우터가 반환한 처리 결과</p>
-            <p>{c.failure.messageKo || c.failure.message}</p>
-            <p>코드 {c.failure.code} · 단계 {c.failure.stage}{c.failure.trainingImageStage ? ` · 이미지 처리 단계 ${c.failure.trainingImageStage}` : ""}{c.failure.providerHttpStatus !== null ? ` · HTTP ${c.failure.providerHttpStatus}` : ""}</p>
+            <p className="font-semibold">{t("admin.personaSeed.candidate.routerResult")}</p>
+            <p>{i18n.resolvedLanguage === "ko" ? (c.failure.messageKo || c.failure.message) : (c.failure.message || c.failure.messageKo)}</p>
+            <p>{t("admin.personaSeed.candidate.code")} {c.failure.code} · {t("admin.personaSeed.candidate.stage")} {t(failureStageKeys[c.failure.stage] ?? failureStageKeys.unknown)}{c.failure.trainingImageStage ? ` · ${t("admin.personaSeed.candidate.imageStage")} ${t(failureStageKeys[c.failure.trainingImageStage] ?? failureStageKeys.unknown)}` : ""}{c.failure.providerHttpStatus !== null ? ` · HTTP ${c.failure.providerHttpStatus}` : ""}</p>
           </div>}
           {validateOpen === c.avatarAssetId && c.nextAction === "validate" &&
-            <PersonaAvatarValidationPanel assetId={c.avatarAssetId} assetName="시드 라이브 아바타" onReported={() => void refresh()} onActivityChange={setValidationBusy} />}
+            <PersonaAvatarValidationPanel assetId={c.avatarAssetId} assetName={t("admin.personaSeed.candidate.seedAvatar")} onReported={() => void refresh()} onActivityChange={setValidationBusy} />}
         </li>;
       })}
     </ul>}
-    {(selectedId || draft) && <p className="mt-2 text-xs text-slate-500">선택은 초안 설정일 뿐이며, 재생 검증과 활성화 조건 충족 전에는 라이브로 활성화되지 않습니다. 생성 이름은 페르소나 ID입니다.</p>}
+    {(selectedId || draft) && <p className="mt-2 text-xs text-slate-500">{t("admin.personaSeed.selectionNotice")}</p>}
     {notice && <p role="status" className="mt-3 flex items-center gap-1 text-xs text-slate-600"><CheckCircle2 className="h-3.5 w-3.5" />{notice}</p>}
-    {error && <div role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800" data-testid="text-seed-error"><p className="font-semibold">현재 요청 오류</p><p>{error}</p></div>}
+    {error && <div role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800" data-testid="text-seed-error"><p className="font-semibold">{t("admin.personaSeed.requestError")}</p><p>{error}</p></div>}
   </section>;
 }
 

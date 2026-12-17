@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
 import { onFirstVideoFrame } from "@/lib/avatar/firstVideoFrame";
 import { beginIOSMicrophonePermissionSession } from "@/lib/iosAudioSession";
@@ -59,6 +60,9 @@ export default function ManagedAvatarRoom({ endpoint, statusEndpoint = endpoint,
   poster?: string | null; showUserSpeech?: boolean;
 }) {
   const id = useId();
+  const { t } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const video = useRef<HTMLVideoElement>(null);
   const clientRef = useRef<ManagedClient>();
   const errorRef = useRef(onError);
@@ -87,7 +91,7 @@ export default function ManagedAvatarRoom({ endpoint, statusEndpoint = endpoint,
       await apiRequest("POST", `${endpoint}/end`, {});
     };
     const stop = () => {
-      void end().catch(() => { errorRef.current?.("종료 요청을 확인하지 못했습니다. 서버 상태를 확인하고 종료를 다시 요청하세요."); });
+      void end().catch(() => { errorRef.current?.(tRef.current("avatar.managedRoom.endFailed")); });
       void client?.stop().catch(() => {});
     };
     // StrictMode's first effect is cancelled before any one-time POST.
@@ -158,7 +162,7 @@ export default function ManagedAvatarRoom({ endpoint, statusEndpoint = endpoint,
               releaseIOSAudio?.();
             }
             if (next === "error" || next === "failed") {
-              errorRef.current?.("라이브 아바타 연결에 실패했습니다. 자동 재연결하지 않고 종료를 요청합니다.");
+              errorRef.current?.(tRef.current("avatar.managedRoom.connectionFailed"));
               stop();
             }
             if (next === "ended") void end().catch(() => {});
@@ -172,7 +176,7 @@ export default function ManagedAvatarRoom({ endpoint, statusEndpoint = endpoint,
           resetSpeech();
           releaseIOSAudio?.();
           setState("failed");
-          errorRef.current?.("라이브 아바타를 시작하지 못했습니다. 마이크·재생 권한과 연결 상태를 확인하세요. 새 세션을 자동 생성하지 않습니다.");
+          errorRef.current?.(tRef.current("avatar.managedRoom.startFailed"));
         }
         stop();
       });
@@ -193,7 +197,7 @@ export default function ManagedAvatarRoom({ endpoint, statusEndpoint = endpoint,
     <video id={`managed-avatar-${id}`} ref={video} autoPlay playsInline className="h-full w-full object-cover" />
     {!hasFrame && !failed && !ended && <LiveAvatarMediaLoading image={poster} joining={state !== "connected" && state !== "playing"} />}
     {(failed || ended) && <div role={failed ? "alert" : "status"} className="absolute inset-0 flex items-center justify-center bg-[#24383b] px-6 text-center text-sm text-white">
-      {failed ? "라이브 아바타 연결에 실패했습니다." : "라이브 아바타 재생이 종료되었습니다."}
+      {t(failed ? "avatar.managedRoom.failed" : "avatar.managedRoom.ended")}
     </div>}
     {showUserSpeech && speech.active && <UserSpeechEffect {...speech} />}
   </div>;

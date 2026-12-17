@@ -1,4 +1,5 @@
 import { MutableRefObject, useCallback, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
 import { AvatarTestMessage, AvatarTestSession, AvatarTestTurnInput, avatarTestReady } from "@shared/avatar/adminAvatarTest";
 
@@ -17,16 +18,17 @@ async function postTurn(sessionId: string, payload: AvatarTestTurnInput, endpoin
   const response = await apiRequest("POST", `${endpoint}/sessions/${encodeURIComponent(sessionId)}/turn`, payload);
   return response.json() as Promise<TurnResponse>;
 }
-function friendlyTurnError(cause: unknown): string {
+function friendlyTurnError(cause: unknown, t: (key: string) => string): string {
   const code = (cause instanceof Error ? cause.message : "").toUpperCase();
-  if (code.includes("AUDIO") || code.includes("CONSENT")) return "음성 입력 동의 또는 지원 형식을 확인하세요.";
-  if (code.includes("SESSION_EXPIRED") || code.includes("410")) return "테스트 세션이 만료되었습니다. 종료 상태를 확인하세요.";
-  if (code.includes("NOT_READY") || code.includes("RENDERER")) return "아바타가 응답할 준비가 되지 않았습니다. 세션 상태를 확인하세요.";
-  if (code.includes("LIMIT") || code.includes("429")) return "관리자 테스트 사용 한도에 도달했습니다.";
-  return "테스트 턴을 완료하지 못했습니다. 상태를 확인하고 다시 시도하세요.";
+  if (code.includes("AUDIO") || code.includes("CONSENT")) return t("admin.avatarTest.conversation.audioError");
+  if (code.includes("SESSION_EXPIRED") || code.includes("410")) return t("admin.avatarTest.error.expired");
+  if (code.includes("NOT_READY") || code.includes("RENDERER")) return t("admin.avatarTest.error.notReady");
+  if (code.includes("LIMIT") || code.includes("429")) return t("admin.avatarTest.error.limit");
+  return t("admin.avatarTest.error.request");
 }
 
 export function useAvatarTestConversation({ endpoint = "/api/live-avatar/test", sessionRef, mountedRef, stoppedRef, stoppingRef, isMediaReady, onError }: Options) {
+  const { t } = useTranslation();
   const [audioConfirmed, setAudioConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [conversation, setConversation] = useState<AvatarTestMessage[]>([]);
@@ -96,7 +98,7 @@ export function useAvatarTestConversation({ endpoint = "/api/live-avatar/test", 
       setConversation((items) => [...items, { role: "user", content: result.userText }, { role: "assistant", content: result.replyText }]);
       setMessage("");
     } catch (cause) {
-      if (generation === turnGenerationRef.current) onError(friendlyTurnError(cause));
+      if (generation === turnGenerationRef.current) onError(friendlyTurnError(cause, t));
     } finally {
       if (generation === turnGenerationRef.current) {
         turnBusyRef.current = false;
@@ -136,7 +138,7 @@ export function useAvatarTestConversation({ endpoint = "/api/live-avatar/test", 
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recorder.onerror = () => {
         stopMicrophone();
-        onError("마이크 녹음을 완료하지 못했습니다.");
+        onError(t("admin.avatarTest.conversation.recordingError"));
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
@@ -146,7 +148,7 @@ export function useAvatarTestConversation({ endpoint = "/api/live-avatar/test", 
         if (!chunks.length || generation !== micGenerationRef.current || stoppingRef.current || stoppedRef.current) return;
         const blob = new Blob(chunks, { type: mime.split(";")[0] });
         if (blob.size > 1_500_000) {
-          onError("녹음 파일이 너무 큽니다. 15초보다 짧게 녹음해 주세요.");
+          onError(t("admin.avatarTest.conversation.recordingTooLarge"));
           return;
         }
         const reader = new FileReader();
@@ -157,12 +159,12 @@ export function useAvatarTestConversation({ endpoint = "/api/live-avatar/test", 
           const encoded = String(reader.result || "");
           const audioBase64 = encoded.includes(",") ? encoded.slice(encoded.indexOf(",") + 1) : "";
           const mimeType = mime.startsWith("audio/mp4") ? "audio/mp4" : mime.startsWith("audio/ogg") ? "audio/ogg" : "audio/webm";
-          if (audioBase64.length > 2_000_000) onError("인코딩된 녹음 파일이 2 MB 제한을 초과했습니다.");
+          if (audioBase64.length > 2_000_000) onError(t("admin.avatarTest.conversation.encodedTooLarge"));
           else if (audioBase64) void sendTurn({ audioBase64, mimeType, history: [] });
           readerRef.current = null;
         };
         reader.onerror = () => {
-          if (generation === micGenerationRef.current) onError("녹음 파일을 읽지 못했습니다.");
+          if (generation === micGenerationRef.current) onError(t("admin.avatarTest.conversation.fileReadError"));
           readerRef.current = null;
         };
         reader.readAsDataURL(blob);
@@ -176,7 +178,7 @@ export function useAvatarTestConversation({ endpoint = "/api/live-avatar/test", 
       }, 15_000);
     } catch {
       stopMicrophone();
-      if (mountedRef.current) onError("마이크 권한을 확인하고 지원되는 녹음 형식으로 다시 시도하세요.");
+      if (mountedRef.current) onError(t("admin.avatarTest.conversation.micError"));
     } finally {
       micPendingRef.current = false;
       if (mountedRef.current) setMicPending(false);

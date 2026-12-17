@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,8 +18,8 @@ import { useSaveCultureProfile } from "./useSaveCultureProfile";
 
 type VersionEntry = { version: number; content: CultureProfileInput; createdAt: string };
 const listKey = ["/api/admin/culture-profiles"];
-async function readError(error: unknown) {
-  return error instanceof Error ? error.message : "요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+async function readError(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
 }
 
 function getCultureProfileType(profile: CultureProfile): "country" | "company" | "custom" {
@@ -28,6 +29,7 @@ function getCultureProfileType(profile: CultureProfile): "country" | "company" |
 }
 
 export function CultureProfilesManager({ showCreateAction = true }: { showCreateAction?: boolean } = {}) {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [search, setSearch] = useState("");
@@ -81,7 +83,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       setErrorText("");
       setDialogOpen(false);
     },
-    onError: async (error) => setErrorText(await readError(error)),
+    onError: async (error) => setErrorText(await readError(error, t("cultureMap.profiles.requestFailed"))),
   });
   const duplicateMutation = useMutation({
     mutationFn: async (id: string) => (await apiRequest("POST", `/api/admin/culture-profiles/${id}/duplicate`)).json(),
@@ -89,7 +91,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       queryClient.invalidateQueries({ queryKey: listKey });
       beginEdit(clone);
     },
-    onError: async (error) => setErrorText(await readError(error)),
+    onError: async (error) => setErrorText(await readError(error, t("cultureMap.profiles.requestFailed"))),
   });
   const deleteMutation = useMutation({
     mutationFn: async (profile: CultureProfile) => apiRequest("DELETE", `/api/admin/culture-profiles/${profile.id}`, { expectedVersion: profile.version }),
@@ -99,7 +101,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       if (deleteTarget) setComparisonIds((current) => current.filter((id) => id !== deleteTarget.id));
       if (editing?.id === deleteTarget?.id) setEditing(null);
     },
-    onError: async (error) => setErrorText(await readError(error)),
+    onError: async (error) => setErrorText(await readError(error, t("cultureMap.profiles.requestFailed"))),
   });
 
   const profiles = profilesQuery.data ?? [];
@@ -134,9 +136,9 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
     return Array.from(new Set(values)).sort((a, b) => {
       if (a === "__unspecified__") return 1;
       if (b === "__unspecified__") return -1;
-      return a.localeCompare(b, "ko");
+      return a.localeCompare(b, i18n.language);
     });
-  }, [profiles]);
+  }, [profiles, i18n.language]);
   const comparedProfiles = useMemo(
     () => comparisonIds.map((id) => profiles.find((profile) => profile.id === id)).filter((profile): profile is CultureProfile => !!profile),
     [comparisonIds, profiles],
@@ -208,7 +210,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
     setDialogOpen(true);
   };
   const save = () => {
-    const error = validateCultureProfile(draft);
+    const error = validateCultureProfile(draft, t);
     if (error) { setErrorText(error); return; }
     saveMutation.mutate();
   };
@@ -220,26 +222,26 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       onClick={beginCreate}
       className="min-h-11 gap-2 px-5 font-semibold"
     >
-      <Plus className="h-4 w-4" aria-hidden="true" />새 프로필 만들기
+      <Plus className="h-4 w-4" aria-hidden="true" />{t("cultureMap.workspace.createProfile")}
     </Button>
   );
 
   return (
     <section
       className="space-y-5"
-      aria-label="Culture Map 프로필 관리"
+      aria-label={t("cultureMap.profiles.aria")}
       style={{ paddingBottom: viewMode === "list" && comparisonIds.length > 0 ? trayHeight + 20 : undefined }}
     >
       {viewMode === "list" && showCreateAction && <header className="flex justify-end">{createAction}</header>}
       {errorText && !dialogOpen && !deleteTarget && <div role="alert" className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{errorText}</div>}
       {viewMode === "comparison" ? (
-        <div className="space-y-4" aria-label="선택한 문화 프로필 비교">
+        <div className="space-y-4" aria-label={t("cultureMap.profiles.compareSelection")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 ref={comparisonHeadingRef} tabIndex={-1} className="text-xl font-semibold text-teal-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
-              선택한 프로필 비교
+              {t("cultureMap.profiles.compareTitle")}
             </h2>
             <Button type="button" variant="outline" className="min-h-11 border-teal-300 text-teal-900" onClick={returnToList}>
-              목록으로 돌아가기
+              {t("cultureMap.profiles.backToList")}
             </Button>
           </div>
           {comparedProfiles.length >= 2 && <CultureProfileComparison
@@ -253,7 +255,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
         </div>
       ) : (
       <div className="min-w-0 space-y-3">
-          <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only focus-visible:not-sr-only focus-visible:rounded focus-visible:bg-white focus-visible:px-2 focus-visible:py-1 focus-visible:text-teal-950">문화 프로필 목록</h2>
+          <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only focus-visible:not-sr-only focus-visible:rounded focus-visible:bg-white focus-visible:px-2 focus-visible:py-1 focus-visible:text-teal-950">{t("cultureMap.profiles.listTitle")}</h2>
           <CultureProfileFilters
             profileType={profileTypeFilter}
             onProfileTypeChange={setProfileTypeFilter}
@@ -266,10 +268,10 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
             confidence={confidenceFilter}
             onConfidenceChange={setConfidenceFilter}
           />
-          {profilesQuery.isLoading ? <div className="space-y-2" aria-label="프로필 로딩 중">{[0, 1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-md bg-slate-100" />)}</div>
-            : profilesQuery.isError ? <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">프로필을 불러오지 못했습니다.<Button variant="link" onClick={() => profilesQuery.refetch()}>다시 시도</Button></div>
-            : filtered.length === 0 ? <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center"><p className="font-medium text-slate-700">{profiles.length ? "조건에 맞는 프로필이 없습니다" : "아직 프로필이 없습니다"}</p><p className="mt-1 text-sm text-slate-500">{profiles.length ? "검색어, 지역 또는 신뢰도 조건을 바꿔 보세요. 비교 선택은 유지됩니다." : "직접 정의한 문화 행동 컨텍스트를 추가하세요."}</p>{profiles.length > 0 && <Button type="button" variant="link" className="mt-2" onClick={resetFilters}>필터 모두 초기화</Button>}</div>
-               : <><p className="text-xs text-slate-500">{filtered.length}개 표시 · {comparisonIds.length}개 비교 선택</p><ul aria-label="문화 프로필 목록" className="grid grid-cols-1 gap-2 pr-1 min-[560px]:grid-cols-2">{filtered.map((profile) => (
+          {profilesQuery.isLoading ? <div className="space-y-2" aria-label={t("admin.cultureMap.loadingProfiles")}>{[0, 1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-md bg-slate-100" />)}</div>
+            : profilesQuery.isError ? <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">{t("cultureMap.profiles.loadError")}<Button variant="link" onClick={() => profilesQuery.refetch()}>{t("cultureMap.profiles.retry")}</Button></div>
+            : filtered.length === 0 ? <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center"><p className="font-medium text-slate-700">{profiles.length ? t("cultureMap.profiles.noMatches") : t("cultureMap.profiles.noProfiles")}</p><p className="mt-1 text-sm text-slate-500">{profiles.length ? t("cultureMap.profiles.changeFilters") : t("cultureMap.profiles.createHint")}</p>{profiles.length > 0 && <Button type="button" variant="link" className="mt-2" onClick={resetFilters}>{t("cultureMap.profiles.resetFilters")}</Button>}</div>
+                : <><p className="text-xs text-slate-500">{t("cultureMap.profiles.counts", { shown: filtered.length, selected: comparisonIds.length })}</p><ul aria-label={t("cultureMap.profiles.listAria")} className="grid grid-cols-1 gap-2 pr-1 min-[560px]:grid-cols-2">{filtered.map((profile) => (
               <CultureProfileCard
                 key={profile.id}
                 profile={profile}
@@ -328,14 +330,14 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       </Dialog>
       {historyTarget && <div role="dialog" aria-modal="true" aria-labelledby="culture-history-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistoryTarget(null); }}>
         <div className="max-h-[80dvh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
-          <div className="flex items-center justify-between"><h3 id="culture-history-title" className="text-lg font-semibold">{historyTarget.name} · 버전 기록</h3><Button variant="ghost" onClick={() => setHistoryTarget(null)}>닫기</Button></div>
-          {historyQuery.isLoading ? <p className="py-6 text-sm text-slate-500">기록을 불러오는 중…</p>
-            : historyQuery.isError ? <div role="alert" className="py-5 text-sm text-red-700">버전 기록을 불러오지 못했습니다.<Button variant="link" onClick={() => historyQuery.refetch()}>다시 시도</Button></div>
-            : <ol className="mt-4 space-y-3">{(historyQuery.data ?? []).map((entry) => <li key={entry.version} className="rounded border border-slate-200 p-3"><div className="flex justify-between font-medium"><span>버전 {entry.version} · {entry.content.name}</span><time className="text-xs font-normal text-slate-500">{new Date(entry.createdAt).toLocaleString()}</time></div><p className="mt-1 text-sm text-slate-600">{entry.content.country}{entry.content.region ? ` · ${entry.content.region}` : ""} — {entry.content.description}</p></li>)}</ol>}
+          <div className="flex items-center justify-between"><h3 id="culture-history-title" className="text-lg font-semibold">{t("cultureMap.profiles.historyTitle", { name: historyTarget.name })}</h3><Button variant="ghost" onClick={() => setHistoryTarget(null)}>{t("cultureMap.profiles.close")}</Button></div>
+          {historyQuery.isLoading ? <p className="py-6 text-sm text-slate-500">{t("admin.cultureMap.loadingHistory")}</p>
+            : historyQuery.isError ? <div role="alert" className="py-5 text-sm text-red-700">{t("cultureMap.profiles.historyLoadError")}<Button variant="link" onClick={() => historyQuery.refetch()}>{t("cultureMap.profiles.retry")}</Button></div>
+            : <ol className="mt-4 space-y-3">{(historyQuery.data ?? []).map((entry) => <li key={entry.version} className="rounded border border-slate-200 p-3"><div className="flex justify-between font-medium"><span>{t("cultureMap.profiles.version", { version: entry.version })} · {entry.content.name}</span><time className="text-xs font-normal text-slate-500">{new Date(entry.createdAt).toLocaleString(i18n.language)}</time></div><p className="mt-1 text-sm text-slate-600">{entry.content.country}{entry.content.region ? ` · ${entry.content.region}` : ""} — {entry.content.description}</p></li>)}</ol>}
         </div>
       </div>}
       {deleteTarget && <div role="alertdialog" aria-modal="true" aria-labelledby="culture-delete-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-        <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h3 id="culture-delete-title" className="text-lg font-semibold">프로필을 삭제할까요?</h3><p className="mt-2 text-sm text-slate-600">“{deleteTarget.name}” 프로필을 삭제합니다. 기존 시나리오의 저장된 문화 스냅샷은 별도로 보존됩니다.</p>{errorText && <p role="alert" className="mt-2 text-sm text-red-700">{errorText}</p>}<div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setDeleteTarget(null); setErrorText(""); }}>취소</Button><Button variant="destructive" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(deleteTarget)}>{deleteMutation.isPending ? "삭제 중…" : "삭제"}</Button></div></div>
+        <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h3 id="culture-delete-title" className="text-lg font-semibold">{t("cultureMap.profiles.deleteTitle")}</h3><p className="mt-2 text-sm text-slate-600">{t("cultureMap.profiles.deleteDescription", { name: deleteTarget.name })}</p>{errorText && <p role="alert" className="mt-2 text-sm text-red-700">{errorText}</p>}<div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setDeleteTarget(null); setErrorText(""); }}>{t("cultureMap.profiles.cancel")}</Button><Button variant="destructive" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(deleteTarget)}>{deleteMutation.isPending ? t("cultureMap.profiles.deleting") : t("cultureMap.profiles.delete")}</Button></div></div>
       </div>}
     </section>
   );

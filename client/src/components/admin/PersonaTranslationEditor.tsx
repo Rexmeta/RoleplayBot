@@ -249,13 +249,13 @@ export function PersonaTranslationEditor({
     const isReviewed = translation?.isReviewed;
     const isMachine = translation?.isMachineTranslated && !isReviewed;
     if (!hasTranslation) {
-      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">누락</Badge>;
+      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">{t('admin.personaTranslationEditor.status.missing')}</Badge>;
     } else if (isReviewed) {
-      return <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">번역됨</Badge>;
+      return <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">{t('admin.personaTranslationEditor.status.translated')}</Badge>;
     } else if (isMachine) {
-      return <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">기계번역</Badge>;
+      return <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">{t('admin.personaTranslationEditor.status.machine')}</Badge>;
     } else {
-      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">수동</Badge>;
+      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">{t('admin.personaTranslationEditor.status.manual')}</Badge>;
     }
   };
 
@@ -270,7 +270,7 @@ export function PersonaTranslationEditor({
       <CardContent>
         {/* Status overview panel */}
         <div className="mb-4 p-3 bg-muted/50 rounded-lg border">
-          <p className="text-xs font-medium text-muted-foreground mb-2">{t('admin.personaTranslationEditor.statusOverview', '번역 현황')}</p>
+          <p className="text-xs font-medium text-muted-foreground mb-2">{t('admin.personaTranslationEditor.statusOverview')}</p>
           <div className="flex flex-wrap gap-2">
             {nonDefaultLanguages.map((lang) => {
               const translation = translationData[lang.code];
@@ -285,13 +285,13 @@ export function PersonaTranslationEditor({
                 >
                   <span className="font-medium">{lang.nativeName}</span>
                   {!hasTranslation ? (
-                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">누락</Badge>
+                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">{t('admin.personaTranslationEditor.status.missing')}</Badge>
                   ) : isReviewed ? (
-                    <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">번역됨</Badge>
+                    <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">{t('admin.personaTranslationEditor.status.translated')}</Badge>
                   ) : isMachine ? (
-                    <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">기계번역</Badge>
+                    <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">{t('admin.personaTranslationEditor.status.machine')}</Badge>
                   ) : (
-                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">수동</Badge>
+                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">{t('admin.personaTranslationEditor.status.manual')}</Badge>
                   )}
                 </button>
               );

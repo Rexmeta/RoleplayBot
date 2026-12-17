@@ -12,10 +12,10 @@ import { Progress } from "@/components/ui/progress";
 import { CalendarDays, Star, TrendingUp, MessageSquare, Award, History, BarChart3, Target, Trash2, Loader2, HelpCircle, Lightbulb, CheckCircle, AlertCircle, ArrowRight, Minus, TrendingDown, Users, Filter, Zap } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "wouter";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { AppHeader } from "@/components/AppHeader";
 import { type ScenarioRun, type PersonaRun, type Feedback } from "@shared/schema";
-import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { StrategyReflection } from "@/components/StrategyReflection";
@@ -111,6 +111,7 @@ const getDisplayIcon = (icon: string): string => {
 type ActiveTab = "roleplay-history" | "roleplay-analytics" | "personax-history";
 
 export default function MyPage() {
+  const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState<ActiveTab>("roleplay-history");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [scenarioRunToDelete, setScenarioRunToDelete] = useState<string | null>(null);
@@ -161,7 +162,11 @@ export default function MyPage() {
 
   // 시나리오 데이터 조회
   const { data: scenarios = [] } = useQuery<any[]>({
-    queryKey: ['/api/scenarios'],
+    queryKey: ['/api/scenarios', 'language', i18n.language],
+    queryFn: async () => {
+      const response = await apiRequest('GET', `/api/scenarios?lang=${encodeURIComponent(i18n.language)}`);
+      return response.json();
+    },
     staleTime: 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60,
   });
@@ -182,8 +187,19 @@ export default function MyPage() {
 
   const getDimensionName = useCallback((key: string): string => {
     const dimension = evaluationCriteria?.dimensions?.find(d => d.key === key);
-    return dimension?.name || DEFAULT_DIMENSION_NAMES[key] || key;
-  }, [evaluationCriteria]);
+    return dimension?.name || t(`myPage.dimension.${key}`, { defaultValue: DEFAULT_DIMENSION_NAMES[key] || key });
+  }, [evaluationCriteria, t]);
+
+  const formatDate = useCallback((value: string | Date) => {
+    const locale = i18n.language === "zh" ? "zh-CN" : i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "ko-KR";
+    return new Intl.DateTimeFormat(locale, {
+      year: "2-digit",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(value));
+  }, [i18n.language]);
 
   const getDimensionIcon = useCallback((key: string): string => {
     const dimension = evaluationCriteria?.dimensions?.find(d => d.key === key);
@@ -237,9 +253,9 @@ export default function MyPage() {
   };
 
   const getScoreBadge = (score: number) => {
-    if (score >= 80) return "우수";
-    if (score >= 60) return "보통";
-    return "개선 필요";
+    if (score >= 80) return t("myPage.score.excellent");
+    if (score >= 60) return t("myPage.score.average");
+    return t("myPage.score.needsImprovement");
   };
 
   // 시나리오 실행 삭제 mutation
@@ -250,8 +266,8 @@ export default function MyPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/scenario-runs'] });
       toast({
-        title: "삭제 완료",
-        description: "시나리오 실행 기록이 삭제되었습니다.",
+        title: t("myPage.toast.deleteComplete"),
+        description: t("myPage.toast.deleteCompleteDescription"),
       });
       setDeleteDialogOpen(false);
       setScenarioRunToDelete(null);
@@ -259,8 +275,8 @@ export default function MyPage() {
     onError: (error) => {
       console.error("삭제 실패:", error);
       toast({
-        title: "삭제 실패",
-        description: "시나리오 실행 기록을 삭제할 수 없습니다.",
+        title: t("myPage.toast.deleteFailed"),
+        description: t("myPage.toast.deleteFailedDescription"),
         variant: "destructive",
       });
     },
@@ -291,16 +307,16 @@ export default function MyPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/scenario-runs'] });
       toast({
-        title: "전략 회고 제출 완료",
-        description: "전략 회고가 성공적으로 저장되었습니다.",
+        title: t("myPage.toast.reflectionSubmitted"),
+        description: t("myPage.toast.reflectionSubmittedDescription"),
       });
       setStrategyReflectionRunId(null);
     },
     onError: (error) => {
       console.error("전략 회고 제출 실패:", error);
       toast({
-        title: "제출 실패",
-        description: "전략 회고를 저장할 수 없습니다.",
+        title: t("myPage.toast.submitFailed"),
+        description: t("myPage.toast.submitFailedDescription"),
         variant: "destructive",
       });
     },
@@ -361,9 +377,9 @@ export default function MyPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="text-center">
-          <p className="text-slate-600">로그인이 필요합니다.</p>
+          <p className="text-slate-600">{t("myPage.loginRequired")}</p>
           <Button onClick={() => window.location.href = '/home'} className="mt-4">
-            홈으로 이동
+            {t("myPage.goHome")}
           </Button>
         </div>
       </div>
@@ -375,8 +391,8 @@ export default function MyPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
           <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4 text-blue-600" />
-          <p className="text-lg text-slate-700 font-medium">데이터를 불러오는 중...</p>
-          <p className="text-sm text-slate-500 mt-2">잠시만 기다려주세요</p>
+          <p className="text-lg text-slate-700 font-medium">{t("myPage.loadingData")}</p>
+          <p className="text-sm text-slate-500 mt-2">{t("myPage.pleaseWait")}</p>
         </div>
       </div>
     );
@@ -400,7 +416,7 @@ export default function MyPage() {
     <div className="min-h-screen bg-slate-50">
       <AppHeader 
         variant="mypage"
-        userName={user.name || user.email?.split('@')[0] || '사용자'}
+        userName={user.name || user.email?.split('@')[0] || t("myPage.user")}
         userEmail={user.email}
         rightContent={
           <Button
@@ -410,7 +426,7 @@ export default function MyPage() {
             className="hidden sm:flex items-center gap-2"
           >
             <i className="fas fa-list"></i>
-            시나리오 리스트
+            {t("myPage.scenarioList")}
           </Button>
         }
       />
@@ -423,15 +439,15 @@ export default function MyPage() {
           <TabsList className="grid w-full grid-cols-3 h-auto">
             <TabsTrigger value="roleplay-history" className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 py-2 px-1 text-xs sm:text-sm leading-tight" data-testid="history-tab">
               <MessageSquare className="w-4 h-4 flex-shrink-0" />
-              <span className="text-center">롤플레이X<br className="sm:hidden" /> 대화기록</span>
+              <span className="text-center">{t("myPage.roleplay")}<br className="sm:hidden" /> {t("myPage.conversationHistory")}</span>
             </TabsTrigger>
             <TabsTrigger value="roleplay-analytics" className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 py-2 px-1 text-xs sm:text-sm leading-tight" data-testid="analytics-tab">
               <BarChart3 className="w-4 h-4 flex-shrink-0" />
-              <span className="text-center">롤플레이X<br className="sm:hidden" /> 종합분석</span>
+              <span className="text-center">{t("myPage.roleplay")}<br className="sm:hidden" /> {t("myPage.overallAnalysis")}</span>
             </TabsTrigger>
             <TabsTrigger value="personax-history" className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 py-2 px-1 text-xs sm:text-sm leading-tight">
               <Users className="w-4 h-4 flex-shrink-0" />
-              <span className="text-center">페르소나X<br className="sm:hidden" /> 대화기록</span>
+              <span className="text-center">{t("myPage.personaX")}<br className="sm:hidden" /> {t("myPage.conversationHistory")}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -441,13 +457,13 @@ export default function MyPage() {
                   <CardContent className="pt-6">
                     {roleplayRuns.length === 0 ? (
                       <div className="text-center py-8">
-                        <div className="text-slate-600">아직 롤플레이X 대화 기록이 없습니다.</div>
+                        <div className="text-slate-600">{t("myPage.emptyRoleplayHistory")}</div>
                         <Button 
                           onClick={() => window.location.href = '/home'}
                           className="mt-4"
                           data-testid="start-conversation-button"
                         >
-                          첫 대화 시작하기
+                          {t("myPage.startFirstConversation")}
                         </Button>
                       </div>
                     ) : (
@@ -475,21 +491,21 @@ export default function MyPage() {
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className="text-xs text-slate-500 flex items-center gap-1">
                                         <CalendarDays className="w-3 h-3" />
-                                        {format(new Date(scenarioRun.startedAt), 'yy.MM.dd HH:mm')}
+                                        {formatDate(scenarioRun.startedAt)}
                                       </span>
                                       <Badge variant="outline" className="text-xs py-0 bg-purple-50 text-purple-700 border-purple-200">
-                                        난이도 {scenarioRun.difficulty || scenarioInfo.difficulty}
+                                        {t("myPage.difficulty", { value: scenarioRun.difficulty || scenarioInfo.difficulty })}
                                       </Badge>
                                       <Badge variant="outline" className="text-xs py-0 bg-blue-50 text-blue-700 border-blue-200">
                                         #{attemptNumber}회
                                       </Badge>
                                       {(scenarioRun as any).isScenarioDeleted && (
-                                        <Badge variant="outline" className="text-xs py-0 bg-red-50 text-red-600 border-red-200">삭제됨</Badge>
+                                        <Badge variant="outline" className="text-xs py-0 bg-red-50 text-red-600 border-red-200">{t("myPage.deleted")}</Badge>
                                       )}
                                       {isScenarioCompleted ? (
-                                        <Badge className="text-xs py-0 bg-green-600">완료</Badge>
+                                        <Badge className="text-xs py-0 bg-green-600">{t("myPage.completed")}</Badge>
                                       ) : (
-                                        <Badge className="text-xs py-0 bg-yellow-600">진행 중</Badge>
+                                        <Badge className="text-xs py-0 bg-yellow-600">{t("myPage.inProgress")}</Badge>
                                       )}
                                       {(() => {
                                         const runs = scenarioRun.personaRuns || [];
@@ -504,13 +520,13 @@ export default function MyPage() {
                                             {avgSimScore !== null && (
                                               <Badge variant="outline" className="text-xs py-0 bg-cyan-50 text-cyan-700 border-cyan-200 flex items-center gap-0.5">
                                                 <TrendingUp className="w-2.5 h-2.5" />
-                                                시뮬 {avgSimScore.toFixed(0)}점
+                                                {t("myPage.simulationScore", { score: avgSimScore.toFixed(0) })}
                                               </Badge>
                                             )}
                                             {totalIncidents > 0 && (
                                               <Badge variant="outline" className="text-xs py-0 bg-orange-50 text-orange-700 border-orange-200 flex items-center gap-0.5">
                                                 <Zap className="w-2.5 h-2.5" />
-                                                사건 {totalIncidents}건
+                                                {t("myPage.incidentCount", { count: totalIncidents })}
                                               </Badge>
                                             )}
                                           </>
@@ -550,7 +566,7 @@ export default function MyPage() {
             {!analyticsData ? (
               <div className="text-center py-8">
                 <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
-                <p className="text-slate-600">분석 데이터를 불러오는 중...</p>
+                <p className="text-slate-600">{t("myPage.loadingAnalytics")}</p>
               </div>
             ) : (
               <>
@@ -561,7 +577,7 @@ export default function MyPage() {
                       <CardHeader className="pb-2 sm:pb-3">
                         <CardTitle className="text-xs sm:text-sm font-medium text-slate-600 flex items-center gap-1.5">
                           <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
-                          <span className="truncate">종합 점수</span>
+                          <span className="truncate">{t("myPage.overallScore")}</span>
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="pt-0">
@@ -570,7 +586,7 @@ export default function MyPage() {
                             {Number(analyticsData.averageScore).toFixed(1)}
                           </div>
                           <div className={`px-2 py-0.5 rounded-full text-xs font-semibold mb-1 ${analyticsData.overallGrade?.startsWith('A') ? 'text-green-600 bg-green-50' : analyticsData.overallGrade === 'B' ? 'text-blue-600 bg-blue-50' : analyticsData.overallGrade === 'C' ? 'text-yellow-600 bg-yellow-50' : 'text-red-600 bg-red-50'}`}>
-                            {analyticsData.overallGrade} 등급
+                            {t("myPage.grade", { grade: analyticsData.overallGrade })}
                           </div>
                         </div>
                         <Progress value={analyticsData.averageScore} className="mt-3" />
@@ -582,7 +598,7 @@ export default function MyPage() {
                       <CardHeader className="pb-2 sm:pb-3">
                         <CardTitle className="text-xs sm:text-sm font-medium text-slate-600 flex items-center gap-1.5">
                           <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
-                          <span className="truncate">완료 시나리오</span>
+                          <span className="truncate">{t("myPage.completedScenarios")}</span>
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="pt-0">
@@ -591,7 +607,7 @@ export default function MyPage() {
                         </div>
                         <p className="text-xs text-slate-500 mt-2 truncate">
                           {analyticsData.lastSessionDate && (
-                            <>마지막: {new Date(analyticsData.lastSessionDate).toLocaleDateString('ko-KR')}</>
+                            <>{t("myPage.lastSession", { date: new Date(analyticsData.lastSessionDate).toLocaleDateString(i18n.language === "zh" ? "zh-CN" : i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "ko-KR") })}</>
                           )}
                         </p>
                       </CardContent>
@@ -602,21 +618,21 @@ export default function MyPage() {
                       <CardHeader className="pb-2 sm:pb-3">
                         <CardTitle className="text-xs sm:text-sm font-medium text-slate-600 flex items-center gap-1.5">
                           <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
-                          <span className="truncate">성장 추세</span>
+                          <span className="truncate">{t("myPage.growthTrend")}</span>
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="pt-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           {analyticsData.progressTrend === 'improving' ? <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-green-600 flex-shrink-0" /> : analyticsData.progressTrend === 'declining' ? <TrendingDown className="w-4 h-4 sm:w-5 sm:h-5 text-red-600 flex-shrink-0" /> : <Minus className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600 flex-shrink-0" />}
                           <div className={`px-2 py-0.5 rounded-full text-xs font-semibold ${analyticsData.progressTrend === 'improving' ? 'text-green-600 bg-green-50' : analyticsData.progressTrend === 'declining' ? 'text-red-600 bg-red-50' : 'text-slate-600 bg-slate-50'}`}>
-                            {analyticsData.progressTrend === 'improving' ? '성장 중' : analyticsData.progressTrend === 'declining' ? '하락 중' : analyticsData.progressTrend === 'stable' ? '안정적' : '중립'}
+                            {analyticsData.progressTrend === 'improving' ? t("myPage.trend.improving") : analyticsData.progressTrend === 'declining' ? t("myPage.trend.declining") : analyticsData.progressTrend === 'stable' ? t("myPage.trend.stable") : t("myPage.trend.neutral")}
                           </div>
                         </div>
                         <p className="text-xs text-slate-500 mt-2">
-                          {analyticsData.progressTrend === 'improving' && '실력 향상 중'}
-                          {analyticsData.progressTrend === 'declining' && '연습 필요'}
-                          {analyticsData.progressTrend === 'stable' && '안정적 수준'}
-                          {analyticsData.progressTrend === 'neutral' && '데이터 수집 중'}
+                          {analyticsData.progressTrend === 'improving' && t("myPage.trend.improvingHint")}
+                          {analyticsData.progressTrend === 'declining' && t("myPage.trend.practiceNeeded")}
+                          {analyticsData.progressTrend === 'stable' && t("myPage.trend.stableHint")}
+                          {analyticsData.progressTrend === 'neutral' && t("myPage.trend.collecting")}
                         </p>
                       </CardContent>
                     </Card>
@@ -626,7 +642,7 @@ export default function MyPage() {
                       <CardHeader className="pb-2 sm:pb-3">
                         <CardTitle className="text-xs sm:text-sm font-medium text-slate-600 flex items-center gap-1.5">
                           <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
-                          <span className="truncate">총 피드백</span>
+                          <span className="truncate">{t("myPage.totalFeedback")}</span>
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="pt-0">
@@ -643,11 +659,11 @@ export default function MyPage() {
                   <CardHeader>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div>
-                        <CardTitle>카테고리별 평균 점수</CardTitle>
+                        <CardTitle>{t("myPage.categoryAverageScore")}</CardTitle>
                         <CardDescription>
                           {analyticsData.criteriaDetails && analyticsData.criteriaDetails.length > 0 
-                            ? `${analyticsData.criteriaDetails.length}개 평가 기준 종합 분석 (10점 만점)`
-                            : '평가 항목별 종합 분석 (10점 만점)'}
+                            ? t("myPage.criteriaAnalysis", { count: analyticsData.criteriaDetails.length })
+                            : t("myPage.dimensionAnalysis")}
                         </CardDescription>
                       </div>
                       {analyticsData.usedCriteriaSets && analyticsData.usedCriteriaSets.length >= 1 && (
@@ -655,10 +671,10 @@ export default function MyPage() {
                           <Filter className="w-4 h-4 text-slate-500 flex-shrink-0" />
                           <Select value={selectedCriteriaSet} onValueChange={setSelectedCriteriaSet}>
                             <SelectTrigger className="w-full sm:w-[240px]">
-                              <SelectValue placeholder="평가 기준 세트 선택" />
+                              <SelectValue placeholder={t("myPage.selectCriteriaSet")} />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">전체 평가 기준 ({analyticsData.totalFeedbacks}회)</SelectItem>
+                              <SelectItem value="all">{t("myPage.allCriteria", { count: analyticsData.totalFeedbacks })}</SelectItem>
                               {analyticsData.usedCriteriaSets.map((criteriaSet: any) => (
                                 <SelectItem key={criteriaSet.id} value={criteriaSet.id}>
                                   {criteriaSet.name} ({criteriaSet.feedbackCount}회)
@@ -686,7 +702,7 @@ export default function MyPage() {
                                   {criteria.name}
                                 </span>
                                 <Badge variant="outline" className="text-xs bg-slate-50">
-                                  {criteria.evaluationCount}회 평가
+                                  {t("myPage.evaluationCount", { count: criteria.evaluationCount })}
                                 </Badge>
                               </div>
                               <span className="text-lg font-semibold text-slate-900">
@@ -723,8 +739,8 @@ export default function MyPage() {
                 {analyticsData.scoreHistory && analyticsData.scoreHistory.length > 1 && (
                   <Card>
                     <CardHeader>
-                      <CardTitle>점수 변화 추이</CardTitle>
-                      <CardDescription>날짜별 평균 점수 추이 (0~100 점)</CardDescription>
+                      <CardTitle>{t("myPage.scoreTrend")}</CardTitle>
+                      <CardDescription>{t("myPage.scoreTrendDescription")}</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="w-full h-80">
@@ -764,17 +780,17 @@ export default function MyPage() {
                                 borderRadius: '8px',
                                 padding: '8px 12px'
                               }}
-                              formatter={(value: any) => [`${value}점`, '평균 점수']}
+                              formatter={(value: any) => [t("myPage.scoreValue", { score: value }), t("myPage.averageScore")]}
                               labelFormatter={(label, payload) => {
                                 const entry = payload?.[0]?.payload as ScoreChartPoint | undefined;
                                 if (entry?.hasEvidenceCap) {
-                                  return `${label} ⚠️ 근거 발화 미제공으로 점수 상한 적용됨`;
+                                  return t("myPage.evidenceCapTooltip", { label });
                                 }
                                 return label;
                               }}
                               labelStyle={{ color: '#1e293b' }}
                             />
-                            <Legend wrapperStyle={{ paddingTop: '20px' }} formatter={() => '일일 평균 점수'} />
+                            <Legend wrapperStyle={{ paddingTop: '20px' }} formatter={() => t("myPage.dailyAverageScore")} />
                             <Line
                               type="monotone"
                               dataKey="score"
@@ -808,24 +824,24 @@ export default function MyPage() {
                           <span className="shrink-0">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                           </span>
-                          <span>주황색 점은 근거 발화 미제공으로 점수 상한이 적용된 세션을 나타냅니다. 실제 커뮤니케이션 역량은 더 높을 수 있습니다.</span>
+                          <span>{t("myPage.evidenceCapNote")}</span>
                         </div>
                       )}
                       <div className="mt-4 grid grid-cols-3 gap-4 text-sm">
                         <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-slate-600 mb-1">최고 점수</div>
+                          <div className="text-slate-600 mb-1">{t("myPage.highestScore")}</div>
                           <div className="text-2xl font-bold text-slate-900">
                             {Math.max(...analyticsData.scoreHistory.map((e: any) => e.score))}
                           </div>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-slate-600 mb-1">최저 점수</div>
+                          <div className="text-slate-600 mb-1">{t("myPage.lowestScore")}</div>
                           <div className="text-2xl font-bold text-slate-900">
                             {Math.min(...analyticsData.scoreHistory.map((e: any) => e.score))}
                           </div>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-slate-600 mb-1">점수 범위</div>
+                          <div className="text-slate-600 mb-1">{t("myPage.scoreRange")}</div>
                           <div className="text-2xl font-bold text-slate-900">
                             {Math.max(...analyticsData.scoreHistory.map((e: any) => e.score)) - Math.min(...analyticsData.scoreHistory.map((e: any) => e.score))}
                           </div>
@@ -841,9 +857,9 @@ export default function MyPage() {
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-cyan-600" />
-                        시뮬레이션 점수 추이
+                        {t("myPage.simulationScoreTrend")}
                       </CardTitle>
-                      <CardDescription>세션별 NPC 관리 평균 점수 및 사건 발생 횟수 (0~100점)</CardDescription>
+                      <CardDescription>{t("myPage.simulationScoreTrendDescription")}</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="w-full h-80">
@@ -856,13 +872,13 @@ export default function MyPage() {
                             <ChartTooltip
                               contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px' }}
                               formatter={(value: any, name: string) => {
-                                if (name === 'simScore') return [`${value}점`, '시뮬 점수'];
-                                if (name === 'incidents') return [`${value}건`, '사건 수'];
+                                if (name === 'simScore') return [t("myPage.scoreValue", { score: value }), t("myPage.simulationScoreLabel")];
+                                if (name === 'incidents') return [t("myPage.incidentCount", { count: value }), t("myPage.incidentCountLabel")];
                                 return [value, name];
                               }}
                               labelStyle={{ color: '#1e293b' }}
                             />
-                            <Legend wrapperStyle={{ paddingTop: '20px' }} formatter={(value) => value === 'simScore' ? 'NPC 관리 점수' : '사건 발생 수'} />
+                            <Legend wrapperStyle={{ paddingTop: '20px' }} formatter={(value) => value === 'simScore' ? t("myPage.npcManagementScore") : t("myPage.incidentsLabel")} />
                             <Bar yAxisId="incidents" dataKey="incidents" fill="#fed7aa" stroke="#f97316" strokeWidth={1} name="incidents" barSize={20} />
                             <Line yAxisId="score" type="monotone" dataKey="simScore" stroke="#0891b2" strokeWidth={3} dot={{ r: 5, fill: '#0891b2' }} activeDot={{ r: 8 }} isAnimationActive={true} name="simScore" />
                           </ComposedChart>
@@ -870,15 +886,15 @@ export default function MyPage() {
                       </div>
                       <div className="mt-4 grid grid-cols-3 gap-4 text-sm">
                         <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-slate-600 mb-1">최고 점수</div>
+                          <div className="text-slate-600 mb-1">{t("myPage.highestScore")}</div>
                           <div className="text-2xl font-bold text-slate-900">{Math.max(...simScoreTrendData.map(d => d.simScore))}</div>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-slate-600 mb-1">최저 점수</div>
+                          <div className="text-slate-600 mb-1">{t("myPage.lowestScore")}</div>
                           <div className="text-2xl font-bold text-slate-900">{Math.min(...simScoreTrendData.map(d => d.simScore))}</div>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-slate-600 mb-1">총 사건</div>
+                          <div className="text-slate-600 mb-1">{t("myPage.totalIncidents")}</div>
                           <div className="text-2xl font-bold text-slate-900">{simScoreTrendData.reduce((a, d) => a + d.incidents, 0)}<span className="text-sm font-normal text-slate-500 ml-1">건</span></div>
                         </div>
                       </div>
@@ -892,8 +908,8 @@ export default function MyPage() {
                   {analyticsData.topStrengths && analyticsData.topStrengths.length > 0 && (
                     <Card>
                       <CardHeader>
-                        <CardTitle className="text-green-600">주요 강점</CardTitle>
-                        <CardDescription>가장 자주 나타나는 강점 패턴</CardDescription>
+                        <CardTitle className="text-green-600">{t("myPage.topStrengths")}</CardTitle>
+                        <CardDescription>{t("myPage.topStrengthsDescription")}</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="space-y-4">
@@ -925,8 +941,8 @@ export default function MyPage() {
                   {analyticsData.topImprovements && analyticsData.topImprovements.length > 0 && (
                     <Card>
                       <CardHeader>
-                        <CardTitle className="text-orange-600">개선 필요 영역</CardTitle>
-                        <CardDescription>지속적으로 나타나는 개선점</CardDescription>
+                        <CardTitle className="text-orange-600">{t("myPage.improvementAreas")}</CardTitle>
+                        <CardDescription>{t("myPage.improvementAreasDescription")}</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="space-y-4">
@@ -964,12 +980,12 @@ export default function MyPage() {
               <CardContent className="pt-6">
                 {personaXRuns.length === 0 ? (
                   <div className="text-center py-8">
-                    <div className="text-slate-600">아직 페르소나X 대화 기록이 없습니다.</div>
+                    <div className="text-slate-600">{t("myPage.emptyPersonaHistory")}</div>
                     <Button
                       onClick={() => window.location.href = '/home'}
                       className="mt-4"
                     >
-                      페르소나와 대화 시작하기
+                      {t("myPage.startPersonaConversation")}
                     </Button>
                   </div>
                 ) : (
@@ -977,7 +993,7 @@ export default function MyPage() {
                     {personaXRuns.map((scenarioRun) => {
                       const attemptNumber = scenarioAttemptNumbers.get(scenarioRun.id) || 1;
                       const firstPersonaRun = scenarioRun.personaRuns?.[0];
-                      const personaDisplayName = firstPersonaRun?.personaName || firstPersonaRun?.personaId || '페르소나';
+                      const personaDisplayName = firstPersonaRun?.personaName || firstPersonaRun?.personaId || t("myPage.persona");
                       const isCompleted = scenarioRun.status === 'completed';
 
                       return (
@@ -993,15 +1009,15 @@ export default function MyPage() {
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="text-xs text-slate-500 flex items-center gap-1">
                                     <CalendarDays className="w-3 h-3" />
-                                    {format(new Date(scenarioRun.startedAt), 'yy.MM.dd HH:mm')}
+                                    {formatDate(scenarioRun.startedAt)}
                                   </span>
                                   <Badge variant="outline" className="text-xs py-0 bg-blue-50 text-blue-700 border-blue-200">
                                     #{attemptNumber}회
                                   </Badge>
                                   {isCompleted ? (
-                                    <Badge className="text-xs py-0 bg-green-600">완료</Badge>
+                                    <Badge className="text-xs py-0 bg-green-600">{t("myPage.completed")}</Badge>
                                   ) : (
-                                    <Badge className="text-xs py-0 bg-yellow-600">진행 중</Badge>
+                                    <Badge className="text-xs py-0 bg-yellow-600">{t("myPage.inProgress")}</Badge>
                                   )}
                                 </div>
                               </div>
@@ -1038,19 +1054,19 @@ export default function MyPage() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>시나리오 실행 기록 삭제</AlertDialogTitle>
+            <AlertDialogTitle>{t("myPage.deleteRunTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              이 시나리오 실행 기록을 삭제하시겠습니까? 관련된 모든 대화와 피드백이 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+              {t("myPage.deleteRunDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleDeleteConfirm}
               className="bg-red-600 hover:bg-red-700"
               data-testid="confirm-delete-button"
             >
-              삭제
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1104,7 +1120,12 @@ function ScenarioRunDetails({
   setStrategyReflectionRunId: (id: string) => void;
   isScenarioDeleted?: boolean;
 }) {
+  const { t, i18n } = useTranslation();
   const [showStrategyFeedback, setShowStrategyFeedback] = useState(false);
+  const locale = i18n.language === "zh" ? "zh-CN" : i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "ko-KR";
+  const formatDate = (value: string | Date) => new Intl.DateTimeFormat(locale, {
+    year: "2-digit", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).format(new Date(value));
   
   // ✨ 개선: 이미 부모에서 받아온 personaRuns 사용 (중복 쿼리 제거)
   const { data: scenarios = [] } = useQuery<any[]>({
@@ -1130,11 +1151,11 @@ function ScenarioRunDetails({
   } | null;
 
   const getScoreGrade = (score: number) => {
-    if (score >= 90) return { grade: 'S', color: 'text-purple-600 bg-purple-100', label: '탁월함' };
-    if (score >= 80) return { grade: 'A', color: 'text-green-600 bg-green-100', label: '우수함' };
-    if (score >= 70) return { grade: 'B', color: 'text-blue-600 bg-blue-100', label: '양호함' };
-    if (score >= 60) return { grade: 'C', color: 'text-yellow-600 bg-yellow-100', label: '보통' };
-    return { grade: 'D', color: 'text-red-600 bg-red-100', label: '개선 필요' };
+    if (score >= 90) return { grade: 'S', color: 'text-purple-600 bg-purple-100', label: t('myPage.gradeLabel.excellent') };
+    if (score >= 80) return { grade: 'A', color: 'text-green-600 bg-green-100', label: t('myPage.gradeLabel.veryGood') };
+    if (score >= 70) return { grade: 'B', color: 'text-blue-600 bg-blue-100', label: t('myPage.gradeLabel.good') };
+    if (score >= 60) return { grade: 'C', color: 'text-yellow-600 bg-yellow-100', label: t('myPage.gradeLabel.average') };
+    return { grade: 'D', color: 'text-red-600 bg-red-100', label: t('myPage.gradeLabel.needsImprovement') };
   };
 
   return (
@@ -1146,7 +1167,7 @@ function ScenarioRunDetails({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h5 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                 <Target className="w-4 h-4 text-green-600" />
-                전략 회고
+                {t("myPage.strategyReflection")}
               </h5>
               {sequenceAnalysis && (
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1163,7 +1184,7 @@ function ScenarioRunDetails({
                     data-testid={`strategy-feedback-button-${scenarioRun.id}`}
                   >
                     <Lightbulb className="w-3 h-3 mr-1" />
-                    AI 전략 평가 보기
+                    {t("myPage.viewAiStrategyEvaluation")}
                   </Button>
                 </div>
               )}
@@ -1182,10 +1203,10 @@ function ScenarioRunDetails({
             <div className="flex-1">
               <h5 className="text-sm font-semibold text-slate-700 mb-1 flex items-center gap-2">
                 <Target className="w-4 h-4 text-blue-600" />
-                전략 회고 작성
+                {t("myPage.writeStrategyReflection")}
               </h5>
               <p className="text-xs text-slate-600">
-                {completedPersonaRuns.length}명의 페르소나와 대화를 완료했습니다. 전략적 대화 순서를 회고해보세요.
+                {t("myPage.reflectionPrompt", { count: completedPersonaRuns.length })}
               </p>
             </div>
             <Button
@@ -1195,7 +1216,7 @@ function ScenarioRunDetails({
               data-testid={`strategy-reflection-button-${scenarioRun.id}`}
               className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto"
             >
-              회고 작성
+              {t("myPage.writeReflection")}
             </Button>
           </div>
         </div>
@@ -1207,7 +1228,7 @@ function ScenarioRunDetails({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <Lightbulb className="w-5 h-5 text-purple-600" />
-              AI 전략 평가
+              {t("myPage.aiStrategyEvaluation")}
             </DialogTitle>
           </DialogHeader>
           
@@ -1231,7 +1252,7 @@ function ScenarioRunDetails({
                 <div className="p-4 bg-slate-50 rounded-lg border">
                   <h4 className="font-semibold text-slate-800 mb-2 flex items-center gap-2">
                     <Target className="w-4 h-4 text-slate-600" />
-                    전략적 근거
+                    {t("myPage.strategicRationale")}
                   </h4>
                   <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
                     {sequenceAnalysis.strategicRationale}
@@ -1244,7 +1265,7 @@ function ScenarioRunDetails({
                 <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                   <h4 className="font-semibold text-blue-800 mb-2 flex items-center gap-2">
                     <ArrowRight className="w-4 h-4 text-blue-600" />
-                    대화 순서 효과성
+                    {t("myPage.sequenceEffectiveness")}
                   </h4>
                   <p className="text-sm text-blue-700 leading-relaxed whitespace-pre-wrap">
                     {sequenceAnalysis.sequenceEffectiveness}
@@ -1258,7 +1279,7 @@ function ScenarioRunDetails({
                   <div className="p-4 bg-green-50 rounded-lg border border-green-200">
                     <h4 className="font-semibold text-green-800 mb-3 flex items-center gap-2">
                       <CheckCircle className="w-4 h-4 text-green-600" />
-                      강점
+                      {t("myPage.strengths")}
                     </h4>
                     <ul className="space-y-2">
                       {sequenceAnalysis.strengths.map((strength, idx) => (
@@ -1275,7 +1296,7 @@ function ScenarioRunDetails({
                   <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                     <h4 className="font-semibold text-amber-800 mb-3 flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-600" />
-                      개선점
+                      {t("myPage.improvements")}
                     </h4>
                     <ul className="space-y-2">
                       {sequenceAnalysis.improvements.map((improvement, idx) => (
@@ -1294,7 +1315,7 @@ function ScenarioRunDetails({
                 <div className="p-4 bg-indigo-50 rounded-lg border border-indigo-200">
                   <h4 className="font-semibold text-indigo-800 mb-3 flex items-center gap-2">
                     <Lightbulb className="w-4 h-4 text-indigo-600" />
-                    대안적 접근법
+                    {t("myPage.alternativeApproaches")}
                   </h4>
                   <ul className="space-y-2">
                     {sequenceAnalysis.alternativeApproaches.map((approach, idx) => (
@@ -1312,7 +1333,7 @@ function ScenarioRunDetails({
                 <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
                   <h4 className="font-semibold text-purple-800 mb-2 flex items-center gap-2">
                     <Star className="w-4 h-4 text-purple-600" />
-                    전략적 통찰
+                    {t("myPage.strategicInsights")}
                   </h4>
                   <p className="text-sm text-purple-700 leading-relaxed whitespace-pre-wrap">
                     {sequenceAnalysis.strategicInsights}
@@ -1329,7 +1350,7 @@ function ScenarioRunDetails({
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-3">
           <div className="flex items-center gap-2 text-red-700">
             <AlertCircle className="w-4 h-4" />
-            <span className="text-sm font-medium">이 시나리오는 삭제되어 새로운 대화를 시작할 수 없습니다. 기존 대화 기록과 피드백은 계속 확인할 수 있습니다.</span>
+            <span className="text-sm font-medium">{t("myPage.deletedScenarioNotice")}</span>
           </div>
         </div>
       )}
@@ -1338,7 +1359,7 @@ function ScenarioRunDetails({
       <div className="space-y-2">
         <h5 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
           <Users className="w-4 h-4 text-blue-600" />
-          페르소나 목록 ({isScenarioDeleted ? personaRuns.length : (scenario?.personas?.length || 0)}개)
+          {t("myPage.personaList", { count: isScenarioDeleted ? personaRuns.length : (scenario?.personas?.length || 0) })}
         </h5>
         <div className="space-y-2">
           {isScenarioDeleted ? (
@@ -1370,10 +1391,10 @@ function ScenarioRunDetails({
                         </Badge>
                       )}
                       <Badge variant="outline" className="text-xs">
-                        {personaRun.turnCount}턴
+                        {t("myPage.turnCount", { count: personaRun.turnCount })}
                       </Badge>
                       <Badge className={`text-xs ${isCompleted ? 'bg-green-600' : isActive ? 'bg-yellow-600' : 'bg-gray-400'}`}>
-                        {isCompleted ? '완료' : isActive ? '진행 중' : '시작 전'}
+                        {isCompleted ? t("myPage.completed") : isActive ? t("myPage.inProgress") : t("myPage.notStarted")}
                       </Badge>
                       {(() => {
                         const sim = getSimSummary(personaRun);
@@ -1384,13 +1405,13 @@ function ScenarioRunDetails({
                                 <a href={`/feedback/${personaRun.id}#simulation-incidents`}>
                                   <Badge variant="outline" className="text-xs bg-cyan-50 text-cyan-700 border-cyan-200 flex items-center gap-0.5 cursor-pointer hover:bg-cyan-100 transition-colors">
                                     <TrendingUp className="w-2.5 h-2.5" />
-                                    {sim.averageScore.toFixed(0)}점
+                                    {t("myPage.scoreValue", { score: sim.averageScore.toFixed(0) })}
                                   </Badge>
                                 </a>
                               ) : (
                                 <Badge variant="outline" className="text-xs bg-cyan-50 text-cyan-700 border-cyan-200 flex items-center gap-0.5">
                                   <TrendingUp className="w-2.5 h-2.5" />
-                                  {sim.averageScore.toFixed(0)}점
+                                  {t("myPage.scoreValue", { score: sim.averageScore.toFixed(0) })}
                                 </Badge>
                               )
                             )}
@@ -1399,13 +1420,13 @@ function ScenarioRunDetails({
                                 <a href={`/feedback/${personaRun.id}#simulation-incidents`}>
                                   <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200 flex items-center gap-0.5 cursor-pointer hover:bg-orange-100 transition-colors">
                                     <Zap className="w-2.5 h-2.5" />
-                                    사건 {sim.totalIncidents}건
+                                    {t("myPage.incidentCount", { count: sim.totalIncidents })}
                                   </Badge>
                                 </a>
                               ) : (
                                 <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200 flex items-center gap-0.5">
                                   <Zap className="w-2.5 h-2.5" />
-                                  사건 {sim.totalIncidents}건
+                                  {t("myPage.incidentCount", { count: sim.totalIncidents })}
                                 </Badge>
                               )
                             )}
@@ -1419,7 +1440,7 @@ function ScenarioRunDetails({
                       <div className="flex items-center gap-1">
                         <Star className="w-4 h-4 text-yellow-500" />
                         <span className={`font-semibold text-sm ${personaRun.score >= 80 ? 'text-green-600' : personaRun.score >= 60 ? 'text-yellow-600' : 'text-red-600'}`}>
-                          {Number(personaRun.score).toFixed(1)}점
+                          {t("myPage.scoreValue", { score: Number(personaRun.score).toFixed(1) })}
                         </span>
                       </div>
                     )}
@@ -1428,7 +1449,7 @@ function ScenarioRunDetails({
                       size="sm"
                       onClick={() => window.location.href = `/chat/${personaRun.id}`}
                     >
-                      대화 보기
+                      {t("myPage.viewConversation")}
                     </Button>
                     {isCompleted && (
                       <Button
@@ -1436,7 +1457,7 @@ function ScenarioRunDetails({
                         size="sm"
                         onClick={() => window.location.href = `/feedback/${personaRun.id}`}
                       >
-                        피드백 보기
+                        {t("myPage.viewFeedback")}
                       </Button>
                     )}
                   </div>
@@ -1479,7 +1500,7 @@ function ScenarioRunDetails({
                     )}
                     {personaRun && (
                       <Badge variant="outline" className="text-xs">
-                        {personaRun.turnCount}턴
+                        {t("myPage.turnCount", { count: personaRun.turnCount })}
                       </Badge>
                     )}
                     <Badge className={`text-xs ${
@@ -1487,7 +1508,7 @@ function ScenarioRunDetails({
                       isActive ? 'bg-yellow-600' :
                       'bg-gray-400'
                     }`}>
-                      {isCompleted ? '완료' : isActive ? '진행 중' : '시작 전'}
+                      {isCompleted ? t("myPage.completed") : isActive ? t("myPage.inProgress") : t("myPage.notStarted")}
                     </Badge>
                     {(() => {
                       const sim = personaRun ? getSimSummary(personaRun) : null;
@@ -1498,13 +1519,13 @@ function ScenarioRunDetails({
                               <a href={`/feedback/${personaRun.id}#simulation-incidents`}>
                                 <Badge variant="outline" className="text-xs bg-cyan-50 text-cyan-700 border-cyan-200 flex items-center gap-0.5 cursor-pointer hover:bg-cyan-100 transition-colors">
                                   <TrendingUp className="w-2.5 h-2.5" />
-                                  {sim.averageScore.toFixed(0)}점
+                                  {t("myPage.scoreValue", { score: sim.averageScore.toFixed(0) })}
                                 </Badge>
                               </a>
                             ) : (
                               <Badge variant="outline" className="text-xs bg-cyan-50 text-cyan-700 border-cyan-200 flex items-center gap-0.5">
                                 <TrendingUp className="w-2.5 h-2.5" />
-                                {sim.averageScore.toFixed(0)}점
+                                {t("myPage.scoreValue", { score: sim.averageScore.toFixed(0) })}
                               </Badge>
                             )
                           )}
@@ -1513,13 +1534,13 @@ function ScenarioRunDetails({
                               <a href={`/feedback/${personaRun.id}#simulation-incidents`}>
                                 <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200 flex items-center gap-0.5 cursor-pointer hover:bg-orange-100 transition-colors">
                                   <Zap className="w-2.5 h-2.5" />
-                                  사건 {sim.totalIncidents}건
+                                  {t("myPage.incidentCount", { count: sim.totalIncidents })}
                                 </Badge>
                               </a>
                             ) : (
                               <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200 flex items-center gap-0.5">
                                 <Zap className="w-2.5 h-2.5" />
-                                사건 {sim.totalIncidents}건
+                                {t("myPage.incidentCount", { count: sim.totalIncidents })}
                               </Badge>
                             )
                           )}
@@ -1533,7 +1554,7 @@ function ScenarioRunDetails({
                     <div className="flex items-center gap-1">
                       <Star className="w-4 h-4 text-yellow-500" />
                       <span className={`font-semibold text-sm ${personaRun.score >= 80 ? 'text-green-600' : personaRun.score >= 60 ? 'text-yellow-600' : 'text-red-600'}`}>
-                        {Number(personaRun.score).toFixed(1)}점
+                        {t("myPage.scoreValue", { score: Number(personaRun.score).toFixed(1) })}
                       </span>
                     </div>
                   )}
@@ -1544,7 +1565,7 @@ function ScenarioRunDetails({
                       onClick={() => window.location.href = `/home?scenarioId=${scenarioRun.scenarioId}&scenarioRunId=${scenarioRun.id}`}
                       data-testid={`start-persona-${persona.id}`}
                     >
-                      페르소나 선택
+                      {t("myPage.selectPersona")}
                     </Button>
                   ) : isActive ? (
                     <>
@@ -1554,7 +1575,7 @@ function ScenarioRunDetails({
                         onClick={() => window.location.href = `/chat/${personaRun.id}`}
                         data-testid={`view-chat-${personaRun.id}`}
                       >
-                        대화 보기
+                        {t("myPage.viewConversation")}
                       </Button>
                       <Button
                         variant="default"
@@ -1563,7 +1584,7 @@ function ScenarioRunDetails({
                         data-testid={`resume-persona-${personaRun.id}`}
                         className="bg-yellow-600 hover:bg-yellow-700"
                       >
-                        계속하기
+                        {t("myPage.continue")}
                       </Button>
                     </>
                   ) : (
@@ -1574,7 +1595,7 @@ function ScenarioRunDetails({
                         onClick={() => window.location.href = `/chat/${personaRun.id}`}
                         data-testid={`view-chat-${personaRun.id}`}
                       >
-                        대화 보기
+                        {t("myPage.viewConversation")}
                       </Button>
                       <Button
                         variant="default"
@@ -1582,7 +1603,7 @@ function ScenarioRunDetails({
                         onClick={() => window.location.href = `/feedback/${personaRun.id}`}
                         data-testid={`view-feedback-${personaRun.id}`}
                       >
-                        피드백 보기
+                        {t("myPage.viewFeedback")}
                       </Button>
                     </>
                   )}
@@ -1593,7 +1614,7 @@ function ScenarioRunDetails({
           )}
           {!isScenarioDeleted && (!scenario?.personas || scenario.personas.length === 0) && (
             <div className="text-center py-4 text-slate-500">
-              시나리오 정보를 불러올 수 없습니다.
+              {t("myPage.scenarioInfoUnavailable")}
             </div>
           )}
         </div>

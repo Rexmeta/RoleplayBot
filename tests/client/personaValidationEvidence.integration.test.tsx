@@ -7,7 +7,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 const fakes = vi.hoisted(() => ({ rooms: [] as any[], api: vi.fn() }));
 vi.mock("../../client/src/lib/queryClient", () => ({ apiRequest: fakes.api }));
 vi.mock("../../client/src/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin" } }) }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "ko" } }) }));
 vi.mock("livekit-client", () => ({
   Track: { Kind: { Video: "video", Audio: "audio" } },
   RoomEvent: { TrackSubscribed: "sub", TrackUnsubscribed: "unsub", AudioPlaybackStatusChanged: "playback", Disconnected: "disconnected" },

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiRequest } from '@/lib/queryClient';
@@ -60,25 +61,26 @@ type Props = {
 
 let catalogRequestSequence = 0;
 
-function displayCatalogName(name: string): string {
-  return name.replace(/\b(Tavus|Anam)\b/gi, '아바타');
+function displayCatalogName(name: string, genericAvatarLabel: string): string {
+  return name.replace(/\b(Tavus|Anam)\b/gi, genericAvatarLabel);
 }
 
-const provisioningLabels: Record<AvatarAsset['status'], string> = {
-  queued: '대기 중',
-  submitting: '제출 중',
-  processing: '처리 중',
-  ready: '준비 완료',
-  failed: '실패',
-  reconciliation_required: '확인 필요',
-  deleting: '삭제 중',
-  deleted: '삭제됨',
+const provisioningTranslationKeys: Record<AvatarAsset['status'], string> = {
+  queued: 'admin.personaAvatar.status.queued',
+  submitting: 'admin.personaAvatar.status.submitting',
+  processing: 'admin.personaAvatar.status.processing',
+  ready: 'admin.personaAvatar.status.ready',
+  failed: 'admin.personaAvatar.status.failed',
+  reconciliation_required: 'admin.personaAvatar.status.reconciliationRequired',
+  deleting: 'admin.personaAvatar.status.deleting',
+  deleted: 'admin.personaAvatar.status.deleted',
 };
 
 function AssetThumbnail({ asset }: { asset: AvatarAsset }) {
+  const { t } = useTranslation();
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const name = displayCatalogName(asset.name);
+  const name = displayCatalogName(asset.name, t('admin.personaAvatar.genericAvatarLabel'));
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
@@ -113,36 +115,37 @@ function AssetThumbnail({ asset }: { asset: AvatarAsset }) {
       {asset.imageAssetId && thumbnailUrl && !unavailable ? (
         <img
           src={thumbnailUrl}
-          alt={`${name} 썸네일`}
+          alt={t("admin.personaAvatar.thumbnailAlt", { name })}
           loading="lazy"
           className="h-full w-full object-cover"
           onError={() => setUnavailable(true)}
         />
       ) : (
-        <div role="img" aria-label={`${name} 미리보기 없음`} className="flex flex-col items-center gap-1 px-1 text-center text-[10px] text-slate-500">
+        <div role="img" aria-label={t("admin.personaAvatar.previewUnavailableFor", { name })} className="flex flex-col items-center gap-1 px-1 text-center text-[10px] text-slate-500">
           <ImageIcon size={22} aria-hidden="true" />
-          <span>{asset.imageAssetId && !unavailable ? '미리보기 불러오는 중' : '미리보기 없음'}</span>
+          <span>{asset.imageAssetId && !unavailable ? t("admin.personaAvatar.loadingPreview") : t("admin.personaAvatar.noPreview")}</span>
         </div>
       )}
     </div>
   );
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.name === 'ZodError') return '서버의 아바타 목록 응답 형식이 올바르지 않습니다. 관리자에게 연결 상태 확인을 요청하세요.';
+function errorMessage(error: unknown, t: (key: string) => string): string {
+  if (error instanceof Error && error.name === 'ZodError') return t('admin.personaAvatar.error.invalidCatalog');
   const message = error instanceof Error ? error.message : '';
   if (/persona_voice_unavailable|VOICE_NOT_AVAILABLE|VOICE_GENDER_CHANGED/.test(message)) {
-    return '선택한 음성이 현재 공급자 목록이나 성별 분류와 일치하지 않습니다. 음성 목록을 새로고침한 뒤 다시 선택해 주세요.';
+    return t('admin.personaAvatar.error.voiceUnavailable');
   }
-  if (/403/.test(message)) return '아바타 목록 조회 권한이 없습니다. assets:read scope가 필요합니다.';
+  if (/403/.test(message)) return t('admin.personaAvatar.error.forbidden');
   if (/서버에 연결할 수 없습니다|Failed to fetch|NetworkError|fetch/i.test(message)) {
-    return '서버에 연결하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
+    return t('admin.personaAvatar.error.network');
   }
-  return message || '아바타 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  return message || t('admin.personaAvatar.error.loadFailed');
 }
 
 export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAvatarChange, videoManagementAllowed = true, activeVideoEnabled = false,
   creationSource, personaId, seedSource = '', seedDraft = null, onSeedDraftChange }: Props) {
+  const { t } = useTranslation();
   const [assets, setAssets] = useState<AvatarAsset[] | null>(null);
   const [stockAvatars, setStockAvatars] = useState<PersonaStockAvatar[] | null>(null);
   const [voiceCatalog, setVoiceCatalog] = useState<AssetResponse['voiceCatalog'] | null>(null);
@@ -212,7 +215,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
       setProjectId(result.projectId);
     } catch (cause) {
       if (!mountedRef.current || requestRef.current !== requestId) return;
-      setError(errorMessage(cause));
+      setError(errorMessage(cause, t));
     } finally {
       if (mountedRef.current && requestRef.current === requestId) setLoading(false);
     }
@@ -272,6 +275,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
     customLiveProviders.includes(asset.providerId)
   );
   const browsedAssets = selectableAssets.filter(asset => browseProvider === 'all' || asset.providerId === browseProvider);
+  const localizedCatalogName = (name: string) => displayCatalogName(name, t('admin.personaAvatar.genericAvatarLabel'));
   const customProviderUnavailable = browseProvider !== 'all' && !customLiveProviders.includes(browseProvider);
 
   const chooseAsset = (assetId: string) => {
@@ -338,15 +342,15 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="persona-avatar-settings-title">
       <div className="mb-4">
-        <h3 id="persona-avatar-settings-title" className="text-base font-bold text-slate-900">아바타 표시 방식</h3>
-        <p className="mt-1 text-sm text-slate-600">페르소나 대화에 사용할 이미지 또는 비디오 구성을 선택합니다.</p>
+        <h3 id="persona-avatar-settings-title" className="text-base font-bold text-slate-900">{t('admin.personaAvatar.displayTitle')}</h3>
+        <p className="mt-1 text-sm text-slate-600">{t('admin.personaAvatar.displayDescription')}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="아바타 표시 방식">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('admin.personaAvatar.modeAccessibility')}>
         {([
-          ['image', '이미지'],
-          ['video', '비디오'],
-          ['live', '라이브 아바타'],
+          ['image', t('admin.personaAvatar.modeImage')],
+          ['video', t('admin.personaAvatar.modeVideo')],
+          ['live', t('admin.personaAvatar.modeLive')],
         ] as const).map(([value, label]) => (
           <button
             key={value}
@@ -365,22 +369,22 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
           </button>
         ))}
       </div>
-      {!videoManagementAllowed && <p className="mt-2 text-xs text-slate-500">비디오 표시 변경은 비디오 관리 권한이 필요합니다.</p>}
+      {!videoManagementAllowed && <p className="mt-2 text-xs text-slate-500">{t('admin.personaAvatar.videoPermission')}</p>}
 
       {mode === 'live' && (
         <div className="mt-4 space-y-4">
           {!liveAvatar && (
             <div role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-              <p className="font-semibold">라이브 아바타 미연결</p>
-              <p className="mt-1">표시 방식만 라이브로 선택하면 대화에서 사용할 수 없습니다. 아래 목록에서 기본 또는 맞춤 아바타를 하나 선택하고 상단 ‘저장’을 누르세요. 새 시나리오 대화부터 적용됩니다.</p>
+              <p className="font-semibold">{t('admin.personaAvatar.liveNotConnectedTitle')}</p>
+              <p className="mt-1">{t('admin.personaAvatar.liveNotConnectedDescription')}</p>
             </div>
           )}
           <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-slate-700">아바타 종류</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="아바타 종류">
+            <legend className="text-sm font-semibold text-slate-700">{t('admin.personaAvatar.avatarKind')}</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('admin.personaAvatar.avatarKind')}>
               {([
-                ['stock', '기본 아바타'],
-                ['custom', '맞춤 아바타'],
+                ['stock', t('admin.personaAvatar.stockAvatar')],
+                ['custom', t('admin.personaAvatar.customAvatar')],
               ] as const).map(([kind, label]) => (
                 <button
                   key={kind}
@@ -401,48 +405,48 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
             </div>
             {(testBusy || creationBusy) && (
               <p className="text-xs text-amber-800" role="status">
-                {testBusy ? '테스트 세션 또는 정리 작업이 진행 중이거나 확인이 필요해 종류와 대상을 잠시 제한합니다.' : '커스텀 생성 작업이 진행 중이거나 결과 확인이 필요해 종류 변경을 잠시 제한합니다.'}
+                {testBusy ? t('admin.personaAvatar.testBusy') : t('admin.personaAvatar.creationBusy')}
               </p>
             )}
           </fieldset>
 
           <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-bold">저장된 설정은 아바타 참조 정보입니다.</p>
+            <p className="font-bold">{t('admin.personaAvatar.savedSettingsTitle')}</p>
             <p className="mt-1 leading-relaxed">
-              실제 대화 사용은 전역 및 시나리오 허용, 서비스 준비 상태, 사용자 동의가 모두 필요합니다. 설정 저장이나 관리자 테스트만으로 대화가 시작되거나 유료 세션이 생성되지는 않습니다.
+              {t('admin.personaAvatar.savedSettingsDescription')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={loadAssets} disabled={loading || testBusy}>
-              {loading ? '목록 조회 중…' : assets === null ? '아바타 목록 조회' : '목록 새로고침'}
+              {loading ? t("admin.personaAvatar.loadingList") : assets === null ? t("admin.personaAvatar.loadList") : t("admin.personaAvatar.refreshList")}
             </Button>
-            {projectId && <span className="text-xs text-slate-500">프로젝트 {projectId}</span>}
+            {projectId && <span className="text-xs text-slate-500">{t('admin.personaAvatar.project', { projectId })}</span>}
           </div>
 
           {loading && (
             <div role="status" className="space-y-2 rounded-md border border-slate-200 p-3">
               <div className="h-3 w-2/5 animate-pulse rounded bg-slate-200" />
               <div className="h-3 w-4/5 animate-pulse rounded bg-slate-100" />
-              <span className="sr-only">아바타 목록을 불러오는 중입니다.</span>
+              <span className="sr-only">{t("admin.personaAvatar.loadingAvatars")}</span>
             </div>
           )}
           {error && (
             <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               <p>{error}</p>
               <Button type="button" variant="link" className="h-auto p-0 text-red-800" onClick={loadAssets} disabled={loading}>
-                다시 시도
+                {t('admin.personaAvatar.retry')}
               </Button>
             </div>
           )}
 
           {!loading && !error && stockAvatars !== null && (
             <label className="block max-w-xs text-sm font-medium text-slate-700">
-              아바타 공급자
+              {t('admin.personaAvatar.provider')}
               <select value={browseProvider} disabled={testBusy || creationBusy}
                 onChange={event => setBrowseProvider(event.target.value as typeof browseProvider)}
                 className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm">
-                <option value="all">전체 공급자</option>
+                <option value="all">{t('admin.personaAvatar.allProviders')}</option>
                 <option value="tavus">Tavus</option>
                 <option value="anam">Anam</option>
               </select>
@@ -453,70 +457,70 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <p className="font-semibold text-slate-800">연결된 아바타</p>
+                    <p className="font-semibold text-slate-800">{t('admin.personaAvatar.connectedAvatar')}</p>
                   <p className="mt-1 break-all text-slate-600">
-                    {liveAvatar.kind === 'stock' ? '기본 아바타' : '맞춤 아바타'} · 외부 서비스 연결
+                    {t(liveAvatar.kind === 'stock' ? 'admin.personaAvatar.stockAvatar' : 'admin.personaAvatar.customAvatar')} · {t('admin.personaAvatar.externalConnection')}
                   </p>
                 </div>
                  <Button type="button" variant="link" className="h-auto p-0" disabled={testBusy} onClick={() => { setTestEntry(null); onLiveAvatarChange(null); }}>
-                   아바타 연결 해제
+                   {t('admin.personaAvatar.disconnect')}
                 </Button>
               </div>
             </div>
           )}
 
           {liveAvatar && selectedKind === (liveAvatar.kind === 'stock' ? 'stock' : 'custom') && (
-            <section className="space-y-3 rounded-md border border-indigo-200 bg-indigo-50/50 p-4" aria-label="라이브 대화 음성 모델">
+            <section className="space-y-3 rounded-md border border-indigo-200 bg-indigo-50/50 p-4" aria-label={t('admin.personaAvatar.liveVoiceAria')}>
               <div>
-                <h4 className="text-sm font-semibold text-slate-800">라이브 대화 음성</h4>
+                <h4 className="text-sm font-semibold text-slate-800">{t('admin.personaAvatar.liveVoiceTitle')}</h4>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  선택한 Tavus·Anam 전체 파이프라인이 대화와 음성을 생성합니다. 이 모드에서는 Gemini Live 음성을 함께 실행하지 않습니다.
+                  {t('admin.personaAvatar.liveVoiceDescription')}
                 </p>
               </div>
               {!voiceCatalog ? (
-                <p className="text-xs text-slate-600">음성 목록은 아바타 목록 조회 후 표시됩니다.</p>
+                <p className="text-xs text-slate-600">{t("admin.personaAvatar.voicesAppearAfterLoading")}</p>
               ) : selectedVoiceProvider?.status !== 'available' ? (
                 <p className="text-xs text-amber-900" role="status">
-                  {liveAvatar.providerId === 'anam' ? 'Anam' : 'Tavus'} 음성 목록을 현재 확인할 수 없습니다. provider 설정 또는 카탈로그 상태를 확인하세요.
+                  {t('admin.personaAvatar.voiceProviderUnavailable', { provider: liveAvatar.providerId === 'anam' ? 'Anam' : 'Tavus' })}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-medium text-slate-700 sm:col-span-2">
-                    음성 이름 검색
+                    {t('admin.personaAvatar.voiceSearch')}
                     <input type="search" value={voiceSearch} onChange={event => setVoiceSearch(event.target.value)}
                       className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm" />
                   </label>
                   <label className="text-xs font-medium text-slate-700">
-                    음성 성별
+                    {t('admin.personaAvatar.voiceGender')}
                     <select
-                      aria-label="음성 성별"
+                      aria-label={t('admin.personaAvatar.voiceGender')}
                       value={voiceGenderFilter}
                       disabled={testBusy || creationBusy}
                       onChange={event => setVoiceGenderFilter(event.target.value as typeof voiceGenderFilter)}
                       className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
                     >
-                      <option value="all">전체 성별</option>
-                      <option value="male">남성</option>
-                      <option value="female">여성</option>
-                      <option value="neutral">중립</option>
+                      <option value="all">{t('admin.personaAvatar.allGenders')}</option>
+                      <option value="male">{t('admin.personaManager.male')}</option>
+                      <option value="female">{t('admin.personaManager.female')}</option>
+                      <option value="neutral">{t('admin.personaManager.emotions.neutral')}</option>
                     </select>
                   </label>
                   <label className="text-xs font-medium text-slate-700">
-                    음성 모델
+                    {t('admin.personaAvatar.voiceModel')}
                     <select
-                      aria-label="음성 모델"
+                      aria-label={t('admin.personaAvatar.voiceModel')}
                       value={selectedVoice?.voiceId ?? ''}
                       disabled={testBusy || creationBusy}
                       onChange={event => chooseVoice(event.target.value)}
                       className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
                     >
-                      <option value="">공급자 기본 음성 사용</option>
+                      <option value="">{t('admin.personaAvatar.defaultVoice')}</option>
                       {selectedVoice && !selectableVoices.some(voice => voice.id === selectedVoice.voiceId) && (
-                        <option value={selectedVoice.voiceId}>{selectedVoiceEntry?.name ?? '저장한 음성'} · 현재 선택</option>
+                        <option value={selectedVoice.voiceId}>{selectedVoiceEntry?.name ?? t('admin.personaAvatar.savedVoice')} · {t('admin.personaAvatar.currentSelection')}</option>
                       )}
                       {selectableVoices.map(voice => (
                         <option key={`${voice.providerId}:${voice.id}`} value={voice.id}>
-                          {voice.name}{voice.genderSource === 'admin' ? ' · 관리자 분류' : ''}
+                          {voice.name}{voice.genderSource === 'admin' ? ` · ${t('admin.personaAvatar.adminClassified')}` : ''}
                         </option>
                       ))}
                     </select>
@@ -525,97 +529,100 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
               )}
               {selectedVoice && !selectedVoiceEntry && voiceCatalog && voiceNextOffset === null && (
                 <p className="text-xs text-amber-900" role="alert">
-                  저장된 음성이 현재 목록에서 확인되지 않습니다. 자동으로 다른 음성을 고르지 않았습니다. 목록을 새로고침한 뒤 다시 선택하세요.
+                  {t('admin.personaAvatar.savedVoiceMissing')}
                 </p>
               )}
               {selectedVoiceEntry && (
                 <p className="text-xs text-slate-600" role="status">
-                  선택됨: {selectedVoiceEntry.name} · {selectedVoiceEntry.genderSource === 'admin' ? '관리자 지정 성별' : '제공자 성별 정보'}
+                  {t('admin.personaAvatar.selectedVoice', {
+                    name: selectedVoiceEntry.name,
+                    genderSource: t(selectedVoiceEntry.genderSource === 'admin' ? 'admin.personaAvatar.adminGenderSource' : 'admin.personaAvatar.providerGenderSource'),
+                  })}
                 </p>
               )}
               {selectedVoiceProvider?.status === 'available' && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                  <span role="status">{voiceSearch ? `검색 결과 ${selectableVoices.length}개` : `불러온 선택 가능 음성 ${providerVoices.length}개`}</span>
+                  <span role="status">{voiceSearch
+                    ? t('admin.personaAvatar.searchResults', { count: selectableVoices.length })
+                    : t('admin.personaAvatar.loadedVoices', { count: providerVoices.length })}</span>
                   {voiceNextOffset !== null && <Button type="button" size="sm" variant="outline"
                     disabled={loading || loadingVoices || testBusy || creationBusy} onClick={() => void loadRemainingVoices()}>
-                    {loadingVoices ? '나머지 음성 불러오는 중…' : '나머지 음성 불러오기'}
+                    {loadingVoices ? t("admin.personaAvatar.loadingMoreVoices") : t("admin.personaAvatar.loadMoreVoices")}
                   </Button>}
                 </div>
               )}
-              {voiceLoadError && <p className="text-xs text-amber-900" role="alert">음성 목록 일부를 불러오지 못했습니다. 이미 불러온 음성은 계속 선택할 수 있습니다.</p>}
+              {voiceLoadError && <p className="text-xs text-amber-900" role="alert">{t('admin.personaAvatar.voiceLoadError')}</p>}
             </section>
           )}
 
           {selectedKind === 'stock' && liveAvatar?.kind === 'stock' && selectedStock && (
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
-              <p className="font-semibold text-slate-800">선택한 기본 아바타</p>
-               <p className="mt-1 text-slate-600">{displayCatalogName(selectedStock.name)} · {isSelectableStockAvatar(selectedStock) ? '선택 가능' : '현재 선택 불가'}</p>
+              <p className="font-semibold text-slate-800">{t('admin.personaAvatar.selectedStockAvatar')}</p>
+               <p className="mt-1 text-slate-600">{localizedCatalogName(selectedStock.name)} · {t(isSelectableStockAvatar(selectedStock) ? 'admin.personaAvatar.selectable' : 'admin.personaAvatar.notSelectable')}</p>
             </div>
           )}
           {selectedKind === 'stock' && liveAvatar?.kind === 'stock' && selectedMissing && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              새로 조회한 목록에서 저장된 기본 아바타를 찾지 못했습니다. 다른 아바타로 자동 변경하지 않았습니다.
+              {t('admin.personaAvatar.stockAvatarMissing')}
             </p>
           )}
 
           {selectedKind === 'stock' && stockAvatars !== null && !loading && !error && (
             <div className="space-y-2">
               <div className="rounded-md border border-indigo-200 bg-indigo-50 p-3 text-xs leading-relaxed text-indigo-900" role="note">
-                읽기 전용 카탈로그입니다. 목록은 연결된 서비스 계정에서 현재 구성·제공하는 기본 아바타를 그대로 보여 주며, 요금제에 따라 개수가 달라질 수 있습니다.
+                {t('admin.personaAvatar.readOnlyCatalog')}
               </div>
-              <p className="text-sm font-semibold text-slate-700">기본 아바타</p>
+              <p className="text-sm font-semibold text-slate-700">{t('admin.personaAvatar.stockCatalogTitle')}</p>
               <StockAvatarGallery
                 avatars={browseProvider === 'all' ? stockAvatars : stockAvatars.filter(avatar => avatar.providerId === browseProvider)}
                 selectedId={selectedStock ? stockAvatarId : null}
                 selectedProviderId={selectedStock ? liveAvatar?.providerId ?? null : null}
                 disabled={testBusy}
                 onSelect={chooseStock}
-                displayName={displayCatalogName}
+                displayName={localizedCatalogName}
               />
-              <p className="text-xs text-slate-500">선택한 아바타는 페르소나를 저장하면 반영됩니다. 아바타 실행과 세션 관리는 라우터가 처리합니다.</p>
+              <p className="text-xs text-slate-500">{t('admin.personaAvatar.stockSaveNote')}</p>
             </div>
           )}
 
           {selectedKind === 'custom' && liveAvatar?.kind !== 'stock' && selectedAsset && (
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
-              <p className="font-semibold text-slate-800">선택한 커스텀 아바타</p>
+              <p className="font-semibold text-slate-800">{t('admin.personaAvatar.selectedCustomAvatar')}</p>
               <p className="mt-1 text-slate-600">
-                라우터 자산 상태: {provisioningLabels[selectedAsset.status]}
+                {t('admin.personaAvatar.routerStatus', { status: t(provisioningTranslationKeys[selectedAsset.status]) })}
               </p>
               {!selectableAssets.some(asset => asset.id === selectedAsset.id) && (
-                <p className="mt-1 text-amber-800">이 자산은 현재 선택 조건을 충족하지 않습니다. 연결은 유지했으며 다른 자산으로 자동 변경하지 않았습니다.</p>
+                <p className="mt-1 text-amber-800">{t('admin.personaAvatar.customAssetNotSelectable')}</p>
               )}
             </div>
           )}
           {selectedKind === 'custom' && liveAvatar?.kind !== 'stock' && selectedMissing && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              새로 조회한 목록에서 저장된 자산을 찾지 못했습니다. 삭제·실패·목록 접근 불가일 수 있습니다. 다른 자산으로 자동 변경하지 않았습니다.
+              {t('admin.personaAvatar.customAssetMissing')}
             </p>
           )}
 
           {selectedKind === 'custom' && assets !== null && browseProvider === 'all' && !customLiveProviders.includes('anam') && (
             <p role="note" className="text-xs text-slate-600">
-              현재 이 라우터는 Anam 기본 아바타만 라이브로 연결할 수 있습니다.
+              {t('admin.personaAvatar.anamStockOnly')}
             </p>
           )}
           {selectedKind === 'custom' && assets !== null && !loading && !error && (
             customProviderUnavailable ? (
               <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                현재 라우터에서 {browseProvider === 'anam' ? 'Anam' : 'Tavus'} 맞춤 아바타를 지원하지 않습니다. 기본 아바타를 선택하거나 다른 공급자를 확인하세요.
+                {t('admin.personaAvatar.providerCustomUnsupported', { provider: browseProvider === 'anam' ? 'Anam' : 'Tavus' })}
               </p>
             ) : browsedAssets.length === 0 ? (
               <div className="rounded-md border border-dashed border-slate-300 p-4 text-sm text-slate-600">
-                선택할 수 있는 프로젝트 커스텀 아바타가 없습니다. 준비 완료·재사용 가능 자산만 표시합니다.
-                Studio 개인 자산과 프로젝트 API 키 자산은 자동 공유되지 않습니다.
-                기본 아바타 중 일부는 커스텀 자산 목록에 포함되지 않으며 별도의 관리자 라이브 테스트에서 확인할 수 있습니다.
+                {t('admin.personaAvatar.noCustomAssets')}
               </div>
             ) : (
               <div className="space-y-2">
                 {seedFlow ? (
-                  <div className="space-y-2" aria-label="프로젝트 커스텀 아바타 카탈로그">
-                    <p className="text-sm font-semibold text-slate-700">프로젝트 커스텀 아바타</p>
+                  <div className="space-y-2" aria-label={t('admin.personaAvatar.projectCustomCatalog')}>
+                    <p className="text-sm font-semibold text-slate-700">{t('admin.personaAvatar.projectCustomAvatar')}</p>
                     <p className="text-xs leading-relaxed text-slate-600">
-                      완성된 자산은 시드 준비와 별개로 페르소나 편집 초안에 연결됩니다. 페르소나를 저장해야 변경이 반영되며, 목록 조회는 읽기 전용이라 생성·재생 요청을 보내지 않습니다.
+                      {t('admin.personaAvatar.projectCustomDescription')}
                     </p>
                     {browsedAssets.map(asset => {
                       const selected = customAssetId === asset.id;
@@ -623,24 +630,24 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
                         <div key={asset.id} className={`flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between ${selected ? 'border-indigo-400 bg-indigo-50/60' : 'border-slate-200 bg-white'}`}>
                           <AssetThumbnail asset={asset} />
                           <div className="min-w-0 flex-1">
-                            <p className="break-words text-sm font-semibold text-slate-800">{displayCatalogName(asset.name)}</p>
-                            <p className="mt-1 break-all font-mono text-xs text-slate-500">자산 ID · {asset.id}</p>
-                            <p className="mt-1 text-xs text-slate-600">라우터 상태: {provisioningLabels[asset.status]}</p>
-                            {selected && <p className="mt-1 text-xs font-semibold text-indigo-800">현재 페르소나 초안에 연결됨 · 저장 후 반영</p>}
+                            <p className="break-words text-sm font-semibold text-slate-800">{localizedCatalogName(asset.name)}</p>
+                            <p className="mt-1 break-all font-mono text-xs text-slate-500">{t('admin.personaAvatar.assetId', { assetId: asset.id })}</p>
+                            <p className="mt-1 text-xs text-slate-600">{t('admin.personaAvatar.routerState', { status: t(provisioningTranslationKeys[asset.status]) })}</p>
+                            {selected && <p className="mt-1 text-xs font-semibold text-indigo-800">{t('admin.personaAvatar.draftLinked')}</p>}
                           </div>
                           <Button type="button" size="sm" variant={selected ? 'default' : 'outline'} disabled={testBusy} onClick={() => chooseAsset(asset.id)}>
-                            {selected ? '선택됨' : '이 자산 선택'}
+                            {t(selected ? 'admin.personaAvatar.selected' : 'admin.personaAvatar.selectAsset')}
                           </Button>
                         </div>
                       );
                     })}
                     <p className="text-xs leading-relaxed text-slate-500">
-                      기존 선택은 새로고침이나 조회 오류 시에도 자동으로 바뀌지 않습니다.
+                      {t('admin.personaAvatar.selectionPreserved')}
                     </p>
                   </div>
                 ) : (
                   <>
-                    <label htmlFor="live-avatar-asset" className="text-sm font-semibold text-slate-700">연결할 커스텀 자산</label>
+                    <label htmlFor="live-avatar-asset" className="text-sm font-semibold text-slate-700">{t('admin.personaAvatar.connectCustomAsset')}</label>
                     <select
                       id="live-avatar-asset"
                       value={selectedAsset ? customAssetId ?? '' : ''}
@@ -648,18 +655,17 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
                       onChange={event => chooseAsset(event.target.value)}
                       className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
-                      <option value="">자산 선택</option>
+                      <option value="">{t('admin.personaAvatar.selectAssetPlaceholder')}</option>
                       {browsedAssets.map(asset => (
                           <option key={asset.id} value={asset.id}>
-                            {displayCatalogName(asset.name)} · 외부 서비스 · {provisioningLabels[asset.status]}
+                            {localizedCatalogName(asset.name)} · {t('admin.personaAvatar.externalService')} · {t(provisioningTranslationKeys[asset.status])}
                           </option>
                       ))}
                     </select>
                   </>
                 )}
                 <p className="text-xs leading-relaxed text-slate-500">
-                  선택 조건: 준비 완료, 재사용 가능, 서비스 아바타 ID 보유. 이미지가 연결된 자산은 프로젝트 보안 경로로 미리보기를 불러옵니다.
-                  아바타 상태는 라우터가 반환한 내용을 표시합니다.
+                  {t('admin.personaAvatar.selectionCriteria')}
                 </p>
               </div>
             )
@@ -670,9 +676,9 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
               <>
                 {liveAvatar && liveAvatar.kind !== 'stock' && !liveAvatar.seedImageAssetId && !seedPanelOpen ? (
                   <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-sm font-semibold text-slate-800">기본 이미지 시드와 독립된 자산</p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">선택한 프로젝트 자산은 시드 초안과 별도로 연결되어 있습니다. 필요할 때만 시드 준비 상태를 열어 확인할 수 있습니다.</p>
-                    <Button type="button" size="sm" variant="outline" className="mt-3" disabled={testBusy} onClick={() => setSeedPanelOpen(true)}>시드 준비 열기</Button>
+                    <p className="text-sm font-semibold text-slate-800">{t('admin.personaAvatar.seedIndependentAsset')}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('admin.personaAvatar.seedIndependentDescription')}</p>
+                    <Button type="button" size="sm" variant="outline" className="mt-3" disabled={testBusy} onClick={() => setSeedPanelOpen(true)}>{t('admin.personaAvatar.openSeedSetup')}</Button>
                   </div>
                 ) : !testBusy && !testEntry ? (
                   <PersonaSeedLivePanel
@@ -685,12 +691,12 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
             <section className="rounded-md border border-slate-200 bg-white p-3" aria-labelledby="persona-create-disclosure">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 id="persona-create-disclosure" className="text-sm font-semibold text-slate-800">새 커스텀 아바타가 필요한가요?</h4>
-                  <p className="mt-1 text-xs text-slate-600">생성 양식은 직접 열고, 확인 항목을 모두 완료한 경우에만 제출됩니다.</p>
+                  <h4 id="persona-create-disclosure" className="text-sm font-semibold text-slate-800">{t('admin.personaAvatar.needCustomAvatar')}</h4>
+                  <p className="mt-1 text-xs text-slate-600">{t('admin.personaAvatar.creationFormDescription')}</p>
                 </div>
                 <Button type="button" size="sm" variant="outline" disabled={creationBusy} aria-expanded={creationOpen}
                   onClick={() => setCreationOpen(open => !open)}>
-                  {creationOpen ? '생성 양식 닫기' : '생성 양식 열기'}
+                  {t(creationOpen ? 'admin.personaAvatar.closeCreationForm' : 'admin.personaAvatar.openCreationForm')}
                 </Button>
               </div>
               <div className={creationOpen ? 'mt-3' : ''} hidden={!creationOpen} aria-hidden={!creationOpen}>
@@ -700,24 +706,24 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
           )}
           {liveAvatar && selectedKind === (liveAvatar.kind === 'stock' ? 'stock' : 'custom') && <div className="space-y-2">
             <p className="rounded-md border border-indigo-200 bg-indigo-50 p-3 text-xs leading-relaxed text-indigo-950">
-              선택한 아바타를 라우터에 연결합니다. 실행과 세션 관리는 라우터가 처리하며, 페르소나 변경 사항은 별도로 저장해야 반영됩니다.
+              {t('admin.personaAvatar.routerConnectionNote')}
             </p>
             {hasSelectedTest ? (
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" disabled={testBusy || creationBusy}
                   aria-expanded={testEntry === 'voice'} onClick={() => setTestEntry(open => open === 'voice' ? null : 'voice')}>
-                  {testEntry === 'voice' ? '음성 선택 테스트 닫기' : '음성 선택 테스트'}
+                  {t(testEntry === 'voice' ? 'admin.personaAvatar.closeVoiceTest' : 'admin.personaAvatar.voiceTest')}
                 </Button>
                 <Button type="button" variant="outline" disabled={testBusy || creationBusy}
                   aria-expanded={testEntry === 'basic'} onClick={() => setTestEntry(open => open === 'basic' ? null : 'basic')}>
-                  {testEntry === 'basic' ? '선택 아바타 테스트 닫기' : '선택 아바타 테스트'}
+                  {t(testEntry === 'basic' ? 'admin.personaAvatar.closeAvatarTest' : 'admin.personaAvatar.avatarTest')}
                 </Button>
               </div>
             ) : (
               <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 {liveAvatar.kind !== 'stock'
-                  ? '선택한 외부 서비스 아바타는 이 관리자 재생 테스트에서 지원되지 않습니다.'
-                  : '선택한 기본 아바타는 이 관리자 테스트에서 지원되지 않습니다. 현재 일부 기본 아바타만 테스트할 수 있습니다.'}
+                  ? t('admin.personaAvatar.externalAvatarTestUnsupported')
+                  : t('admin.personaAvatar.stockAvatarTestUnsupported')}
               </p>
             )}
             {(testEntry === 'voice' || (testEntry === 'basic' && selectedAnam && Boolean(selectedVoice))) && hasSelectedTest && (
@@ -726,7 +732,7 @@ export function PersonaAvatarSettings({ mode, liveAvatar, onModeChange, onLiveAv
                 initialVoice={selectedVoice} initialVoiceName={selectedVoiceEntry?.name} onActivityChange={setTestBusy} />
             )}
             {testEntry === 'basic' && liveAvatar.kind !== 'stock' && selectedTavusCustom && (
-                <PersonaAvatarValidationPanel key={liveAvatar.assetId} assetId={liveAvatar.assetId} assetName={displayCatalogName(selectedAsset?.name ?? '저장된 커스텀 자산')} onReported={() => void loadAssets()} onActivityChange={setTestBusy} />
+                <PersonaAvatarValidationPanel key={liveAvatar.assetId} assetId={liveAvatar.assetId} assetName={localizedCatalogName(selectedAsset?.name ?? t('admin.personaAvatar.savedCustomAsset'))} onReported={() => void loadAssets()} onActivityChange={setTestBusy} />
             )}
             {testEntry === 'basic' && selectedLucy && <LiveAvatarTestPanel onActivityChange={setTestBusy} />}
             {testEntry === 'basic' && selectedAnam && !selectedVoice && <AnamAvatarTestPanel onActivityChange={setTestBusy} />}

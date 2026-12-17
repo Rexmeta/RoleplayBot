@@ -8,8 +8,10 @@ const state = vi.hoisted(() => ({ pending: false, role: "admin", fail: false, tr
 const empty: unknown[] = [];
 const treeValues: Record<string, unknown> = {
   "/api/public/companies": [{ id: "company-1", name: "운영 회사", code: "ORG" }],
+  "/api/system-admin/companies": [{ id: "company-1", name: "운영 회사", code: "ORG", isActive: true }],
   "/api/admin/organizations": [{ id: "org-1", name: "운영 조직", code: "TEAM", description: "기존 설명", companyId: "company-1", isActive: true, company: { id: "company-1", name: "운영 회사", code: "ORG" } }],
-  "/api/admin/categories": [{ id: "category-1", name: "기존 카테고리", description: "설명", order: 3, organizationId: "org-1" }],
+  "/api/system-admin/organizations": [{ id: "org-1", name: "운영 조직", code: "TEAM", description: "기존 설명", companyId: "company-1", isActive: true }],
+  "/api/admin/categories": [{ id: "category-1", name: "기존 카테고리", description: "설명", order: 3, organizationId: "org-1", isActive: true }],
 };
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, fallback?: unknown) => typeof fallback === "string" ? fallback : key }),
@@ -30,7 +32,7 @@ vi.mock("@tanstack/react-query", () => ({
       try {
         if (state.fail) throw new Error("저장 실패");
         const result = await options.mutationFn(value);
-        await options.onSuccess?.(result);
+        await options.onSuccess?.(result, value);
       } catch (error) { options.onError?.(error); }
     },
   }),
@@ -94,6 +96,26 @@ it("creates a company through the shared hierarchy editor without changing the A
   await user.type(name, "테스트 회사");
   fireEvent.submit(form());
   await waitFor(() => expect(api).toHaveBeenCalledWith("POST", "/api/system-admin/companies", expect.objectContaining({ name: "테스트 회사" })));
+});
+
+it("toggles active status for companies, organizations, and categories from the hierarchy", async () => {
+  state.tree = true;
+  const user = userEvent.setup();
+  render(<HierarchyTreeManager />);
+
+  expect(screen.getByRole("switch", { name: "운영 회사 활성" }).textContent).toBe("활성");
+  await user.click(screen.getByTestId("toggle-company-active-company-1"));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/system-admin/companies/company-1", { isActive: false }));
+
+  await user.click(screen.getByRole("button", { name: /운영 회사/ }));
+  expect(screen.getByRole("switch", { name: "운영 조직 활성" }).textContent).toBe("활성");
+  await user.click(screen.getByTestId("toggle-organization-active-org-1"));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/system-admin/organizations/org-1", { isActive: false }));
+
+  await user.click(screen.getByRole("button", { name: /운영 조직/ }));
+  expect(screen.getByRole("switch", { name: "기존 카테고리 활성" }).textContent).toBe("활성");
+  await user.click(screen.getByTestId("toggle-category-active-category-1"));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/admin/categories/category-1", { isActive: false }));
 });
 
 it("retains difficulty behavior and constraints while changing the definition", async () => {

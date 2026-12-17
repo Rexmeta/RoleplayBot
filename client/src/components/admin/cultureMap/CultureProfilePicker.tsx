@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, ChevronsUpDown, RotateCcw } from "lucide-react";
 import type { CultureProfile } from "@shared/cultureMap";
 import { matchesCultureProfile } from "@shared/cultureComparison";
@@ -36,6 +37,7 @@ function profileSecondary(profile: CultureProfile) {
 }
 
 export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled, id }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [sourceType, setSourceType] = useState<ProfileSourceType>("all");
@@ -71,7 +73,7 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label="문화 프로필 선택"
+          aria-label={t("cultureMap.picker.selectAria")}
           disabled={disabled}
           className="mt-1 h-auto min-h-10 w-full justify-between gap-3 bg-white px-3 py-2 text-left font-normal"
         >
@@ -85,7 +87,7 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
                 {profileSecondary(selected) && <span className="block truncate text-xs text-slate-500">{profileSecondary(selected)}</span>}
               </>
             ) : (
-              <span className="text-sm text-slate-500">프로필 선택</span>
+              <span className="text-sm text-slate-500">{t("cultureMap.picker.select")}</span>
             )}
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
@@ -102,57 +104,57 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
             autoFocus
             value={search}
             onValueChange={setSearch}
-            placeholder="이름, 국가, 지역 검색"
-            aria-label="프로필 검색"
+            placeholder={t("cultureMap.picker.searchPlaceholder")}
+            aria-label={t("cultureMap.picker.searchAria")}
           />
           <div className="grid grid-cols-2 gap-2 border-b border-slate-200 bg-slate-50 p-3">
             <label className="col-span-2 min-w-0 text-[11px] font-medium text-slate-600">
-              프로필 유형
+              {t("cultureMap.filters.type")}
               <select
                 value={sourceType}
                 onChange={(event) => setSourceType(event.target.value as ProfileSourceType)}
                 onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}
                 className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                aria-label="프로필 유형 필터"
+                aria-label={t("cultureMap.picker.typeFilterAria")}
               >
-                <option value="all">모든 유형</option>
-                <option value="country">국가 기준</option>
-                <option value="company">기업 추정</option>
-                <option value="custom">사용자 정의</option>
+                <option value="all">{t("cultureMap.filters.allTypes")}</option>
+                <option value="country">{t("cultureMap.types.country")}</option>
+                <option value="company">{t("cultureMap.types.company")}</option>
+                <option value="custom">{t("cultureMap.types.custom")}</option>
               </select>
             </label>
             <label className="min-w-0 text-[11px] font-medium text-slate-600">
-              지역
+              {t("cultureMap.filters.region")}
               <select
                 value={region}
                 onChange={(event) => setRegion(event.target.value)}
                 onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}
                 className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                aria-label="지역 필터"
+                aria-label={t("cultureMap.picker.regionFilterAria")}
               >
-                <option value="all">모든 지역</option>
+                <option value="all">{t("cultureMap.filters.allRegions")}</option>
                 {regions.map((value) => <option key={value} value={value}>{value}</option>)}
-                <option value="__unspecified__">지역 미지정</option>
+                <option value="__unspecified__">{t("cultureMap.filters.unspecifiedRegion")}</option>
               </select>
             </label>
             <label className="min-w-0 text-[11px] font-medium text-slate-600">
-              출처 신뢰도
+              {t("cultureMap.filters.confidence")}
               <select
                 value={confidence}
                 onChange={(event) => setConfidence(event.target.value)}
                 onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}
                 className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                aria-label="출처 신뢰도 필터"
+                aria-label={t("cultureMap.picker.confidenceFilterAria")}
               >
-                <option value="all">모든 신뢰도</option>
-                <option value="low">낮음</option>
-                <option value="medium">중간</option>
-                <option value="high">높음</option>
-                <option value="unspecified">미지정</option>
+                <option value="all">{t("cultureMap.filters.allConfidence")}</option>
+                <option value="low">{t("cultureMap.confidence.low")}</option>
+                <option value="medium">{t("cultureMap.confidence.medium")}</option>
+                <option value="high">{t("cultureMap.confidence.high")}</option>
+                <option value="unspecified">{t("cultureMap.confidence.unspecified")}</option>
               </select>
             </label>
             <p className="col-span-2 text-[11px] leading-relaxed text-slate-500">
-              신뢰도는 원본 자료의 자체 표기이며, 복제·수정 프로필의 검증을 뜻하지 않습니다.
+              {t("cultureMap.picker.confidenceNotice")}
             </p>
             {hasFilters && (
               <Button
@@ -163,13 +165,13 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
                 className="col-span-2 h-7 justify-start px-1 text-xs text-teal-800"
               >
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                필터 초기화
+                {t("cultureMap.picker.resetFilters")}
               </Button>
             )}
           </div>
           <CommandList className="min-h-0 max-h-[min(15rem,calc(100dvh-16rem))] p-1">
             <CommandEmpty className="px-4 py-6 text-xs text-slate-500">
-              {profiles.length ? "조건에 맞는 프로필이 없습니다." : "사용 가능한 문화 프로필이 없습니다."}
+              {profiles.length ? t("cultureMap.picker.noMatches") : t("cultureMap.picker.noAvailableProfiles")}
             </CommandEmpty>
             {filtered.map((profile) => (
               <CommandItem

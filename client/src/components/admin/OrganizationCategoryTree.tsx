@@ -364,11 +364,11 @@ export function OrganizationCategoryTree() {
             testId="org-tree-filter-bar"
             search={treeSearch}
             onSearchChange={setTreeSearch}
-            searchPlaceholder="조직명, 코드, 설명 또는 하위 카테고리 검색..."
+            searchPlaceholder={t('orgCategoryTree.searchPlaceholder')}
             totalCount={organizations.length}
             filteredCount={filteredOrganizations.length}
-            unitLabel="개 조직"
-            extraSummary={<span>전체 카테고리 <strong className="font-semibold text-slate-800">{categories.length}</strong>개</span>}
+            unitLabel={t('orgCategoryTree.unitLabel')}
+            extraSummary={<span>{t('orgCategoryTree.totalCategories', { count: categories.length })}</span>}
             filters={[
               ...(isAdmin && companies.length > 0
                 ? [{
@@ -409,7 +409,7 @@ export function OrganizationCategoryTree() {
           </div>
         ) : filteredOrganizations.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center">
-            <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 조직·카테고리가 없습니다.</p>
+            <p className="text-sm font-medium text-slate-700">{t('orgCategoryTree.noMatches')}</p>
             <Button
               type="button"
               variant="outline"
@@ -584,11 +584,11 @@ export function OrganizationCategoryTree() {
                 </Select>
               </Field>
             ) : isAdmin && dialogMode === 'edit-org' && selectedOrganization ? (
-              <Field label={t('orgCategoryTree.form.company', '회사')} htmlFor="org-tree-company-readonly" hint="조직의 회사는 변경할 수 없습니다.">
+          <Field label={t('orgCategoryTree.form.company', '회사')} htmlFor="org-tree-company-readonly" hint={t('orgCategoryTree.form.companyReadOnly', '조직의 회사는 변경할 수 없습니다.')}>
                 <Input id="org-tree-company-readonly" value={selectedOrganization.company?.name || ''} readOnly className="bg-slate-100" data-testid="input-org-company-readonly" />
               </Field>
             ) : (
-              <p className="text-sm text-slate-600">담당 회사에 생성됩니다. 소속 회사는 운영자 권한 범위로 정해집니다.</p>
+              <p className="text-sm text-slate-600">{t('orgCategoryTree.form.operatorCompanyHint', '담당 회사에 생성됩니다. 소속 회사는 운영자 권한 범위로 정해집니다.')}</p>
             )}
           </EditorGroup>
         </ContentEditorRegion>
@@ -646,14 +646,14 @@ export function OrganizationCategoryTree() {
       >
         <ContentEditorRegion sections="placement">
           <EditorGroup title={t('orgCategoryTree.form.parentOrg', '상위 조직')}>
-            <Field label={t('orgCategoryTree.form.parentOrg', '상위 조직')} htmlFor="category-parent-org" hint="상위 조직은 이 화면에서 바꿀 수 없습니다.">
+            <Field label={t('orgCategoryTree.form.parentOrg', '상위 조직')} htmlFor="category-parent-org" hint={t('orgCategoryTree.form.parentOrgHint', '상위 조직은 이 화면에서 바꿀 수 없습니다.')}>
               <Input
                 id="category-parent-org"
                 readOnly
                 className="bg-slate-100"
                 value={dialogMode === 'create-category'
                   ? selectedOrganization?.name || ''
-                  : selectedCategory?.organization?.name || '미할당'}
+                  : selectedCategory?.organization?.name || t('hierarchy.unassigned', '미할당')}
                 data-testid="input-category-parent-org"
               />
             </Field>
@@ -683,7 +683,7 @@ export function OrganizationCategoryTree() {
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="display">
-          <EditorGroup title={t('orgCategoryTree.form.order', '정렬 순서')} description="숫자가 작을수록 목록 앞쪽에 표시됩니다.">
+          <EditorGroup title={t('orgCategoryTree.form.order', '정렬 순서')} description={t('orgCategoryTree.form.orderDescription', '숫자가 작을수록 목록 앞쪽에 표시됩니다.')}>
             <Field label={t('orgCategoryTree.form.order', '정렬 순서')} htmlFor="category-order" optional>
               <Input
                 id="category-order"

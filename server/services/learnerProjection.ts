@@ -20,7 +20,7 @@ export function learnerScenario(s: Row) {
     ...pick(s, ['id','title','description','difficulty','estimatedTime','skills','categoryId','image','thumbnail',
       'introVideoUrl','introVideoMode','objectiveType','objectives','isDemo','isPublic','isExternalPublic',
       'storeListed','storePriceUsd','storePackId','targetDurationMinutes','targetTurns','minValidTurns',
-      'sourceLocale','useVideoAvatar','personaSwitchMode','_translated','_translationLocale','_runtimeSnapshotBound']),
+      'sourceLocale','useVideoAvatar','personaSwitchMode','inactiveOrganizationName','_translated','_translationLocale','_runtimeSnapshotBound']),
     context: context ? {
       ...pick(context, ['situation','timeline','stakes','playerRoleText']),
       playerRole: typeof context.playerRole === 'string' ? context.playerRole :

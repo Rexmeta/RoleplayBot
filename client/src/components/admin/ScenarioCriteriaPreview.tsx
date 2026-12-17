@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,7 @@ interface CriteriaDetails {
 
 /** Read-only authoring preview; never changes the selected rubric or its weights. */
 export function ScenarioCriteriaPreview({ criteriaSetId }: { criteriaSetId?: string }) {
+  const { t } = useTranslation();
   const query = useQuery<CriteriaDetails>({
     queryKey: ["/api/admin/evaluation-criteria", criteriaSetId],
     enabled: !!criteriaSetId,
@@ -37,7 +39,7 @@ export function ScenarioCriteriaPreview({ criteriaSetId }: { criteriaSetId?: str
   if (!criteriaSetId) return (
     <p className="mt-3 text-xs text-slate-500">기본 기준 사용 시 카테고리에 연결된 평가 기준 또는 시스템 기본 기준이 적용됩니다. 특정 세트를 선택하면 하위 지표를 확인할 수 있습니다.</p>
   );
-  if (query.isLoading) return <p role="status" className="mt-3 text-sm text-slate-500">평가 지표를 불러오는 중입니다…</p>;
+  if (query.isLoading) return <p role="status" className="mt-3 text-sm text-slate-500">{t("admin.evaluationCriteria.loadingDimensions")}</p>;
   if (query.isError) return (
     <div role="alert" className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
       평가 지표를 불러오지 못했습니다. 선택한 세트는 변경되지 않았습니다.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, BarChart3, Plus, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
 import { scenarioOverrideDataSchema, type ScenarioOverrideData } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,6 +45,7 @@ function json(value: unknown) { return JSON.stringify(value ?? {}); }
 function readError(error: unknown) { return error instanceof Error ? error.message : "요청을 완료하지 못했습니다."; }
 
 export function ScenarioOverrideManager() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const { toast } = useToast();
@@ -423,7 +425,7 @@ export function ScenarioOverrideManager() {
                 <div className="flex gap-2"><Input placeholder={`${field.label} 추가`} value={listInputs[field.key] ?? ""} onChange={event => setListInputs(prev => ({ ...prev, [field.key]: event.target.value }))} disabled={!isAdmin || mutationsPending} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addList(field.key); } }} /><Button type="button" variant="outline" onClick={() => addList(field.key)} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />추가</Button></div>
               </CardContent></Card>)}
               <Card><CardHeader><CardTitle className="text-sm">평가 가중치</CardTitle></CardHeader><CardContent className="space-y-3">
-                <p className="text-sm font-medium">선택 시나리오 루브릭: {rubricQuery.data?.name ?? "불러오는 중…"}{rubricQuery.data?.version != null ? ` · v${rubricQuery.data.version}` : ""}</p>
+                <p className="text-sm font-medium">{t("admin.scenarioOverride.selectedScenarioRubric")}: {rubricQuery.data?.name ?? t("common.loading")}{rubricQuery.data?.version != null ? ` · v${rubricQuery.data.version}` : ""}</p>
                 {rubricQuery.isError && <Alert variant="destructive"><AlertDescription>평가 루브릭을 불러오지 못했습니다. {readError(rubricQuery.error)} <Button size="sm" variant="outline" onClick={() => rubricQuery.refetch()}>다시 시도</Button></AlertDescription></Alert>}
                 <p className="text-xs text-muted-foreground">값은 상대 가중치(0~10)입니다. 입력하지 않은 항목은 기본 상대값을 유지합니다. 최종 비중은 정규화 기준이며 합계 0이나 실제 평가에 없는 항목은 저장할 수 없습니다.</p>
                 <div className="flex flex-wrap gap-2">{Object.entries(draft.evaluationWeights ?? {}).map(([keyName, value]) => <Badge key={keyName} variant="outline" className="gap-2">{labels[keyName] ?? keyName}: {value}<button type="button" aria-label={`${labels[keyName] ?? keyName} 가중치 삭제`} disabled={!isAdmin || mutationsPending} onClick={() => setDraft(prev => { const next = { ...(prev.evaluationWeights ?? {}) }; delete next[keyName]; return { ...prev, evaluationWeights: next }; })}><X className="h-3 w-3" /></button></Badge>)}</div>

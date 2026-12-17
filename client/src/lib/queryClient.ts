@@ -73,6 +73,45 @@ export async function streamApiRequest(
   throw new Error("AI 생성 응답이 올바르지 않습니다");
 }
 
+const STARTUP_RETRY_DELAYS_MS = [1500, 3000];
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+function isNetworkFetchError(error: unknown): boolean {
+  if (!(error instanceof Error) || isAbortError(error)) return false;
+  return error instanceof TypeError || /failed to fetch|load failed|networkerror|network request failed/i.test(error.message);
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function isServerStarting503(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const body = await res.clone().json();
+    return body?.message === "Service is starting";
+  } catch {
+    return false;
+  }
+}
+
 export async function apiRequest(
   method: string,
   url: string,
@@ -86,13 +125,35 @@ export async function apiRequest(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(url, {
-    signal: options?.signal,
-    method,
-    headers,
-    body: data ? JSON.stringify(data) : undefined,
-    credentials: "include",
-  });
+  let res: Response | undefined;
+  for (let attempt = 0; attempt <= STARTUP_RETRY_DELAYS_MS.length; attempt++) {
+    try {
+      res = await fetch(url, {
+        signal: options?.signal,
+        method,
+        headers,
+        body: data ? JSON.stringify(data) : undefined,
+        credentials: "include",
+      });
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      if (isNetworkFetchError(error)) {
+        throw new Error("서버에 연결할 수 없습니다. 네트워크 상태나 서버 재시작 여부를 확인한 뒤 다시 시도해주세요.");
+      }
+      throw error;
+    }
+
+    // Retry only when the readiness gate intercepted the request before any route ran.
+    if (attempt < STARTUP_RETRY_DELAYS_MS.length && (await isServerStarting503(res))) {
+      await sleepWithSignal(STARTUP_RETRY_DELAYS_MS[attempt], options?.signal);
+      continue;
+    }
+    break;
+  }
+
+  if (!res) {
+    throw new Error("서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.");
+  }
 
   // Handle 401 from mutations: clear token and redirect before throwing
   if (res.status === 401) {

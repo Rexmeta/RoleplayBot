@@ -472,6 +472,16 @@ export default function ScenarioSelector({
                 </div>
 
                 <div className="p-5 space-y-5">
+                  {(detailScenario as any).inactiveOrganizationName && (
+                    <div
+                      className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
+                      data-testid="inactive-org-warning"
+                    >
+                      {t('scenario.inactiveOrgNotice', '비활성화된 조직({{name}})에 연결된 시나리오입니다. 새 대화를 시작하려면 관리자가 조직을 활성화하거나 시나리오·카테고리의 소속 조직을 변경해야 합니다.', {
+                        name: (detailScenario as any).inactiveOrganizationName,
+                      })}
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2 text-sm">
                     {(() => {
                       const hasLiveAvatar = (detailScenario.personas || []).some((p: any) => p?.liveAvatarConfigured === true);
