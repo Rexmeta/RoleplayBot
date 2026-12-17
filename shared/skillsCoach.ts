@@ -22,3 +22,22 @@ export type SkillHistory = Skill & {
   version: number | null;
   observations: { runId: string; date: string; score: number; max: number }[];
 };
+
+export type TaskKind = "review" | "transfer";
+export type CoachVerdict = {
+  status: "met" | "practice" | "uncertain";
+  quote: string;
+  feedback: string;
+};
+export type TaskSummary = {
+  id: string;
+  kind: TaskKind;
+  dueAt: string;
+  state: "scheduled" | "ready" | "pending" | "complete" | "retry";
+};
+export type TaskDetail = TaskSummary & {
+  cue: string;
+  hint?: string;
+  answer?: string;
+  result?: CoachVerdict;
+};

@@ -139,6 +139,7 @@ function Replay({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [requestId, setId] = useState("");
+  const [scheduled, setScheduled] = useState(false);
   const last = data.history.find((h) => h.key === skill.key);
   async function send() {
     if (!answer.trim() || busy) return;
@@ -172,6 +173,7 @@ function Replay({
         setId("");
         return;
       }
+      if ((await res.json()).scheduled) setScheduled(true);
       refresh();
       setAnswer("");
       setOpen(false);
@@ -204,6 +206,14 @@ function Replay({
           </div>
         )}
       </div>
+      {scheduled && (
+        <Link
+          className="block font-semibold text-teal-800 underline"
+          href="/mypage#coach-plan"
+        >
+          새 코칭 과제가 생겼습니다. 나의 계획 보기
+        </Link>
+      )}
       {!open ? (
         <Button onClick={() => setOpen(true)}>이 장면부터 다시 말하기</Button>
       ) : (

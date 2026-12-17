@@ -1,11 +1,21 @@
+import {
+  outcome,
+  canSubmit,
+  findScene,
+  prompt,
+  schedule,
+  summary,
+  verify,
+} from "../services/coaching/plan";
 import { buildRuntimePersonaProfile } from "../services/runtimeScenario";
 import { Router } from "express";
-import { createHash } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { randomUUID, createHash } from "node:crypto";
+import { asc, isNull, and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../storage/db";
 import { storage } from "../storage";
 import {
+  coachTasks as tasks,
   type ChatMessage,
   coachAttempts as attempts,
   feedbacks as f,
@@ -15,9 +25,10 @@ import {
   users,
   organizations,
 } from "@shared/schema";
-import type { SkillHistory } from "@shared/skillsCoach";
+import type { CoachVerdict, SkillHistory } from "@shared/skillsCoach";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import {
+  getAIServiceForFeature,
   generateAIResponse,
   type RoleplayScenario,
   type ScenarioPersona,
@@ -136,6 +147,161 @@ router.use((_req, res, next) => {
   }
   next();
 });
+const plansEnabled = () => process.env.SKILLS_COACH_PLANS_ENABLED === "true";
+const tasksFor = (actor: Scope) =>
+  and(
+    eq(attempts.owner, actor.owner),
+    eq(attempts.org, actor.org),
+    eq(attempts.status, "done"),
+  );
+async function taskFor(actor: Scope, id: string) {
+  if (!plansEnabled()) throw hidden();
+  const [item] = await db
+    .select({
+      task: tasks,
+      runId: f.personaRunId,
+      revision: attempts.revision,
+      key: attempts.key,
+    })
+    .from(tasks)
+    .innerJoin(attempts, eq(tasks.attemptId, attempts.id))
+    .innerJoin(f, eq(f.id, attempts.feedbackId))
+    .where(and(tasksFor(actor), eq(tasks.id, id)));
+  if (!item?.runId) throw hidden();
+  const src = await source(actor, item.runId);
+  const scene = findScene(item.task.sceneId);
+  const skill = src.observations.find((o) => o.key === item.key);
+  if (
+    !scene ||
+    !skill?.scene ||
+    scene.name !== skill.name ||
+    item.revision !== src.revision
+  )
+    throw hidden();
+  return { task: item.task, scene, skill };
+}
+router.get(
+  "/tasks",
+  asyncHandler(async (req, res) => {
+    if (!plansEnabled()) return res.json([]);
+    const actor = await scope(req.user.id);
+    const rows = await db
+      .select({ task: tasks, scenario: s.scenarioId, key: attempts.key })
+      .from(tasks)
+      .innerJoin(attempts, eq(tasks.attemptId, attempts.id))
+      .innerJoin(f, eq(f.id, attempts.feedbackId))
+      .innerJoin(p, eq(p.id, f.personaRunId))
+      .innerJoin(s, eq(s.id, p.scenarioRunId))
+      .innerJoin(scenarios, eq(scenarios.id, s.scenarioId))
+      .where(
+        and(
+          tasksFor(actor),
+          eq(s.userId, actor.owner),
+          eq(scenarios.organizationId, actor.org),
+          eq(scenarios.isDeleted, false),
+          eq(f.reportStatus, "valid"),
+          eq(p.feedbackStatus, "completed"),
+        ),
+      )
+      .orderBy(asc(tasks.dueAt));
+    res.json(
+      rows
+        .filter((r) =>
+          library(config(), actor.org, r.scenario).some(
+            (k) =>
+              k.key === r.key && k.name === findScene(r.task.sceneId)?.name,
+          ),
+        )
+        .map((r) => summary(r.task, Date.now())),
+    );
+  }),
+);
+router.get(
+  "/tasks/:id",
+  asyncHandler(async (req, res) => {
+    const { task, scene, skill } = await taskFor(
+      await scope(req.user.id),
+      req.params.id,
+    );
+    const view = summary(task, Date.now());
+    if (view.state === "scheduled") throw hidden();
+    res.json({
+      ...view,
+      cue: scene.cue,
+      hint: task.kind === "review" ? skill.goal : undefined,
+      answer: task.answer ?? undefined,
+      result: outcome(task, Date.now()) ?? undefined,
+    });
+  }),
+);
+router.post(
+  "/tasks/:id",
+  checkTokenQuota,
+  asyncHandler(async (req, res) => {
+    const actor = await scope(req.user.id);
+    const body = z
+      .object({ answer: z.string().trim().min(1).max(1200) })
+      .strict()
+      .safeParse(req.body);
+    if (!body.success) throw createHttpError(400, "Invalid answer");
+    const { answer } = body.data;
+    const { task } = await taskFor(actor, req.params.id);
+    if (task.result && task.answer === answer) return res.json(task.result);
+    if (!canSubmit(task, answer, Date.now())) throw stale();
+    const lease = randomUUID();
+    const [claimed] = await db
+      .update(tasks)
+      .set({
+        answer,
+        submittedAt: task.submittedAt ?? new Date(),
+        lease,
+        leaseUntil: new Date(Date.now() + 120000),
+        calls: task.calls + 1,
+      })
+      .where(
+        and(
+          eq(tasks.id, task.id),
+          eq(tasks.calls, task.calls),
+          isNull(tasks.result),
+        ),
+      )
+      .returning({ id: tasks.id });
+    if (!claimed) throw stale();
+    const owns = and(eq(tasks.id, task.id), eq(tasks.lease, lease));
+    let result: CoachVerdict;
+    try {
+      const provider = await getAIServiceForFeature("evaluation");
+      const raw = await provider.generateText(prompt(task.sceneId, answer), {
+        signal: AbortSignal.timeout(90000),
+      });
+      result = verify(raw, answer);
+    } catch {
+      if (task.calls < 2) {
+        await db
+          .update(tasks)
+          .set({ lease: null, leaseUntil: null })
+          .where(owns);
+        throw createHttpError(503, "Retry saved answer");
+      }
+      result = {
+        status: "uncertain",
+        quote: "",
+        feedback: "평가 서비스가 응답하지 않아 판정을 보류했습니다.",
+      };
+    }
+    const current = await scope(actor.owner);
+    if (current.org !== actor.org) throw hidden();
+    await taskFor(current, task.id);
+    const [saved] = await db
+      .update(tasks)
+      .set({ result, lease: null, leaseUntil: null })
+      .where(owns)
+      .returning({ id: tasks.id });
+    if (!saved) throw stale();
+    res.json(result);
+  }),
+);
+
 router.get(
   "/me",
   asyncHandler(async (req, res) => {
@@ -286,13 +452,56 @@ router.post(
         latest.revision !== src.revision
       )
         throw stale();
-      const saved = await db
-        .update(attempts)
-        .set({ status: "done", reply: result.content })
-        .where(eq(attempts.id, input.id))
-        .returning({ id: attempts.id });
-      if (!saved.length) throw stale();
-      res.json({ reply: result.content });
+      const scheduled = await db.transaction(async (tx) => {
+        const [saved] = await tx
+          .update(attempts)
+          .set({ status: "done", reply: result.content })
+          .where(and(eq(attempts.id, input.id), eq(attempts.status, "pending")))
+          .returning({ id: attempts.id });
+        if (!saved) throw stale();
+        if (!plansEnabled()) return false;
+        const skill = latest.observations.find((o) => o.key === input.key);
+        if (!skill || 100 * skill.score >= skill.max * skill.target)
+          return false;
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${actor.owner}),hashtext(${actor.org}))`,
+        );
+        const used = await tx
+          .select({
+            sceneId: tasks.sceneId,
+            key: attempts.key,
+            feedbackId: attempts.feedbackId,
+            revision: attempts.revision,
+          })
+          .from(tasks)
+          .innerJoin(attempts, eq(tasks.attemptId, attempts.id))
+          .where(tasksFor(actor));
+        if (
+          used.some(
+            (t) =>
+              t.feedbackId === feedbackId &&
+              t.key === input.key &&
+              t.revision === input.revision,
+          )
+        )
+          return false;
+        const plan = schedule(
+          skill.name,
+          used.map((t) => t.sceneId),
+          src.turns.map((t) => t.message).join("\n"),
+          Date.now(),
+        );
+        if (!plan.length) return false;
+        await tx.insert(tasks).values(
+          plan.map((item) => ({
+            ...item,
+            id: randomUUID(),
+            attemptId: saved.id,
+          })),
+        );
+        return true;
+      });
+      res.json({ reply: result.content, scheduled });
     } catch (error) {
       await db
         .update(attempts)
