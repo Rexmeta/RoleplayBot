@@ -79,6 +79,7 @@ Preferred communication style: Simple, everyday language.
 - **Role-Based Access Control**: `admin`, `operator`, `user` roles with distinct permissions.
 - **Category System**: Scenarios organized by categories with operator assignments.
 - **System Settings Management**: Configurable system parameters, including per-feature AI model selection. Managed via `/system-admin`.
+- **Production Database Backup**: System administrators can create and download a compressed PostgreSQL custom-format backup from the configured production database. Object Storage media is not included; treat the file as sensitive data.
 - **AI Usage Tracking**: Logs AI API usage for cost analysis (`ai_usage_logs`).
 - **Configurable Difficulty Settings**: Editable difficulty levels via operator dashboard.
 - **Intro Video Generation**: Integration with Gemini Veo 3.1 API for scenario intro videos.

@@ -114,6 +114,24 @@ describe("OpenRouter system admin controls", () => {
     });
   });
 
+  it("does not fall back to the application database when production backup is not configured", async () => {
+    const priorProductionUrl = process.env.PRODUCTION_DATABASE_URL;
+    const priorNeonUrl = process.env.NEON_DATABASE_URL;
+    delete process.env.PRODUCTION_DATABASE_URL;
+    delete process.env.NEON_DATABASE_URL;
+
+    try {
+      const response = await request(makeApp()).post("/api/system-admin/database-backup");
+      expect(response.status).toBe(503);
+      expect(response.body.error).toContain("not configured");
+    } finally {
+      if (priorProductionUrl === undefined) delete process.env.PRODUCTION_DATABASE_URL;
+      else process.env.PRODUCTION_DATABASE_URL = priorProductionUrl;
+      if (priorNeonUrl === undefined) delete process.env.NEON_DATABASE_URL;
+      else process.env.NEON_DATABASE_URL = priorNeonUrl;
+    }
+  });
+
   it("returns only safe text catalog fields and caches the catalog", async () => {
     process.env.OPENROUTER_API_KEY = "server-only-secret";
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({

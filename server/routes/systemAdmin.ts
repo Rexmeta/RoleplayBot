@@ -1,4 +1,10 @@
 import { Router } from "express";
+import { spawn } from "node:child_process";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { duplexConfigSchema } from '@shared/duplexMode';
 import { storage } from "../storage";
 import { isSystemAdmin } from "../middleware/authMiddleware";
@@ -10,6 +16,7 @@ import { OpenRouterProvider, normalizeOpenRouterEndpoint, normalizeOpenRouterMod
 
 export default function createSystemAdminRouter(isAuthenticated: any) {
   const router = Router();
+  let productionBackupRunning = false;
   const catalogCache: { expiresAt: number; models: OpenRouterCatalogModel[] } = { expiresAt: 0, models: [] };
   const detailCache = new Map<string, { expiresAt: number; value: any }>();
   const CATALOG_TTL = 60_000;
@@ -112,6 +119,94 @@ export default function createSystemAdminRouter(isAuthenticated: any) {
     endOfDay.setHours(23, 59, 59, 999);
     return endOfDay;
   };
+
+  router.post("/database-backup", isAuthenticated, isSystemAdmin, asyncHandler(async (_req, res) => {
+    const databaseUrl = process.env.PRODUCTION_DATABASE_URL?.trim() || process.env.NEON_DATABASE_URL?.trim();
+    if (!databaseUrl) {
+      throw createHttpError(503, "Production database backup is not configured.");
+    }
+    if (productionBackupRunning) {
+      throw createHttpError(409, "A production database backup is already running.");
+    }
+
+    let connection: URL;
+    try {
+      connection = new URL(databaseUrl);
+      if (!["postgres:", "postgresql:"].includes(connection.protocol) || !connection.hostname || !connection.pathname.slice(1)) {
+        throw new Error("Invalid PostgreSQL connection URL");
+      }
+    } catch {
+      throw createHttpError(503, "Production database backup configuration is invalid.");
+    }
+
+    productionBackupRunning = true;
+    let tempDirectory: string | undefined;
+    try {
+      tempDirectory = await mkdtemp(join(tmpdir(), "roleplayx-db-backup-"));
+      const backupPath = join(tempDirectory, "production.dump");
+      const pgEnv = {
+        PATH: process.env.PATH,
+        PGHOST: connection.hostname,
+        PGPORT: connection.port || "5432",
+        PGUSER: decodeURIComponent(connection.username),
+        PGPASSWORD: decodeURIComponent(connection.password),
+        PGDATABASE: decodeURIComponent(connection.pathname.slice(1)),
+        PGSSLMODE: connection.searchParams.get("sslmode") || "require",
+        PGCONNECT_TIMEOUT: "15",
+      };
+      const dump = spawn("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--compress=6"], {
+        env: pgEnv,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      const exitPromise = new Promise<void>((resolve, reject) => {
+        dump.once("error", reject);
+        dump.once("close", (code) => {
+          if (code === 0) resolve();
+          else reject(new Error("pg_dump exited unsuccessfully"));
+        });
+      });
+
+      try {
+        await Promise.all([
+          pipeline(dump.stdout, createWriteStream(backupPath, { mode: 0o600 })),
+          exitPromise,
+        ]);
+      } catch {
+        dump.kill();
+        await exitPromise.catch(() => undefined);
+        throw createHttpError(503, "Could not create the production database backup.");
+      }
+
+      const backupStats = await stat(backupPath);
+      if (backupStats.size === 0) {
+        throw createHttpError(503, "The production database backup was empty.");
+      }
+
+      const filename = `roleplayx-production-${new Date().toISOString().replace(/[:.]/g, "-")}.dump`;
+      res.status(200);
+      res.set({
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Length": String(backupStats.size),
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+      });
+
+      productionBackupRunning = false;
+      const cleanup = () => {
+        if (tempDirectory) void rm(tempDirectory, { recursive: true, force: true }).catch(() => undefined);
+        tempDirectory = undefined;
+      };
+      res.once("finish", cleanup);
+      res.once("close", cleanup);
+      createReadStream(backupPath).on("error", () => res.destroy()).pipe(res);
+    } catch (error) {
+      if (tempDirectory) await rm(tempDirectory, { recursive: true, force: true }).catch(() => undefined);
+      productionBackupRunning = false;
+      if (error && typeof error === "object" && "status" in error) throw error;
+      throw createHttpError(503, "Could not create the production database backup. Check the server backup configuration.");
+    }
+  }));
 
   router.get("/users", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {
     const allUsers = await storage.getAllUsers();

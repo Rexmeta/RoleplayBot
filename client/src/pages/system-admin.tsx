@@ -37,7 +37,7 @@ import DuplexSettingsPanel from "@/components/admin/DuplexSettingsPanel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Search, Users, Shield, UserCog, Loader2, User, KeyRound, Eye, EyeOff, FolderTree, Plus, Pencil, Trash2, GripVertical, Settings, Save, CheckCircle, XCircle, ExternalLink, Activity, DollarSign, Zap, TrendingUp, Calendar, RefreshCw, Languages, Building2, AlertCircle, Key, CreditCard, ShoppingBag, UserX, MoreHorizontal, Database, Clock3 } from "lucide-react";
+import { Search, Users, Shield, UserCog, Loader2, User, KeyRound, Eye, EyeOff, FolderTree, Plus, Pencil, Trash2, GripVertical, Settings, Save, CheckCircle, XCircle, ExternalLink, Activity, DollarSign, Zap, TrendingUp, Calendar, RefreshCw, Languages, Building2, AlertCircle, Key, CreditCard, ShoppingBag, UserX, MoreHorizontal, Database, Clock3, Download } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -724,6 +724,34 @@ export default function SystemAdminPage() {
   const [operatorVideoAvatarEnabled, setOperatorVideoAvatarEnabled] = useState(false);
 
   const [voiceAudioSettings, setVoiceAudioSettings] = useState<Record<string, number>>(VOICE_AUDIO_DEFAULTS);
+  const productionBackupMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/system-admin/database-backup", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("authToken")}` },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || body?.error || "프로덕션 DB 백업을 만들지 못했습니다.");
+      }
+      return response.blob();
+    },
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `roleplayx-production-${new Date().toISOString().replace(/[:.]/g, "-")}.dump`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast({ title: "백업 다운로드를 시작했습니다." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "백업 실패", description: error.message, variant: "destructive" });
+    },
+  });
 
   const { data: users = [], isLoading: usersLoading } = useQuery<UserData[]>({
     queryKey: ["/api/system-admin/users"],
@@ -1110,6 +1138,7 @@ export default function SystemAdminPage() {
     { id: "languages", label: t('systemAdmin.tabs.languages'), description: "지원 언어를 추가하거나 수정합니다. 활성화 스위치는 바로 저장됩니다.", group: "사용자와 조직", icon: Languages },
     { id: "settings", label: t('systemAdmin.tabs.settings'), description: "기능별 AI 모델과 음성 오디오 설정을 편집해 상단 버튼으로 저장합니다. 다른 카드는 각자 바로 저장됩니다.", group: "플랫폼 설정", icon: Settings, kind: "form" },
     { id: "ai-usage", label: t('systemAdmin.tabs.aiUsage'), description: "기간별 AI 토큰 사용량과 비용을 조회합니다.", group: "플랫폼 설정", icon: Activity },
+    { id: "database-backup", label: "DB 백업", description: "프로덕션 PostgreSQL 데이터를 백업 파일로 내려받습니다. 운영 데이터가 포함되므로 파일을 안전하게 보관하세요.", group: "플랫폼 설정", icon: Database },
     { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: "조직별 Agent API 키 발급 현황과 사용량을 조회합니다.", group: "연동", icon: KeyRound },
     { id: "agent-api", label: t('systemAdmin.tabs.agentApi'), description: "Agent API 키를 발급, 회수하고 설정합니다. 키 원문은 발급 직후 한 번만 표시됩니다.", group: "연동", icon: Key },
     { id: "integration-developers", label: t('systemAdmin.tabs.integrationDevelopers', '연동 신청'), description: "외부 서비스 담당자의 연동 신청을 승인하고 사용할 시나리오와 키 한도를 정합니다.", group: "연동", icon: UserCog },
@@ -2467,6 +2496,34 @@ export default function SystemAdminPage() {
 
           <WorkspacePanel id="store">
             <StorePackManager />
+          </WorkspacePanel>
+
+          <WorkspacePanel id="database-backup">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Database className="h-5 w-5" />
+                  프로덕션 데이터베이스 백업
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  현재 프로덕션 PostgreSQL의 스키마와 데이터를 압축된 PostgreSQL 백업 파일로 생성해 다운로드합니다. 사용자 정보와 대화 기록 등 민감한 데이터가 포함됩니다.
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  이 백업에는 Object Storage의 이미지·영상 파일은 포함되지 않습니다. 다운로드한 파일은 접근이 제한된 안전한 장소에 보관하세요.
+                </p>
+                <Button
+                  onClick={() => productionBackupMutation.mutate()}
+                  disabled={productionBackupMutation.isPending}
+                  data-testid="button-download-production-backup"
+                >
+                  {productionBackupMutation.isPending
+                    ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />백업 생성 중…</>
+                    : <><Download className="mr-2 h-4 w-4" />프로덕션 백업 다운로드</>}
+                </Button>
+              </CardContent>
+            </Card>
           </WorkspacePanel>
       </AdminWorkspace>
 
