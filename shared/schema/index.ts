@@ -17,3 +17,4 @@ export * from "./personaAvatar";
 export * from "./integrationDevelopers";
 export * from "./lms";
 export * from "./coach";
+export * from "./review";

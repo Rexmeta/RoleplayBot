@@ -1,3 +1,4 @@
+import { accessAudit } from "../middleware/accessAudit";
 import {
   outcome,
   canSubmit,
@@ -46,6 +47,7 @@ import {
 } from "../services/coaching/policy";
 
 const router = Router();
+router.use(accessAudit("coach"));
 const config = () => process.env.SKILLS_COACH_MAPPINGS;
 const hidden = () => createHttpError(404, "Coach unavailable");
 const stale = () => createHttpError(409, "Refresh coaching data");
@@ -89,6 +91,7 @@ function reports(actor: Scope, runId?: string) {
     .where(
       and(
         eq(s.userId, actor.owner),
+        isNull(s.reviewOrgId),
         eq(scenarios.organizationId, actor.org),
         eq(scenarios.isDeleted, false),
         eq(p.status, "completed"),
@@ -197,6 +200,7 @@ router.get(
         and(
           tasksFor(actor),
           eq(s.userId, actor.owner),
+        isNull(s.reviewOrgId),
           eq(scenarios.organizationId, actor.org),
           eq(scenarios.isDeleted, false),
           eq(f.reportStatus, "valid"),

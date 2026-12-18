@@ -52,14 +52,13 @@ export async function verifyPersonaRunOwnership(personaRunId: string, userId: st
     throw createHttpError(404, "Scenario run not found");
   }
 
-  // Admin and operator have access to any persona run — parity with
-  // conversation GET and feedback routes that already allow this.
-  if (userRole === 'admin' || userRole === 'operator') {
-    return { personaRun, scenarioRun };
-  }
-
+  if (!userId || !scenarioRun.userId) throw createHttpError(403, "Unauthorized access");
   if (scenarioRun.userId !== userId) {
-    throw createHttpError(403, "Unauthorized access");
+    if (userRole !== "admin" && userRole !== "operator") throw createHttpError(403, "Unauthorized access");
+    const { mayReview } = await import("../services/enterprise/review");
+    if (!(await mayReview(userId, personaRunId, scenarioRun.userId))) {
+      throw createHttpError(403, "Unauthorized access");
+    }
   }
 
   return { personaRun, scenarioRun };

@@ -1,3 +1,5 @@
+import { assessmentOrg } from "../services/enterprise/policy";
+import { accessAudit } from "../middleware/accessAudit";
 import { Router } from "express";
 import { createConversationLedgerRouter } from "./conversationLedger";
 import { ledgerRolloutEnabled, enrollNewWebRun } from "../services/conversationLedger/enrollment";
@@ -122,6 +124,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
   const router = Router();
   router.use("/:id/ledger", createConversationLedgerRouter(isAuthenticated));
 
+  router.use(accessAudit("conversation"));
   router.get("/:id/organization-override", isAuthenticated, asyncHandler(async (req: any, res) => {
     const personaRun = await storage.getPersonaRun(req.params.id);
     const scenarioRun = personaRun && await storage.getScenarioRun(personaRun.scenarioRunId);
@@ -215,6 +218,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
         difficulty: validatedData.difficulty,
         status: 'active',
         ...binding,
+        reviewOrgId: assessmentOrg(organizationId, user?.organizationId, validatedData.scenarioId),
       } as any);
 
       console.log(`📋 새로운 Scenario Run 생성: ${scenarioRun.id} (attempt #${attemptNumber})`);
@@ -461,17 +465,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
     const userId = req.user?.id;
     const personaRunId = req.params.id;
 
-    const personaRun = await storage.getPersonaRun(personaRunId);
-    if (!personaRun) {
-      throw createHttpError(404, "Conversation not found");
-    }
-
-    const scenarioRun = await storage.getScenarioRun(personaRun.scenarioRunId);
-    const requestUser = req.user as any;
-    const isAdminOrOperator = requestUser?.role === 'admin' || requestUser?.role === 'operator';
-    if (!scenarioRun || (!isAdminOrOperator && scenarioRun.userId !== userId)) {
-      throw createHttpError(403, "Unauthorized access");
-    }
+    const { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId, req.user?.role);
 
     const ledgerBinding = await ledgerRuntimeBinding(personaRunId);
     const runtimeLanguage = resolveConversationLanguage(ledgerBinding?.language, personaRun.language);
@@ -499,7 +493,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       voiceTurnId: msg.voiceTurnId ?? undefined,
       voiceTranscriptFinal: msg.voiceTranscriptFinal,
       utteranceId: usesLedger(personaRun) ? msg.id : undefined,
-      ledger: (msg as any).ledger,
+      ledger: scenarioRun.userId === userId ? (msg as any).ledger : undefined,
     }));
 
     const isPersonaXGet = scenarioRun.scenarioId === '__free_chat__' ||
@@ -507,7 +501,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       scenarioRun.scenarioId?.startsWith('__mbti_persona__:');
 
     let simState: import('../services/simulation/simulationTypes').SimulationState | null = getSessionState(personaRun.id);
-    if (!simState && !isPersonaXGet) {
+    if (scenarioRun.userId === userId && !simState && !isPersonaXGet) {
       try {
         const stored = await storage.getSimulationState(personaRun.id);
         if (stored) {
@@ -582,7 +576,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       userId: scenarioRun.userId,
       createdAt: personaRun.startedAt,
       updatedAt: personaRun.completedAt || personaRun.startedAt,
-      simulationState: simState,
+      simulationState: scenarioRun.userId === userId ? simState : undefined,
       terminationReason: personaRun.terminationReason ?? null,
       personaSwitchLog: personaRun.personaSwitchLog ?? [],
       activePersonaIndex: (personaRun.activePersonaIndex as number | null) ?? 0,
@@ -1999,17 +1993,7 @@ ${userNameLine}
     const personaRunId = req.params.id;
     const { force } = req.body;
 
-    const personaRun = await storage.getPersonaRun(personaRunId);
-    if (!personaRun) {
-      throw createHttpError(404, "Conversation not found");
-    }
-
-    const scenarioRun = await storage.getScenarioRun(personaRun.scenarioRunId);
-    const requestUser = req.user as any;
-    const isAdminOrOperator = requestUser?.role === 'admin' || requestUser?.role === 'operator';
-    if (!scenarioRun || (!isAdminOrOperator && scenarioRun.userId !== userId)) {
-      throw createHttpError(403, "Unauthorized access");
-    }
+    const { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId);
 
     if (personaRun.mode === "tavus_full" && personaRun.status !== "completed") {
       throw createHttpError(409, "tavus_transcript_pending");
@@ -2033,7 +2017,7 @@ ${userNameLine}
     } else {
       const existingFeedback = await storage.getFeedbackByConversationId(personaRunId);
       if (existingFeedback) {
-        return res.json({ ...existingFeedback, status: "completed" });
+        return res.json({ ...learnerRun(existingFeedback), status: "completed" });
       }
     }
 
@@ -2078,18 +2062,7 @@ ${userNameLine}
     const userId = req.user?.id;
     const personaRunId = req.params.id;
 
-    const personaRun = await storage.getPersonaRun(personaRunId);
-    if (!personaRun) {
-      throw createHttpError(404, "Conversation not found");
-    }
-    const scenarioRun = await storage.getScenarioRun(personaRun.scenarioRunId);
-
-    const requestUser = req.user as any;
-    const isAdminOrOperator = requestUser?.role === 'admin' || requestUser?.role === 'operator';
-
-    if (!scenarioRun || (!isAdminOrOperator && scenarioRun.userId !== userId)) {
-      throw createHttpError(403, "Unauthorized access");
-    }
+    const { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId, req.user?.role);
 
     const feedback = await storage.getFeedbackByConversationId(personaRunId);
     if (!feedback) {
@@ -2098,7 +2071,7 @@ ${userNameLine}
       throw createHttpError(404, "Feedback not found");
     }
 
-    res.json({ ...(isAdminOrOperator ? feedback : learnerRun(feedback)), status: "completed" });
+    res.json({ ...learnerRun(feedback), status: "completed" });
   }));
 
   return router;

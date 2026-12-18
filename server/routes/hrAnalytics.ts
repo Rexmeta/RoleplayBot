@@ -1,7 +1,10 @@
+import { accessAudit } from "../middleware/accessAudit";
+import { hrOrg } from "../services/enterprise/policy";
+import { scopedReports } from "../services/enterprise/review";
 import { Router } from "express";
 import { storage } from "../storage";
 import { db } from "../storage/db";
-import { hrBenchmarkTargets } from "@shared/schema";
+import { hrBenchmarkTargets, users } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { isSystemAdmin, isOperatorOrAdmin } from "../middleware/authMiddleware";
@@ -10,7 +13,7 @@ const DEFAULT_TARGET_SCORE = 3.5;
 
 async function checkHrAnalyticsAccess(user: any): Promise<boolean> {
   if (user.role === "admin") return true;
-  const orgId = user.organizationId || user.assignedOrganizationId;
+  const orgId = user.assignedOrganizationId || user.organizationId;
   if (!orgId) return false;
   try {
     const { plan } = await storage.getOrCreateOrgSubscription(orgId);
@@ -20,12 +23,13 @@ async function checkHrAnalyticsAccess(user: any): Promise<boolean> {
   }
 }
 
-async function getOrgUsers(orgId: string) {
-  const allUsers = await storage.getAllUsers();
-  return allUsers.filter(u =>
-    u.organizationId === orgId &&
-    (u.isActive !== false || (u as any).isAnonymized === true)
-  );
+async function getOrgUsers(orgId: string, reviewer: string) {
+  const groups = await scopedReports(orgId, reviewer);
+  if (!groups.size) return [];
+  const members = await db.select({id: users.id, name: users.name, email: users.email,
+    profileImage: users.profileImage, isAnonymized: users.isAnonymized}).from(users)
+    .where(and(eq(users.organizationId, orgId), eq(users.isActive, true), eq(users.isAnonymized, false)));
+  return members.filter(m => groups.has(m.id)).map(m => ({...m, reports: groups.get(m.id)!}));
 }
 
 function maskMember(member: { id: string; name: string; email: string; profileImage: string | null; isAnonymized?: boolean | null; [key: string]: any }) {
@@ -57,8 +61,15 @@ function csvEscape(v: any): string {
 export default function createHrAnalyticsRouter(isAuthenticated: any) {
   const router = Router();
 
+  router.use("/api/analytics/hr", accessAudit("hr"));
   const planGate = asyncHandler(async (req: any, res: any, next: any) => {
-    const allowed = await checkHrAnalyticsAccess(req.user);
+    const actor = await storage.getUser(req.user.id);
+    const requested = req.method === "PUT" ? req.body?.orgId : req.query.orgId;
+    const orgId = hrOrg(actor, requested);
+    if (!actor || !orgId || actor.role !== req.user.role || !(await storage.getOrganization(orgId))?.isActive)
+      throw createHttpError(403, "Organization access denied");
+    res.locals.reviewOrg = orgId;
+    const allowed = await checkHrAnalyticsAccess(actor);
     if (!allowed) {
       return res.status(403).json({ error: "hr_analytics_not_enabled", message: "This feature requires an Analytics plan." });
     }
@@ -71,7 +82,7 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
     const user = req.user;
     const allowed = await checkHrAnalyticsAccess(user);
     const isAuthorized = user.role === "admin" || user.role === "operator";
-    const orgId = user.organizationId || user.assignedOrganizationId;
+    const orgId = user.assignedOrganizationId || user.organizationId;
     let planName = "Starter";
     if (orgId) {
       try {
@@ -83,16 +94,15 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/team-competency", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     if (!orgId) return res.json({ members: [], dimensions: [], anonymizedCount: 0 });
 
-    const orgUsers = await getOrgUsers(orgId);
+    const orgUsers = await getOrgUsers(orgId, req.user.id);
     const memberData: any[] = [];
     const dimensionSet: Record<string, string> = {};
 
     for (const member of orgUsers) {
-      const feedbacks = await storage.getUserFeedbacks(member.id);
+      const feedbacks = member.reports;
       const validFeedbacks = feedbacks.filter(f =>
         f.reportStatus !== "insufficient_data" &&
         !((f.detailedFeedback as any)?.reportStatus === "insufficient_data")
@@ -139,16 +149,13 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/member-feedbacks", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     const { userId, dimensionKey } = req.query;
     if (!orgId || !userId) return res.json({ sessions: [] });
 
-    const orgUsers = await getOrgUsers(orgId);
-    const isMember = orgUsers.some(u => u.id === userId);
-    if (!isMember) return res.status(403).json({ error: "User not in org" });
-
-    const feedbacks = await storage.getUserFeedbacks(userId as string);
+    if (typeof userId !== "string") throw createHttpError(400, "Invalid member");
+    const feedbacks = (await scopedReports(orgId, req.user.id, userId)).get(userId);
+    if (!feedbacks) throw createHttpError(403, "Member access denied");
     const validFeedbacks = feedbacks
       .filter(f =>
         f.reportStatus !== "insufficient_data" &&
@@ -180,18 +187,17 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/skill-gap", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     if (!orgId) return res.json({ radarData: [], benchmarkTargets: {} });
 
-    const orgUsers = await getOrgUsers(orgId);
+    const orgUsers = await getOrgUsers(orgId, req.user.id);
     const benchmarkTargets = await getOrgBenchmarkTargets(orgId);
 
     const dimensionTotals: Record<string, { total: number; count: number; name: string }> = {};
     const dimensionCategories: Record<string, Set<string>> = {};
 
     for (const member of orgUsers) {
-      const feedbacks = await storage.getUserFeedbacks(member.id);
+      const feedbacks = member.reports;
       const validFeedbacks = feedbacks.filter(f =>
         f.reportStatus !== "insufficient_data" &&
         !((f.detailedFeedback as any)?.reportStatus === "insufficient_data")
@@ -234,17 +240,16 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/growth-trend", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     const { startDate, endDate, categoryName } = req.query;
     if (!orgId) return res.json({ trend: [], allCategories: [] });
 
-    const orgUsers = await getOrgUsers(orgId);
+    const orgUsers = await getOrgUsers(orgId, req.user.id);
     const monthlyScores: Record<string, Record<string, { total: number; count: number }>> = {};
     const allCategorySet = new Set<string>();
 
     for (const member of orgUsers) {
-      const feedbacks = await storage.getUserFeedbacks(member.id);
+      const feedbacks = member.reports;
       const validFeedbacks = feedbacks.filter(f => {
         if (f.reportStatus === "insufficient_data") return false;
         if ((f.detailedFeedback as any)?.reportStatus === "insufficient_data") return false;
@@ -292,17 +297,16 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/at-risk", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     const threshold = parseFloat((req.query.threshold as string) || "60");
     const lookbackN = parseInt((req.query.lookback as string) || "5");
     if (!orgId) return res.json({ atRisk: [], highPerformers: [], anonymizedCount: 0 });
 
-    const orgUsers = await getOrgUsers(orgId);
+    const orgUsers = await getOrgUsers(orgId, req.user.id);
     const memberStats: any[] = [];
 
     for (const member of orgUsers) {
-      const feedbacks = await storage.getUserFeedbacks(member.id);
+      const feedbacks = member.reports;
       const validFeedbacks = feedbacks.filter(f =>
         f.reportStatus !== "insufficient_data" &&
         !((f.detailedFeedback as any)?.reportStatus === "insufficient_data") &&
@@ -366,16 +370,14 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/benchmark-targets", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     if (!orgId) return res.json([]);
     const rows = await db.select().from(hrBenchmarkTargets).where(eq(hrBenchmarkTargets.orgId, orgId));
     res.json(rows);
   }));
 
   router.put("/api/analytics/hr/benchmark-targets", ...hrRoleGate, asyncHandler(async (req: any, res) => {
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.body.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     if (!orgId) throw createHttpError(400, "Organization not found");
     const { targets } = req.body;
     if (!Array.isArray(targets)) throw createHttpError(400, "targets must be an array");
@@ -405,11 +407,10 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   router.get("/api/analytics/hr/export/:type", ...hrRoleGate, asyncHandler(async (req: any, res) => {
     const { type } = req.params;
     const { format: fmt = "csv", startDate, endDate, threshold: thresholdQ, categoryName } = req.query;
-    const user = req.user;
-    const orgId = (user.role === "admin" ? req.query.orgId : null) || user.organizationId || user.assignedOrganizationId;
+    const orgId: string = res.locals.reviewOrg;
     if (!orgId) throw createHttpError(400, "Organization not found");
 
-    const orgUsers = await getOrgUsers(orgId);
+    const orgUsers = await getOrgUsers(orgId, req.user.id);
     const benchmarkTargets = await getOrgBenchmarkTargets(orgId);
 
     if (type === "team-competency") {
@@ -417,7 +418,7 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
       const dimensionSet: Record<string, string> = {};
 
       for (const member of orgUsers) {
-        const feedbacks = await storage.getUserFeedbacks(member.id);
+        const feedbacks = member.reports;
         const validFeedbacks = feedbacks.filter(f =>
           f.reportStatus !== "insufficient_data" &&
           !((f.detailedFeedback as any)?.reportStatus === "insufficient_data")
@@ -457,7 +458,7 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
     if (type === "skill-gap") {
       const dimTotals: Record<string, { total: number; count: number; name: string }> = {};
       for (const member of orgUsers) {
-        const feedbacks = await storage.getUserFeedbacks(member.id);
+        const feedbacks = member.reports;
         for (const fb of feedbacks.filter(f => f.reportStatus !== "insufficient_data" && !((f.detailedFeedback as any)?.reportStatus === "insufficient_data"))) {
           const scores = fb.scores as any[];
           if (!Array.isArray(scores)) continue;
@@ -490,7 +491,7 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
     if (type === "growth-trend") {
       const monthlyScores: Record<string, Record<string, { total: number; count: number }>> = {};
       for (const member of orgUsers) {
-        const feedbacks = await storage.getUserFeedbacks(member.id);
+        const feedbacks = member.reports;
         for (const fb of feedbacks.filter(f => {
           if (f.reportStatus === "insufficient_data" || (f.detailedFeedback as any)?.reportStatus === "insufficient_data") return false;
           if (f.overallScore == null) return false;
@@ -536,7 +537,7 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
       const memberStats: any[] = [];
 
       for (const member of orgUsers) {
-        const feedbacks = await storage.getUserFeedbacks(member.id);
+        const feedbacks = member.reports;
         const validFeedbacks = feedbacks.filter(f =>
           f.reportStatus !== "insufficient_data" &&
           !((f.detailedFeedback as any)?.reportStatus === "insufficient_data") &&
@@ -574,8 +575,9 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/analytics/hr/orgs", isAuthenticated, isSystemAdmin, asyncHandler(async (req: any, res) => {
-    const allOrgs = await storage.getAllOrganizations();
-    res.json(allOrgs);
+    const orgId = hrOrg(await storage.getUser(req.user.id), undefined);
+    const org = orgId && await storage.getOrganization(orgId);
+    res.json(org && org.isActive ? [org] : []);
   }));
 
   return router;
