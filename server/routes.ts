@@ -1,3 +1,6 @@
+import { enterpriseDirectory } from "./routes/enterpriseDirectory";
+import enterpriseIdentity from "./routes/enterpriseIdentity";
+import { localAllowed, identityConfig } from "./services/enterprise/identity";
 import { protectedRoleplay, blockExternalVoice } from "./services/enterprise/roleplayMode";
 import competencyRouter from "./routes/competency";
 import skillsCoachRouter from "./routes/skillsCoach";
@@ -58,6 +61,9 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use(cookieParser());
 
   const { setupAuth, isAuthenticated } = await import('./auth');
+  identityConfig();
+  app.use("/api/enterprise", enterpriseIdentity);
+  app.get("/api/enterprise/directory", isAuthenticated, enterpriseDirectory);
   setupAuth(app);
   if (!protectedRoleplay()) app.use(createGuestDemoRouter());
   // Public verification material only. Never derive issuer/JWKS from Host headers.
@@ -487,9 +493,11 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
         // 사용량과 쿼터는 키 소유자 기준으로 집계한다.
         userId = playCtx.key.ownerUserId;
       } else {
-        const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
-        const jwt = (await import('jsonwebtoken')).default;
-        const decoded = jwt.verify(token, JWT_SECRET) as any;
+        const { verifyToken } = await import("./auth");
+        const decoded = verifyToken(token);
+        if (!decoded) throw new Error("Invalid token");
+        const account = await storage.getUser(decoded.userId);
+        if (!account || !(await localAllowed(account))) throw new Error("Access denied");
         userId = decoded.userId;
         // 외부 대화창 전용 토큰은 묶인 대화·시나리오에만 사용할 수 있다.
         if (decoded.playRunId && (decoded.playRunId !== conversationId || decoded.playScenarioId !== scenarioId)) {
