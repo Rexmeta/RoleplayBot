@@ -1,3 +1,4 @@
+import { CoachGatewayUsage } from "@/components/admin/CoachGatewayUsage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminWorkspace, WorkspacePanel, type WorkspaceSectionDef } from "@/components/admin/contentEditor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -338,6 +339,7 @@ export default function AdminDashboard() {
           </WorkspacePanel>
 
           <WorkspacePanel id="api-usage">
+            {activeTab === "api-usage" && user?.id && !user.assignedCategoryId && (user.role === "admin" || user.role === "operator") && <CoachGatewayUsage userId={user.id} />}
             <ApiUsageTab userRole={user?.role} />
           </WorkspacePanel>
 

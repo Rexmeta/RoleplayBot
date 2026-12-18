@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   write: vi.fn(),
   call: vi.fn(),
   messages: vi.fn(),
+  actor: vi.fn(),
 }));
 vi.mock("../../server/storage/db", () => ({
   db: {
@@ -48,6 +49,8 @@ vi.mock("@shared/schema", () =>
 vi.mock("../../server/storage", () => ({
   storage: {
     getChatMessagesByPersonaRun: mocks.messages,
+    getUser: mocks.actor,
+    getOrganization: async () => ({isActive:true}),
     getPersonaRun: async () => ({ personaSnapshot: {} }),
     getScenarioRun: async () => ({ userId: "me", scenarioSnapshot: {} }),
   },
@@ -71,7 +74,7 @@ const app = express();
 app.use(
   express.json(),
   (req: any, _res, next) => {
-    req.user = { id: "me" };
+    req.user = { id: "me", role: "operator" };
     next();
   },
   coach,
@@ -192,4 +195,24 @@ it("saves the first answer before grading and does not grade a repeat", async ()
   prep({ result, answer });
   await request(app).post("/tasks/t").send({ answer }).expect(200, result);
   expect(mocks.call).toHaveBeenCalledTimes(1);
+});
+
+it("blocks unconfigured organizations before saving an answer or calling legacy AI", async () => {
+  vi.stubEnv("COACH_GATEWAY_ENABLED", "true");
+  vi.stubEnv("COACH_GATEWAY_CONFIG", '{"organizations":[],"targets":[]}');
+  prep();
+  await request(app).post("/tasks/t").send({answer:"재연습"}).expect(403);
+  expect(mocks.write).not.toHaveBeenCalled();
+  expect(mocks.call).not.toHaveBeenCalled();
+});
+it("restricts usage to live staff in their own organization", async () => {
+  const staff = {id:"me",isActive:true,role:"operator",organizationId:"o"};
+  mocks.actor.mockResolvedValue(staff);
+  await request(app).get("/gateway/usage?org=another").expect(403);
+  mocks.actor.mockResolvedValue({...staff,assignedCategoryId:"limited"});
+  await request(app).get("/gateway/usage").expect(403);
+  mocks.actor.mockResolvedValue({...staff,isActive:false});
+  await request(app).get("/gateway/usage").expect(403);
+  mocks.actor.mockResolvedValue(staff);
+  await request(app).get("/gateway/usage").expect(404);
 });

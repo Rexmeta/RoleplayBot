@@ -1,3 +1,5 @@
+import { prepareGateway, reserveGateway, dispatchGateway, gatewayReport } from "../services/enterprise/coachGateway";
+import { hrOrg } from "../services/enterprise/policy";
 import { accessAudit } from "../middleware/accessAudit";
 import {
   outcome,
@@ -157,6 +159,16 @@ router.use((_req, res, next) => {
   }
   next();
 });
+router.get("/gateway/usage", asyncHandler(async (req, res) => {
+  const actor = await storage.getUser(req.user.id);
+  const org = hrOrg(actor, req.query.org);
+  if (!org || !actor || actor.role !== req.user.role ||
+      !(await storage.getOrganization(org))?.isActive) return res.sendStatus(403);
+  res.locals.reviewOrg = org;
+  const report = await gatewayReport(org);
+  if (!report) return res.sendStatus(404);
+  res.json(report);
+}));
 const plansEnabled = () => process.env.SKILLS_COACH_PLANS_ENABLED === "true";
 const tasksFor = (actor: Scope) =>
   and(
@@ -260,7 +272,9 @@ router.post(
     if (task.result && task.answer === answer) return res.json(task.result);
     if (!canSubmit(task, answer, Date.now())) throw stale();
     const lease = randomUUID();
-    const [claimed] = await db
+    const question = prompt(task.sceneId, answer);
+    const job = prepareGateway(actor.org, "evaluation", [{ role: "user", content: question }]);
+    const claim = (connection: Pick<typeof db, "update">) => connection
       .update(tasks)
       .set({
         answer,
@@ -277,14 +291,20 @@ router.post(
         ),
       )
       .returning({ id: tasks.id });
+    const [claimed] = job ? await db.transaction(async tx => {
+      await reserveGateway(tx, job);
+      const rows = await claim(tx);
+      if (!rows.length) throw stale();
+      return rows;
+    }) : await claim(db);
     if (!claimed) throw stale();
     const owns = and(eq(tasks.id, task.id), eq(tasks.lease, lease));
     let result: CoachVerdict;
     try {
-      const provider = await getAIServiceForFeature("evaluation");
-      const raw = await provider.generateText(prompt(task.sceneId, answer), {
-        signal: AbortSignal.timeout(90000),
-      });
+      const raw = job ? await dispatchGateway(job)
+        : await (await getAIServiceForFeature("evaluation")).generateText(question, {
+            signal: AbortSignal.timeout(90000),
+          });
       result = verify(raw, answer);
     } catch {
       if (task.calls < 2) {
@@ -402,7 +422,7 @@ router.post(
     if (!scenario || !persona) throw hidden();
     const messages = branch(src.turns, scene.index, input.answer);
     const feedbackId = src.row.feedbackId;
-    const prior = await db.transaction(async (tx) => {
+    const { prior, job } = await db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtext(${feedbackId}))`,
       );
@@ -425,7 +445,7 @@ router.post(
           old.status !== "done"
         )
           throw stale();
-        return old;
+        return { prior: old, job: null };
       }
       if (records.length >= 10)
         throw createHttpError(429, "Replay limit reached");
@@ -437,17 +457,33 @@ router.post(
         )
       )
         throw stale();
+      const profile = buildRuntimePersonaProfile(persona, null, true);
+      const situation = (scenario as RoleplayScenario).context?.situation;
+      const job = prepareGateway(actor.org, "replay", [
+        { role: "system", content: "직장 대화를 이어가는 상대역이다. 다음 설정에 따라 한국어로 자연스럽게 한 차례만 답하라. 채점이나 해설은 하지 마라. " +
+          JSON.stringify({
+            role: typeof profile.role === "string" ? profile.role : undefined,
+            style: typeof profile.personality === "string" ? profile.personality : undefined,
+            situation: typeof situation === "string" ? situation : undefined,
+            difficulty: src.run.difficulty,
+          }) },
+        ...messages.map(m => ({
+          role: m.sender === "user" ? "user" as const : "assistant" as const,
+          content: m.message,
+        })),
+      ]);
+      if (job) await reserveGateway(tx, job);
       const inserted = await tx
         .insert(attempts)
         .values({ ...actor, ...input, feedbackId, status: "pending" })
         .onConflictDoNothing()
         .returning({ id: attempts.id });
       if (!inserted.length) throw stale();
-      return null;
+      return { prior: null, job };
     });
     if (prior) return res.json({ reply: prior.reply });
     try {
-      const result = await generateAIResponse(
+      const result = job ? { content: await dispatchGateway(job) } : await generateAIResponse(
         { ...scenario, difficulty: src.run.difficulty } as RoleplayScenario,
         messages,
         buildRuntimePersonaProfile(persona, null, true) as ScenarioPersona,
