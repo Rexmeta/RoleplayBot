@@ -49,10 +49,15 @@ import {
 const router = Router();
 router.use(accessAudit("coach"));
 const config = () => process.env.SKILLS_COACH_MAPPINGS;
+const enabled=()=>!!config()||process.env.COMPETENCY_STUDIO_ENABLED==="true";
+function skillsFor(org:string,row:{scenario:string;binding?:import("../../shared/competency").Binding|null}){
+  if(!row.binding)return library(config(),org,row.scenario);
+  return row.binding.org===org&&row.binding.scenario===row.scenario?row.binding.skills:[];
+}
 const hidden = () => createHttpError(404, "Coach unavailable");
 const stale = () => createHttpError(409, "Refresh coaching data");
 async function scope(owner: string) {
-  if (!owner || !config()) throw hidden();
+  if (!owner || !enabled()) throw hidden();
   const [user] = await db
     .select({ org: users.organizationId })
     .from(users)
@@ -71,6 +76,7 @@ type Scope = Awaited<ReturnType<typeof scope>>;
 function reports(actor: Scope, runId?: string) {
   return db
     .select({
+      binding:s.competencyBinding,
       feedbackId: f.id,
       runId: p.id,
       scenario: s.scenarioId,
@@ -109,7 +115,7 @@ async function source(actor: Scope, id: string) {
   const [row] = await reports(actor, id);
   if (!row || !Array.isArray(row.snapshot) || !Array.isArray(row.details))
     throw hidden();
-  const skills = library(config(), actor.org, row.scenario);
+  const skills = skillsFor(actor.org,row);
   if (!skills.length) throw hidden();
   const run = await storage.getPersonaRun(id);
   if (!run || run.personaSwitchLog?.length) throw hidden();
@@ -117,10 +123,11 @@ async function source(actor: Scope, id: string) {
   if (!matchesSource(row.snapshot, live, usesLedger(run))) throw hidden();
   const observations = observe(skills, row.scores, row.details, row.snapshot);
   if (!observations.length) throw hidden();
+  const {binding: _binding,...originalRow}=row;
   const revision = createHash("sha256")
     .update(
       JSON.stringify([
-        row,
+        originalRow,
         skills,
         live.map((m) => [m.id, (m as any).ledger?.revision]),
       ]),
@@ -144,7 +151,7 @@ async function source(actor: Scope, id: string) {
 }
 router.use((_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
-  if (!config()) {
+  if (!enabled()) {
     res.status(404).end();
     return;
   }
@@ -177,7 +184,7 @@ async function taskFor(actor: Scope, id: string) {
   if (
     !scene ||
     !skill?.scene ||
-    scene.name !== skill.name ||
+    scene.name !== (skill.practice??skill.name) ||
     item.revision !== src.revision
   )
     throw hidden();
@@ -189,7 +196,7 @@ router.get(
     if (!plansEnabled()) return res.json([]);
     const actor = await scope(req.user.id);
     const rows = await db
-      .select({ task: tasks, scenario: s.scenarioId, key: attempts.key })
+      .select({ task: tasks, scenario: s.scenarioId, binding:s.competencyBinding,key: attempts.key })
       .from(tasks)
       .innerJoin(attempts, eq(tasks.attemptId, attempts.id))
       .innerJoin(f, eq(f.id, attempts.feedbackId))
@@ -211,9 +218,9 @@ router.get(
     res.json(
       rows
         .filter((r) =>
-          library(config(), actor.org, r.scenario).some(
+          skillsFor(actor.org,r).some(
             (k) =>
-              k.key === r.key && k.name === findScene(r.task.sceneId)?.name,
+              k.key === r.key && (k.practice??k.name) === findScene(r.task.sceneId)?.name,
           ),
         )
         .map((r) => summary(r.task, Date.now())),
@@ -316,10 +323,11 @@ router.get(
       if (seen.has(row.runId) || !Array.isArray(row.details) || !row.completed)
         continue;
       seen.add(row.runId);
-      const skills = library(config(), actor.org, row.scenario);
+      const skills = skillsFor(actor.org,row);
       for (const o of observe(skills, row.scores, row.details, [])) {
         const key = JSON.stringify([
           row.scenario,
+          o.frameworkVersion,
           row.rubric,
           row.version,
           o.key,
@@ -490,7 +498,7 @@ router.post(
         )
           return false;
         const plan = schedule(
-          skill.name,
+          skill.practice??skill.name,
           used.map((t) => t.sceneId),
           src.turns.map((t) => t.message).join("\n"),
           Date.now(),

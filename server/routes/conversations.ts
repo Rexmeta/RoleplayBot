@@ -1,3 +1,4 @@
+import { bindingFor } from "../services/enterprise/competency";
 import { assessmentOrg } from "../services/enterprise/policy";
 import { accessAudit } from "../middleware/accessAudit";
 import { Router } from "express";
@@ -218,6 +219,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
         difficulty: validatedData.difficulty,
         status: 'active',
         ...binding,
+        competencyBinding: await bindingFor(organizationId, user?.organizationId, validatedData.scenarioId),
         reviewOrgId: assessmentOrg(organizationId, user?.organizationId, validatedData.scenarioId),
       } as any);
 

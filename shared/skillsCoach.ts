@@ -1,4 +1,9 @@
 export type Skill = {
+  job?: string;
+  grade?: string;
+  competency?: string;
+  frameworkVersion?: number;
+  practice?: string;
   key: string;
   name: string;
   goal: string;

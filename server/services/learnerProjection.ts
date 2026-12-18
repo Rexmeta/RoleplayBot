@@ -36,9 +36,10 @@ export function learnerTranslation(t: Row) {
   };
 }
 export function learnerRun(row: Row): Row {
-  const { scenarioSnapshot, evaluationHarnessSnapshot, rubricSnapshot, personaSnapshot, personaRuns, feedback, ...rest } = row;
+  const { competencyBinding, scenarioSnapshot, evaluationHarnessSnapshot, rubricSnapshot, personaSnapshot, personaRuns, feedback, ...rest } = row;
   if (feedback !== undefined) rest.feedback = feedback && typeof feedback === 'object' && !Array.isArray(feedback) ? learnerRun(feedback) : feedback;
   if (personaSnapshot !== undefined) rest.personaSnapshot = learnerPersona(personaSnapshot);
   if (Array.isArray(personaRuns)) rest.personaRuns = personaRuns.map(learnerRun);
   return rest;
 }
+

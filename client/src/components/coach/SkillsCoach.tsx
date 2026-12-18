@@ -37,12 +37,12 @@ export function MySkills({ owner }: { owner: string }) {
         최근 유효 평가 100건 내에서 시나리오와 평가 기준별로 표시합니다. 코칭
         연습은 제외됩니다.
       </p>
-      {data.map(({ name, goal, target, observations, title, version }, i) => {
+      {data.map(({ name, goal, target, observations, title, version,job,grade,frameworkVersion }, i) => {
         const last = observations[0];
         return (
           <details key={i} className="border-t py-3">
             <summary className="cursor-pointer font-medium">
-              {title} · {name} {version != null && "(v" + version + ")"} ·{" "}
+              {frameworkVersion && <span>{job} · {grade} · 역량모델 v{frameworkVersion} / </span>}{title} · {name} {version != null && "(v" + version + ")"} ·{" "}
               {last.score}/{last.max}점 · 목표 {target}% · {observations.length}
               회
             </summary>

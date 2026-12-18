@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { AppHeader } from "@/components/AppHeader";
 import { useState, useEffect } from "react";
 import { Activity, BarChart3, Brain, Filter, Heart, Languages, Library, LineChart, ListChecks, RefreshCw, ShoppingBag, Users } from "lucide-react";
-import { authFetch } from "@/lib/authFetch";
+import { authFetch, authFetchRaw } from "@/lib/authFetch";
 import { TranslationDashboard } from "@/components/admin/TranslationDashboard";
 import { StoreRevenueTab } from "@/components/admin/StoreRevenueTab";
 import { OverviewTab } from "@/components/admin/OverviewTab";
@@ -61,6 +61,13 @@ function getRelativeTime(timestamp: number): string {
 export default function AdminDashboard() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { data: studioAvailable } = useQuery({
+    queryKey: ["/api/competency/status", user?.id],
+    enabled: (user?.role === "admin" || user?.role === "operator") && !user.assignedCategoryId,
+    queryFn: async () => (await authFetchRaw("/api/competency/status")).ok,
+    retry: false,
+    staleTime: 60000,
+  });
   const [activeTab, setActiveTab] = useState('participants');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -217,6 +224,7 @@ export default function AdminDashboard() {
         onActiveChange={setActiveTab}
         footerNote="조회 전용 화면입니다. 데이터는 2분마다 자동으로 갱신됩니다."
         headerActions={<>
+          {studioAvailable && <Button asChild variant="outline" size="sm"><a href="/admin/competency">역량모델 관리</a></Button>}
           {oldestUpdatedAt > 0 && (
             <span
               className="hidden text-xs text-slate-500 tabular-nums md:inline"

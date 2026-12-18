@@ -1,3 +1,4 @@
+import competencyRouter from "./routes/competency";
 import skillsCoachRouter from "./routes/skillsCoach";
 import type { Express } from "express";
 import type { Server } from "http";
@@ -252,6 +253,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   // Routers that use relative paths — mount at their domain prefix
   app.use('/api/bookmarks', createBookmarksRouter(isAuthenticated));
   app.use('/api/scenarios', createScenariosRouter(isAuthenticated));
+  app.use('/api/competency', isAuthenticated, competencyRouter);
   app.use('/api/coach', isAuthenticated, skillsCoachRouter);
   app.use('/api/conversations', createConversationsRouter(isAuthenticated));
   app.use('/api/simulation', createSimulationRouter(isAuthenticated));
