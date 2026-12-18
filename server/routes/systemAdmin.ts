@@ -13,7 +13,11 @@ import { VALID_REALTIME_MODEL_VALUES } from "../../shared/realtimeModels";
 import { VIDEO_AVATAR_ACCESS_SETTING, parseBooleanSetting } from "../services/videoAvatarAccess";
 import { parseAIModelPolicy, type AIFeature } from "../services/aiServiceFactory";
 import { OpenRouterProvider, normalizeOpenRouterEndpoint, normalizeOpenRouterModel, type OpenRouterCatalogModel } from "../services/providers/openrouterProvider";
-import { createObjectStorageMediaArchive, NoObjectStorageMediaError } from "../services/objectStorageMediaArchive";
+import {
+  listObjectStorageMediaEntries,
+  streamObjectStorageMediaArchive,
+  NoObjectStorageMediaError,
+} from "../services/objectStorageMediaArchive";
 
 export default function createSystemAdminRouter(isAuthenticated: any) {
   const router = Router();
@@ -210,47 +214,55 @@ export default function createSystemAdminRouter(isAuthenticated: any) {
     }
   }));
 
-  router.post("/database-backup/object-storage-media", isAuthenticated, isSystemAdmin, asyncHandler(async (_req, res) => {
+  router.post("/database-backup/object-storage-media", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {
     if (mediaBackupRunning) {
       throw createHttpError(409, "A media backup is being prepared. Wait for it to finish before retrying.");
     }
     mediaBackupRunning = true;
 
-    let archive: Awaited<ReturnType<typeof createObjectStorageMediaArchive>> | undefined;
     const abortController = new AbortController();
-    res.once("close", () => {
-      if (!res.writableEnded) abortController.abort();
-    });
+    let completed = false;
+    const abortBackup = () => {
+      if (!completed && !res.writableFinished && !abortController.signal.aborted) {
+        abortController.abort();
+      }
+    };
+    req.once("aborted", abortBackup);
+    res.once("close", abortBackup);
+    res.once("timeout", abortBackup);
+
     try {
-      archive = await createObjectStorageMediaArchive(abortController.signal);
+      const entries = await listObjectStorageMediaEntries(abortController.signal);
+      if (abortController.signal.aborted || res.destroyed || res.writableEnded) return;
+
+      const filename = `roleplayx-object-storage-media-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;
+      res.status(200).set({
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+        "X-Accel-Buffering": "no",
+        "X-Backup-File-Count": String(entries.length),
+      });
+      res.flushHeaders();
+
+      await streamObjectStorageMediaArchive(entries, res, abortController.signal);
+      completed = true;
     } catch (error) {
       if (abortController.signal.aborted || res.destroyed || res.writableEnded) return;
+      if (res.headersSent) {
+        console.error("[MediaBackup] Streaming ZIP failed after headers were sent:", error);
+        res.destroy();
+        return;
+      }
       if (error instanceof NoObjectStorageMediaError) throw createHttpError(404, error.message);
       throw createHttpError(503, "Could not create the Object Storage media backup. Check storage configuration.");
     } finally {
+      req.removeListener("aborted", abortBackup);
+      res.removeListener("close", abortBackup);
+      res.removeListener("timeout", abortBackup);
       mediaBackupRunning = false;
     }
-    if (!archive) return;
-    if (res.destroyed || res.writableEnded) {
-      await rm(archive.tempDirectory, { recursive: true, force: true }).catch(() => undefined);
-      return;
-    }
-
-    const filename = `roleplayx-object-storage-media-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;
-    res.status(200).set({
-      "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Content-Length": String(archive.size),
-      "Cache-Control": "no-store, no-cache, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "X-Backup-File-Count": String(archive.fileCount),
-    });
-    const cleanup = () => {
-      void rm(archive!.tempDirectory, { recursive: true, force: true }).catch(() => undefined);
-    };
-    res.once("finish", cleanup);
-    res.once("close", cleanup);
-    createReadStream(archive.archivePath).on("error", () => res.destroy()).pipe(res);
   }));
 
   router.get("/users", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {

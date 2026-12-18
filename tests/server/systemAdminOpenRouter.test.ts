@@ -1,18 +1,21 @@
 import express from "express";
 import request from "supertest";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { upsertSystemSetting, createObjectStorageMediaArchive, NoObjectStorageMediaError } = vi.hoisted(() => ({
+const {
+  upsertSystemSetting,
+  listObjectStorageMediaEntries,
+  streamObjectStorageMediaArchive,
+  NoObjectStorageMediaError,
+} = vi.hoisted(() => ({
   upsertSystemSetting: vi.fn(async (setting: any) => ({
     id: "setting-1",
     ...setting,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   })),
-  createObjectStorageMediaArchive: vi.fn(),
+  listObjectStorageMediaEntries: vi.fn(),
+  streamObjectStorageMediaArchive: vi.fn(),
   NoObjectStorageMediaError: class extends Error {},
 }));
 
@@ -25,7 +28,8 @@ vi.mock("../../server/middleware/authMiddleware", () => ({
 }));
 
 vi.mock("../../server/services/objectStorageMediaArchive", () => ({
-  createObjectStorageMediaArchive,
+  listObjectStorageMediaEntries,
+  streamObjectStorageMediaArchive,
   NoObjectStorageMediaError,
 }));
 
@@ -142,31 +146,29 @@ describe("OpenRouter system admin controls", () => {
     }
   });
 
-  it("releases the media backup lock after an export failure so the next request can retry", async () => {
-    const tempDirectory = await mkdtemp(join(tmpdir(), "media-backup-route-test-"));
-    const archivePath = join(tempDirectory, "test.zip");
-    await writeFile(archivePath, "zip-test");
-    createObjectStorageMediaArchive
+  it("releases the media backup lock after a failure and streams ZIP on retry", async () => {
+    listObjectStorageMediaEntries
       .mockRejectedValueOnce(new Error("simulated storage failure"))
-      .mockResolvedValueOnce({
-        tempDirectory,
-        archivePath,
-        fileCount: 2,
-        size: 8,
-      });
+      .mockResolvedValueOnce([
+        { file: {} as any, archiveName: "public-1/a.png", sizeBytes: 4 },
+        { file: {} as any, archiveName: "private/b.mp4", sizeBytes: 4 },
+      ]);
+    streamObjectStorageMediaArchive.mockImplementationOnce(async (_entries: any, output: any) => {
+      output.write(Buffer.from("zip-stream-test"));
+      output.end();
+      return 2;
+    });
 
-    try {
-      const app = makeApp();
-      const first = await request(app).post("/api/system-admin/database-backup/object-storage-media");
-      expect(first.status).toBe(503);
+    const app = makeApp();
+    const first = await request(app).post("/api/system-admin/database-backup/object-storage-media");
+    expect(first.status).toBe(503);
 
-      const second = await request(app).post("/api/system-admin/database-backup/object-storage-media");
-      expect(second.status).toBe(200);
-      expect(second.headers["x-backup-file-count"]).toBe("2");
-      expect(createObjectStorageMediaArchive).toHaveBeenCalledTimes(2);
-    } finally {
-      await rm(tempDirectory, { recursive: true, force: true });
-    }
+    const second = await request(app).post("/api/system-admin/database-backup/object-storage-media");
+    expect(second.status).toBe(200);
+    expect(second.headers["content-type"]).toContain("application/zip");
+    expect(second.headers["x-backup-file-count"]).toBe("2");
+    expect(listObjectStorageMediaEntries).toHaveBeenCalledTimes(2);
+    expect(streamObjectStorageMediaArchive).toHaveBeenCalledTimes(1);
   });
 
   it("returns only safe text catalog fields and caches the catalog", async () => {

@@ -195,6 +195,9 @@ app.use((req, res, next) => {
     if (!res.headersSent) {
       console.error(`Request timeout (${timeoutMs}ms): ${req.method} ${req.path}`);
       res.status(504).json({ message: 'Request timeout' });
+    } else if (isMediaBackupEndpoint && !res.destroyed) {
+      console.error(`Streaming request timeout (${timeoutMs}ms): ${req.method} ${req.path}`);
+      res.destroy();
     }
   });
   next();
