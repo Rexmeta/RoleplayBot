@@ -1,3 +1,4 @@
+import { rejectLegacyRoleplay } from "./enterprise/roleplayMode";
 import type { AIServiceInterface, AIModelPolicy, StrategyReflectionEvaluation, StrategyEvaluationInput, RoleplayScenario, EvaluationCriteriaWithDimensions } from "./aiService";
 import { OptimizedGeminiProvider } from "./providers/optimizedGeminiProvider";
 import { OpenAIProvider } from "./providers/openaiProvider";
@@ -206,6 +207,8 @@ export async function getModelForFeature(feature: AIFeature): Promise<string> {
  * @param feature 기능 유형 (conversation, feedback, strategy, scenario)
  */
 export async function getAIServiceForFeature(feature: AIFeature): Promise<AIServiceInterface> {
+  if (["conversation", "feedback", "strategy", "evaluation", "realtime", "summarization", "emotion"].includes(feature))
+    rejectLegacyRoleplay();
   const policy = await getPolicyForFeature(feature);
   console.log(`🤖 Creating AI service for ${feature} with provider: ${policy.provider}, model: ${policy.model}`);
   return AIServiceFactory.createServiceWithPolicy(policy);

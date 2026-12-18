@@ -1,3 +1,5 @@
+import { gatewayReply, runOrg } from "../services/enterprise/roleplayGateway";
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { bindingFor } from "../services/enterprise/competency";
 import { assessmentOrg } from "../services/enterprise/policy";
 import { accessAudit } from "../middleware/accessAudit";
@@ -167,6 +169,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
     if (req.body.language != null && !isConversationLanguage(req.body.language)) {
       throw createHttpError(400, 'invalid_conversation_language');
     }
+    if (protectedRoleplay() && validatedData.mode && validatedData.mode !== "text")
+      throw createHttpError(403, "Protected roleplay supports text only");
     const startLanguage = resolveConversationLanguage(undefined, req.body.language, user?.preferredLanguage);
 
     const forceNewRun = req.body.forceNewRun === true;
@@ -191,6 +195,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
       scenarioRun = await storage.findActiveScenarioRun(userId, validatedData.scenarioId);
     }
 
+    if (protectedRoleplay() && scenarioRun && (!user?.organizationId || scenarioRun.gatewayOrgId !== user.organizationId))
+      throw createHttpError(409, "Start a new protected run");
     if (scenarioRun) {
       console.log(`♻️ 기존 Scenario Run 재사용: ${scenarioRun.id} (attempt #${scenarioRun.attemptNumber})`);
     } else {
@@ -199,6 +205,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
       const attemptNumber = sameScenarioRuns.length + 1;
 
       const organizationId = await resolveConversationOrganization(user, validatedData.scenarioId);
+      if (protectedRoleplay() && (!user?.organizationId || organizationId !== user.organizationId))
+        throw createHttpError(403, "Organization mismatch");
       // Check learner content rights before storing any snapshot of private/paid content.
       if (user?.role !== "admin" && user?.role !== "operator") {
         const source = await storage.getScenario(validatedData.scenarioId);
@@ -648,6 +656,11 @@ export default function createConversationsRouter(isAuthenticated: any) {
 
     let { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId);
     if (personaRun.mode === "tavus_full") throw createHttpError(409, "tavus_full_pipeline_active");
+    const guarded = protectedRoleplay();
+    if (guarded) {
+      if ((personaRun.mode || scenarioRun.mode) !== "text") throw createHttpError(403, "Protected roleplay supports text only");
+      await runOrg(personaRunId, userId);
+    }
     const ledgerEnabled = usesLedger(personaRun);
     let boundLanguage: unknown;
     if (ledgerEnabled) {
@@ -733,7 +746,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       }
     }
 
-    if (!isSkipTurn) {
+    if (!isSkipTurn && !guarded) {
       await recordMessage({
         personaRunId,
         sender: "user",
@@ -1048,6 +1061,17 @@ ${userNameLine}
     const conversationMode = personaRun!.mode || scenarioRun!.mode;
     const useStreaming = wantsStream && conversationMode === 'text' && !isSkipTurn;
 
+    // Buffer the masked response before accepting a user turn or sending SSE headers.
+    let protectedReply: Awaited<ReturnType<typeof gatewayReply>> | undefined;
+    if (guarded) {
+      try {
+        protectedReply = await gatewayReply(personaRunId, userId, scenarioForAI, persona, messagesForAI, userLanguage);
+        if (!isSkipTurn) await recordMessage({ personaRunId, sender: "user", message, turnIndex: currentTurnIndex });
+      } catch (error) {
+        await ledgerTurn?.fail();
+        throw error;
+      }
+    }
     if (useStreaming) {
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
@@ -1082,7 +1106,7 @@ ${userNameLine}
 
       let fullContent = '';
       try {
-        const stream = await generateStreamingAIResponse(
+        const stream = protectedReply ? [protectedReply.content] : await generateStreamingAIResponse(
           scenarioForAI, messagesForAI, persona, undefined, userLanguage, userName
         );
         for await (const chunk of stream) {
@@ -1353,7 +1377,7 @@ ${userNameLine}
     }
     // ── End of SSE Streaming path ────────────────────────────────────────────────
 
-    const aiResult = await generateAIResponse(
+    const aiResult = protectedReply ?? await generateAIResponse(
       scenarioForAI,
       messagesForAI,
       persona,
@@ -1650,6 +1674,7 @@ ${userNameLine}
   // handled by GET routes that do pass the role.  See the corresponding test in
   // tests/server/realtimeMessageUpsert.test.ts.
   router.post("/:id/realtime-messages", isAuthenticated, checkTokenQuota, asyncHandler(async (req: any, res) => {
+    if (protectedRoleplay()) throw createHttpError(403, "Voice disabled by organization policy");
     const userId = req.user?.id;
     const personaRunId = req.params.id;
 

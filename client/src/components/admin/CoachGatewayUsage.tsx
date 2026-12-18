@@ -4,6 +4,8 @@ type Model = { model: string; destination: "internal" | "external" };
 type Report = {
   mode: string;
   monthlyCalls: number;
+  conversation?: Model;
+  feedback?: Model;
   replay: Model;
   evaluation: Model;
   rows: (Model & {
@@ -45,7 +47,7 @@ export function CoachGatewayUsage({ userId }: { userId: string }) {
   return (
     <section className="mb-5 space-y-3 rounded-xl border p-4 text-sm">
       <div className="flex justify-between gap-3">
-        <h3 className="font-semibold">AI 스킬 코칭 · 이번 달 (UTC)</h3>
+        <h3 className="font-semibold">AI 게이트웨이 · 이번 달 (UTC)</h3>
         <button disabled={isFetching} onClick={() => refetch()}>
           새로고침
         </button>
@@ -54,6 +56,12 @@ export function CoachGatewayUsage({ userId }: { userId: string }) {
         {data.mode === "internal-only" ? "내부 모델 전용" : "조직 승인 모델"} ·
         재연습 {label(data.replay)} · 채점 {label(data.evaluation)}
       </p>
+      {data.conversation && data.feedback && (
+        <p>
+          대화 {label(data.conversation)} · 최종 평가 {label(data.feedback)} ·
+          실시간 음성 차단
+        </p>
+      )}
       <p>
         호출 {calls.toLocaleString()} / {data.monthlyCalls.toLocaleString()}회{" "}
         {calls >= data.monthlyCalls && " · 한도 도달"}
@@ -86,7 +94,14 @@ export function CoachGatewayUsage({ userId }: { userId: string }) {
                   key={JSON.stringify([r.feature, r.model, r.destination])}
                 >
                   <td className="p-2">
-                    {r.feature === "replay" ? "재연습" : "채점"} · {label(r)}
+                    {r.feature === "conversation"
+                      ? "대화"
+                      : r.feature === "feedback"
+                        ? "최종 평가"
+                        : r.feature === "replay"
+                          ? "재연습"
+                          : "채점"}{" "}
+                    · {label(r)}
                   </td>
                   <td>{r.calls}</td>
                   <td>{r.failed}</td>

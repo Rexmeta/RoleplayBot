@@ -1,3 +1,4 @@
+import { protectedRoleplay, blockExternalVoice } from "./services/enterprise/roleplayMode";
 import competencyRouter from "./routes/competency";
 import skillsCoachRouter from "./routes/skillsCoach";
 import type { Express } from "express";
@@ -58,7 +59,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
 
   const { setupAuth, isAuthenticated } = await import('./auth');
   setupAuth(app);
-  app.use(createGuestDemoRouter());
+  if (!protectedRoleplay()) app.use(createGuestDemoRouter());
   // Public verification material only. Never derive issuer/JWKS from Host headers.
   app.get("/.well-known/jwks.json", (_req, res) => {
     try {
@@ -69,9 +70,14 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
       res.status(503).json({ code: "avatar_delegation_not_configured" });
     }
   });
+  if (protectedRoleplay()) {
+    app.use(["/api/live-avatar", "/api/tavus"], (_req, res) => {
+      res.status(403).json({ code: "external_avatar_disabled" });
+    });
+  }
   app.use("/api/live-avatar", createLiveAvatarRouter(isAuthenticated));
   app.use("/api/tavus", createTavusRouter(isAuthenticated));
-  startTavusWorker();
+  if (!protectedRoleplay()) startTavusWorker();
 
   // Seed model_translation setting if not present
   try {
@@ -396,6 +402,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   });
 
   wss.on('connection', async (ws: WebSocket, req) => {
+    if (blockExternalVoice(ws)) return;
     console.log('🎙️ New WebSocket connection for realtime voice');
 
     // ③ Register ALL event handlers IMMEDIATELY so client.ready is never dropped.

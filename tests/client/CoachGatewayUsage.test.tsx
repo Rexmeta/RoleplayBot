@@ -53,3 +53,13 @@ it("does not expose raw policy errors", async () => {
   await screen.findByRole("alert");
   expect(screen.queryByText("private")).toBeNull();
 });
+it("shows protected conversation and feedback routes separately", async () => {
+  const chat = { model: "chat-v1", destination: "internal" };
+  const judge = { model: "judge-v1", destination: "internal" };
+  vi.mocked(authFetchRaw).mockResolvedValue(Response.json({
+    mode: "internal-only", monthlyCalls: 10, conversation: chat, feedback: judge,
+    replay: chat, evaluation: judge, rows: [],
+  }));
+  mount();
+  await screen.findByText(/대화 내부 chat-v1 · 최종 평가 내부 judge-v1 · 실시간 음성 차단/);
+});

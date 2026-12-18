@@ -1,3 +1,4 @@
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { prepareGateway, reserveGateway, dispatchGateway, gatewayReport } from "../services/enterprise/coachGateway";
 import { hrOrg } from "../services/enterprise/policy";
 import { accessAudit } from "../middleware/accessAudit";
@@ -68,6 +69,7 @@ async function scope(owner: string) {
       and(
         eq(users.id, owner),
         eq(users.isActive, true),
+        eq(users.isAnonymized, false),
         eq(organizations.isActive, true),
       ),
     );
@@ -99,6 +101,7 @@ function reports(actor: Scope, runId?: string) {
     .where(
       and(
         eq(s.userId, actor.owner),
+        protectedRoleplay() ? eq(s.gatewayOrgId, actor.org) : undefined,
         isNull(s.reviewOrgId),
         eq(scenarios.organizationId, actor.org),
         eq(scenarios.isDeleted, false),
@@ -151,14 +154,6 @@ async function source(actor: Scope, id: string) {
     persona,
   };
 }
-router.use((_req, res, next) => {
-  res.set("Cache-Control", "private, no-store");
-  if (!enabled()) {
-    res.status(404).end();
-    return;
-  }
-  next();
-});
 router.get("/gateway/usage", asyncHandler(async (req, res) => {
   const actor = await storage.getUser(req.user.id);
   const org = hrOrg(actor, req.query.org);
@@ -169,6 +164,14 @@ router.get("/gateway/usage", asyncHandler(async (req, res) => {
   if (!report) return res.sendStatus(404);
   res.json(report);
 }));
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  if (!enabled()) {
+    res.status(404).end();
+    return;
+  }
+  next();
+});
 const plansEnabled = () => process.env.SKILLS_COACH_PLANS_ENABLED === "true";
 const tasksFor = (actor: Scope) =>
   and(
@@ -219,6 +222,7 @@ router.get(
         and(
           tasksFor(actor),
           eq(s.userId, actor.owner),
+        protectedRoleplay() ? eq(s.gatewayOrgId, actor.org) : undefined,
         isNull(s.reviewOrgId),
           eq(scenarios.organizationId, actor.org),
           eq(scenarios.isDeleted, false),

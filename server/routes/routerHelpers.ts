@@ -1,3 +1,5 @@
+import { gatewayFeedback } from "../services/enterprise/roleplayGateway";
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { fileManager } from "../services/fileManager";
@@ -318,8 +320,8 @@ export async function generateAndSaveFeedback(
 
   const evaluationCriteria = await loadEvaluationCriteria(scenarioObj, userLanguage);
 
-  let feedbackModelName = 'gemini-2.5-flash';
-  try {
+  let feedbackModelName = protectedRoleplay() ? 'not-called' : 'gemini-2.5-flash';
+  if (!protectedRoleplay()) try {
     const { getModelForFeature } = await import('../services/aiServiceFactory');
     feedbackModelName = await getModelForFeature('feedback');
   } catch {
@@ -387,10 +389,27 @@ export async function generateAndSaveFeedback(
 
   const isInsufficientConversation = userMessages.length < scenarioMinValidTurns;
 
+  const fallbackDimensions = [
+    { key: 'clarityLogic', name: '명확성 & 논리성', weight: 20, minScore: 1, maxScore: 10, icon: '🎯', color: 'blue', description: '발언의 구조화, 핵심 전달, 모호성 최소화' },
+    { key: 'listeningEmpathy', name: '경청 & 공감', weight: 20, minScore: 1, maxScore: 10, icon: '👂', color: 'green', description: '재진술·요약, 감정 인식, 우려 존중' },
+    { key: 'appropriatenessAdaptability', name: '적절성 & 상황 대응', weight: 20, minScore: 1, maxScore: 10, icon: '⚡', color: 'yellow', description: '맥락 적합한 표현, 유연한 갈등 대응' },
+    { key: 'persuasivenessImpact', name: '설득력 & 영향력', weight: 20, minScore: 1, maxScore: 10, icon: '🎪', color: 'purple', description: '논리적 근거, 사례 활용, 행동 변화 유도' },
+    { key: 'strategicCommunication', name: '전략적 커뮤니케이션', weight: 20, minScore: 1, maxScore: 10, icon: '🎲', color: 'red', description: '목표 지향적 대화, 협상·조율, 주도성' },
+  ];
+  const activeDimensions = (evaluationCriteria?.dimensions && evaluationCriteria.dimensions.length > 0)
+    ? evaluationCriteria.dimensions
+    : fallbackDimensions;
   let feedbackData: any;
   if (isInsufficientConversation) {
     console.log(`⚠️ 대화 부족 감지 (발화 수: ${userMessages.length}, 글자 수: ${totalUserWords}) → AI 호출 없이 평가 불가 피드백 생성`);
     feedbackData = generateInsufficientConversationFeedback(evaluationCriteria, userMessages.length, totalUserWords, validUserMessages.length, earlyConfidence);
+  } else if (protectedRoleplay()) {
+    if (quick) throw createHttpError(403, "Quick reports disabled by organization policy");
+    await assertJobActive();
+    const report = await gatewayFeedback(conversationId, conversation.messages, activeDimensions, userLanguage);
+    feedbackData = report.data;
+    modelSnapshot.model = report.model;
+    modelSnapshot.provider = "enterprise-gateway";
   } else if (quick) {
     // 외부 연결: 전체 리포트 대신 종합 점수와 종합 코멘트만 한 번의 호출로 생성한다.
     const { generateQuickFeedback } = await import('../services/quickFeedback');
@@ -514,16 +533,6 @@ export async function generateAndSaveFeedback(
   }
 
   const dimFeedback = feedbackData.dimensionFeedback || {};
-  const fallbackDimensions = [
-    { key: 'clarityLogic', name: '명확성 & 논리성', weight: 20, minScore: 1, maxScore: 10, icon: '🎯', color: 'blue', description: '발언의 구조화, 핵심 전달, 모호성 최소화' },
-    { key: 'listeningEmpathy', name: '경청 & 공감', weight: 20, minScore: 1, maxScore: 10, icon: '👂', color: 'green', description: '재진술·요약, 감정 인식, 우려 존중' },
-    { key: 'appropriatenessAdaptability', name: '적절성 & 상황 대응', weight: 20, minScore: 1, maxScore: 10, icon: '⚡', color: 'yellow', description: '맥락 적합한 표현, 유연한 갈등 대응' },
-    { key: 'persuasivenessImpact', name: '설득력 & 영향력', weight: 20, minScore: 1, maxScore: 10, icon: '🎪', color: 'purple', description: '논리적 근거, 사례 활용, 행동 변화 유도' },
-    { key: 'strategicCommunication', name: '전략적 커뮤니케이션', weight: 20, minScore: 1, maxScore: 10, icon: '🎲', color: 'red', description: '목표 지향적 대화, 협상·조율, 주도성' },
-  ];
-  const activeDimensions = (evaluationCriteria?.dimensions && evaluationCriteria.dimensions.length > 0)
-    ? evaluationCriteria.dimensions
-    : fallbackDimensions;
   if (evaluationCriteria?.dimensions && evaluationCriteria.dimensions.length > 0) {
     console.log(`📊 [점수매핑] 시나리오 평가기준 적용: ${evaluationCriteria.name} (${evaluationCriteria.dimensions.length}개 차원: ${evaluationCriteria.dimensions.map((d: any) => d.key).join(', ')})`);
   } else {
@@ -649,7 +658,7 @@ export async function generateAndSaveFeedback(
   }
 
   // Generate per-persona segment feedbacks for multi-persona scenarios
-  if (!isInsufficientByConfidence && segmentFeedbackEnabled) {
+  if (!protectedRoleplay() && !isInsufficientByConfidence && segmentFeedbackEnabled) {
     try {
       const personaRunForSegments = await storage.getPersonaRun(conversationId);
       const personaSwitchLog: Array<{ turn: number; fromPersonaIndex: number; toPersonaIndex: number }> =
@@ -830,6 +839,7 @@ export async function performStrategicAnalysis(
   userLanguage: 'ko' | 'en' | 'ja' | 'zh' = 'ko',
   persistAnalysis?: (analysis: any) => Promise<any>,
 ) {
+  if (protectedRoleplay()) return;
   try {
     const strategyChoices = await storage.getStrategyChoices(conversationId);
     if (!strategyChoices || strategyChoices.length === 0) {

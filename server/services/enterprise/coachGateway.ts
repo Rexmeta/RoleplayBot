@@ -1,3 +1,4 @@
+import { protectedRoleplay } from "./roleplayMode";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -41,6 +42,8 @@ const config = z
         .object({
           org: label,
           mode: z.enum(["internal-only", "approved"]),
+          conversation: label.optional(),
+          feedback: label.optional(),
           replay: label,
           evaluation: label,
           monthlyCalls: z.number().int().min(0).max(100000000),
@@ -50,13 +53,18 @@ const config = z
   })
   .strict();
 
-type Feature = "replay" | "evaluation";
+type Feature = "replay" | "evaluation" | "conversation" | "feedback";
 type Message = { role: "system" | "user" | "assistant"; content: string };
 const failure = (status = 503) =>
   Object.assign(new Error("Coach gateway unavailable"), { status });
 function policy(org: string) {
   const raw = process.env.COACH_GATEWAY_CONFIG;
   const enabled = process.env.COACH_GATEWAY_ENABLED;
+  if (
+    protectedRoleplay() &&
+    (process.env.ROLEPLAY_GATEWAY_ENABLED !== "true" || enabled !== "true")
+  )
+    throw failure();
   if (raw === undefined && (enabled === undefined || enabled === "false"))
     return null;
   if (enabled !== "true" || !raw) throw failure();
@@ -79,6 +87,8 @@ function policy(org: string) {
     return t;
   }
   return {
+    conversation: protectedRoleplay() ? resolve("conversation") : null,
+    feedback: protectedRoleplay() ? resolve("feedback") : null,
     mode: row.mode,
     monthlyCalls: row.monthlyCalls,
     replay: resolve("replay"),
@@ -106,6 +116,7 @@ export function prepareGateway(
   const p = policy(org);
   if (!p) return null;
   const t = p[feature];
+  if (!t) throw failure();
   let masked = 0;
   const clean = messages.map(({ role, content }) => {
     const { value, count } = redact(content);
@@ -115,7 +126,7 @@ export function prepareGateway(
   const body = JSON.stringify({
     model: t.model,
     messages: clean,
-    max_tokens: 800,
+    max_tokens: feature === "feedback" ? 4096 : 800,
   });
   if (Buffer.byteLength(body) > 128000) throw failure(413);
   return {
@@ -236,6 +247,12 @@ export async function gatewayReport(org: string) {
     destination: t.destination,
   });
   return {
+    ...(p.conversation && p.feedback
+      ? {
+          conversation: describe(p.conversation),
+          feedback: describe(p.feedback),
+        }
+      : {}),
     mode: p.mode,
     monthlyCalls: p.monthlyCalls,
     replay: describe(p.replay),
