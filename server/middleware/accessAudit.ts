@@ -8,7 +8,7 @@ export function fingerprint(id: unknown) {
 }
 // Use the route template, never the URL, body, transcript or query string.
 export function accessAudit(
-  area: "identity" | "competency" | "analytics" | "hr" | "conversation" | "coach" | "ledger",
+  area: "privacy" | "identity" | "competency" | "analytics" | "hr" | "conversation" | "coach" | "ledger",
 ): RequestHandler {
   return (req, res, next) => {
     const eventId = randomUUID();
@@ -38,6 +38,7 @@ export function accessAudit(
           ),
           subject: fingerprint(area === "hr" ? req.query.userId : area === "identity" ? res.locals.identitySubject : null),
           ...(area === "identity" && typeof res.locals.identityEnabled === "boolean" ? { enabled: res.locals.identityEnabled } : {}),
+          ...(area === "privacy" && res.locals.privacyDecision ? { decision: res.locals.privacyDecision } : {}),
           status: res.writableFinished ? res.statusCode : 499,
         }),
       );

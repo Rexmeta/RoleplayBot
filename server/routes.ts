@@ -1,3 +1,5 @@
+import privacyRouter from "./routes/privacy";
+import { startRetention } from "./services/enterprise/retention";
 import { enterpriseDirectory } from "./routes/enterpriseDirectory";
 import enterpriseIdentity from "./routes/enterpriseIdentity";
 import { localAllowed, identityConfig } from "./services/enterprise/identity";
@@ -65,6 +67,8 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use("/api/enterprise", enterpriseIdentity);
   app.get("/api/enterprise/directory", isAuthenticated, enterpriseDirectory);
   setupAuth(app);
+  app.use("/api/privacy", isAuthenticated, privacyRouter);
+  startRetention();
   if (!protectedRoleplay()) app.use(createGuestDemoRouter());
   // Public verification material only. Never derive issuer/JWKS from Host headers.
   app.get("/.well-known/jwks.json", (_req, res) => {

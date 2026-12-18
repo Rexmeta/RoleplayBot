@@ -1,3 +1,4 @@
+import { PrivacyPanel } from "@/components/PrivacyPanel";
 import { EnterpriseDirectory } from "@/components/admin/EnterpriseDirectory";
 import { CoachGatewayUsage } from "@/components/admin/CoachGatewayUsage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -283,6 +284,7 @@ export default function AdminDashboard() {
         </> : undefined}
       >
           <WorkspacePanel id="participants">
+            {activeTab === "participants" && user?.role === "admin" && !user.assignedCategoryId && <PrivacyPanel userId={user.id} admin />}
             {activeTab === "participants" && user?.id && !user.assignedCategoryId && (user.role === "operator" || user.role === "admin") && <EnterpriseDirectory userId={user.id} />}
             <ParticipantsTab
               participantsData={participantsData}

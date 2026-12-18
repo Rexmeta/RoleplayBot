@@ -1,3 +1,4 @@
+import { managed } from "../services/enterprise/retention";
 import { gatewayReply, runOrg } from "../services/enterprise/roleplayGateway";
 import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { bindingFor } from "../services/enterprise/competency";
@@ -1881,6 +1882,8 @@ ${userNameLine}
 
     const { personaRun } = await verifyPersonaRunOwnership(personaRunId, userId);
 
+    const parent = await storage.getScenarioRun(personaRun.scenarioRunId);
+    if (!parent || await managed(parent.id,parent.gatewayOrgId)) throw createHttpError(409, "조직 보존 정책이 적용되는 대화는 초기화할 수 없습니다.");
     const reset = await resetFeedbackJob(personaRunId, {
       status: personaRun!.feedbackStatus,
       token: personaRun!.feedbackJobToken,
@@ -2027,6 +2030,7 @@ ${userNameLine}
     }
 
     if (force) {
+      if (await managed(scenarioRun.id,scenarioRun.gatewayOrgId)) throw createHttpError(409, "조직 보존 정책이 적용되는 평가는 덮어쓸 수 없습니다.");
       const existingFeedback = await storage.getFeedbackByConversationId(personaRunId);
       if (existingFeedback) {
         console.log(`피드백 삭제 (재생성): ${personaRunId}`);

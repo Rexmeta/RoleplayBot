@@ -1,3 +1,4 @@
+import { PrivacyPanel } from "@/components/PrivacyPanel";
 import { DevelopmentPlan } from "@/components/coach/DevelopmentPlan";
 import { MySkills } from "@/components/coach/SkillsCoach";
 import { useState, useMemo, useCallback } from "react";
@@ -436,6 +437,7 @@ export default function MyPage() {
       {/* Main Content */}
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
         <FeedbackGeneratingBanner />
+        {user?.role === "user" && <PrivacyPanel userId={user.id} />}
         {user?.id && <DevelopmentPlan key={user.id} owner={user.id} />}
         {user?.id && <MySkills owner={user.id} />}
         <MyUsageWidget className="mb-4 sm:mb-6" />
