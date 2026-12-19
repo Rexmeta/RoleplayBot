@@ -9,7 +9,9 @@ import { newCultureValues } from "@shared/cultureMap";
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin", role: "admin" } }) }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "ko" } }),
+}));
 vi.mock("wouter", () => ({ useSearch: () => "" }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: () => <header>콘텐츠 관리</header> }));
 vi.mock("@/components/admin/OrganizationCategoryTree", () => ({ OrganizationCategoryTree: () => null }));

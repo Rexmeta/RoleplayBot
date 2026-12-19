@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/queryClient", () => ({ apiRequest: api }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
+vi.mock("@/components/UserProfileMenu", () => ({ UserProfileMenu: () => null }));
 vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({
     t: (key: string, options?: any) => options?.defaultValue ?? key, i18n: { language: "ko" },
   }),

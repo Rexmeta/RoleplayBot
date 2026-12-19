@@ -50,6 +50,8 @@ vi.mock('../../server/storage', () => ({
     delete: () => ({ where: () => { dbState.deletes += 1; return Promise.resolve(); } }),
   },
   storage: {
+    getUserByEmail: vi.fn().mockResolvedValue(null),
+    createUser: vi.fn().mockResolvedValue({ id: 'play-proxy-user' }),
     getScenario: vi.fn(),
     getLatestPublishedVersion: vi.fn().mockResolvedValue(null),
     getOrganization: vi.fn().mockResolvedValue({ id: 'org-1', companyId: 'company-1', isActive: true }),
@@ -98,12 +100,14 @@ vi.mock('../../server/services/simulation/evaluateUserResponse', () => ({
   evaluateUserResponse: vi.fn().mockResolvedValue({ skipped: true }),
 }));
 vi.mock('../../server/routes/routerHelpers', () => ({
+  asyncHandler: (handler: (...args: any[]) => any) => handler,
   generateAndSaveFeedback: vi.fn().mockResolvedValue(null),
   loadEvaluationCriteria: vi.fn().mockResolvedValue(null),
   createHttpError: (status: number, message: string) => Object.assign(new Error(message), { status }),
 }));
 
 import { generateAgentApiKey } from '../../server/utils/agentApiKey';
+import { hashToken } from '../../server/services/agentPlayLink';
 import agentApiRouter from '../../server/routes/agentApi';
 import { agentPlayPageRouter, agentPlayApiRouter } from '../../server/routes/agentPlay';
 import { fileManager } from '../../server/services/fileManager';
@@ -144,7 +148,7 @@ function makeSession(overrides: Partial<any> = {}) {
 }
 function makeLink(overrides: Partial<any> = {}) {
   return {
-    id: 'link-1', sessionId: SESSION_ID, agentKeyId: KEY_ID, linkTokenHash: 'h', linkExpiresAt: new Date(Date.now() + 60_000),
+    id: 'link-1', sessionId: SESSION_ID, agentKeyId: KEY_ID, linkTokenHash: hashToken('pll_validtoken'), linkExpiresAt: new Date(Date.now() + 60_000),
     redeemedAt: null, accessTokenHash: null, accessExpiresAt: null, createdAt: new Date(), ...overrides,
   };
 }
@@ -153,6 +157,7 @@ function buildApp() {
   const app = express();
   app.use(express.json());
   app.use('/play', agentPlayPageRouter);
+  app.get('/play/:token', (_req, res) => res.status(200).type('html').send('<main>roleplay app</main>'));
   app.use('/api/v1/agent/play', agentPlayApiRouter);
   app.use('/api/v1/agent', agentApiRouter);
   return app;
@@ -377,13 +382,13 @@ describe('POST /play/redeem', () => {
 
   it('exchanges a valid link once for a session-bound access token', async () => {
     const { record } = makeKey();
-    dbState.selects.push([makeLink()], [makeSession()], [record]);
+    dbState.selects.push([makeLink()], [makeSession()], [record], [{ scenarioRunId: 'srun-1' }]);
     dbState.updateReturns.push([makeLink({ redeemedAt: new Date(), accessExpiresAt: new Date(Date.now() + 1000) })]);
     const res = await redeem();
     expect(res.status).toBe(200);
     expect(res.body.accessToken).toMatch(/^pla_/);
     expect(res.body).toMatchObject({ sessionId: SESSION_ID, personaName: 'Guild Master', allowedOrigins: ['https://game.example.com'] });
-    const stored = dbState.updates.at(-1);
+    const stored = dbState.updates.find((update) => update.accessTokenHash);
     expect(stored.accessTokenHash).toBeDefined();
     expect(JSON.stringify(stored)).not.toContain(res.body.accessToken);
     // access never outlives the session

@@ -51,10 +51,10 @@ describe("shared voice and live-avatar conversation experience", () => {
   it("shows the assigned scenario name rather than the reusable avatar's persona ID", () => {
     const { rerender } = render(<TavusConversationLayout {...props}
       persona={{ ...props.persona, id: "entj", name: "김 팀장", liveAvatar: { name: "entj" } } as any} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("김 팀장");
+    expect(screen.getByTestId("persona-strip-name").textContent).toBe("김 팀장");
     rerender(<TavusConversationLayout {...props}
       persona={{ ...props.persona, id: "entj", name: "박 부장", liveAvatar: { name: "entj" } } as any} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("박 부장");
+    expect(screen.getByTestId("persona-strip-name").textContent).toBe("박 부장");
     expect(screen.queryByText("entj")).toBeNull();
   });
   it("uses the same header/control primitives as the existing voice screen", () => {
@@ -62,7 +62,7 @@ describe("shared voice and live-avatar conversation experience", () => {
     const live = readFileSync("client/src/components/chat/TavusConversationLayout.tsx", "utf8");
     expect(standard).toContain("<PersonaSessionStrip");
     expect(standard).toContain('? VoiceControlSurface : Card');
-    expect(live).toContain("<VoiceOverlayHeader");
+    expect(live).toContain("<PersonaSessionStrip");
     expect(live).toContain("<VoiceControlSurface");
     render(<TavusConversationLayout {...props} />);
     expect(screen.getByTestId("elapsed-time").textContent).toBe("0:17");

@@ -141,8 +141,8 @@ describe("managed native browser handoff", () => {
     expect(JSON.stringify(localStorage)).not.toContain("do-not-store");
     expect(JSON.stringify(sessionStorage)).not.toContain("do-not-store");
     await expect(options.onAudioOwner("application")).rejects.toThrow("native_audio_owner_required");
-    fireEvent.click(screen.getByRole("button", { name: "응답 중단" }));
-    expect(interrupt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "응답 중단" })).toBeNull();
+    expect(interrupt).not.toHaveBeenCalled();
     stop.mockImplementation(() => new Promise(() => {}));
     unmount();
     await waitFor(() => expect(api).toHaveBeenCalledWith("POST", "/owned/end", {}));

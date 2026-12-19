@@ -27,15 +27,15 @@ describe("PersonaX bottom session strip", () => {
     expect(page).not.toContain("Character mini identity banner");
     expect(chat).not.toContain("<VoiceOverlayHeader");
     expect(chat).not.toContain("mobile-overlay-turn-counter");
-    expect(chat).toContain("isPersonaX ? undefined : 'lg:hidden'");
-    expect(chat).toContain("inputMode !== 'realtime-voice' && !isPersonaX");
+    expect(chat).toContain("const isPersonaX = scenario.id?.startsWith('__')");
+    expect(chat).toContain("const isSimulationEnabled = !isPersonaX");
+    expect(chat).toContain("<PersonaSessionStrip");
     expect(chat.indexOf("<PersonaSessionStrip")).toBeGreaterThan(chat.indexOf("<ConversationSurface"));
   });
 
   it("hides the duplicate footer for PersonaX even outside the free-chat entry", () => {
     const chat = readFileSync("client/src/components/ChatWindow.tsx", "utf8");
-    expect(chat).toContain("!isPersonaX && !isPersonaMode && conversation.turnCount < MAX_TURNS");
-    expect(chat).toContain('data-testid="button-end-conversation-persona-strip"');
-    expect(chat).toContain("max-lg:hidden border-t border-slate-200/30");
+    expect(chat.match(/data-testid="button-end-conversation-persona-strip"/g)).toHaveLength(1);
+    expect(chat).toContain("<PersonaSessionStrip");
   });
 });

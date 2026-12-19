@@ -5,7 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const mocks = vi.hoisted(() => ({ api: vi.fn(), actor: { user: { id: "owner" } } }));
 vi.mock("../../client/src/lib/queryClient", () => ({ apiRequest: mocks.api }));
 vi.mock("../../client/src/hooks/useAuth", () => ({ useAuth: () => mocks.actor }));
+vi.mock("../../client/src/components/UserProfileMenu", () => ({ UserProfileMenu: () => null }));
 vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({ t: (_key: string, options: any) => options?.defaultValue ?? _key, i18n: { language: "ko" } }),
 }));
 vi.mock("../../client/src/components/chat/useTavusTranscript", () => ({

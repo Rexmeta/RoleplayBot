@@ -28,7 +28,7 @@ const select = vi.fn();
 beforeEach(() => {
   select.mockReset();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  client.setQueryData(["/api/scenarios"], scenarios);
+  client.setQueryData(["/api/scenarios", "library", "ko", "learner"], scenarios);
   client.setQueryData(["/api/categories"], [
     { id: "team", name: "팀 협업", order: 0 }, { id: "customer", name: "고객 응대", order: 1 },
   ]);
@@ -138,7 +138,7 @@ it("treats the six-person option as six or more and keeps advanced conditions re
   const group = { ...scenarios[0], id: "large-group", personas: Array.from({ length: 7 }, (_, id) => ({
     id: String(id), department: "개발팀",
   })) };
-  client.setQueryData(["/api/scenarios"], [...scenarios, group]);
+  client.setQueryData(["/api/scenarios", "library", "ko", "learner"], [...scenarios, group]);
   show();
   fireEvent.click(screen.getByTestId("toggle-advanced-filters"));
   fireEvent.keyDown(screen.getByTestId("filter-persona-count"), { key: "Enter" });

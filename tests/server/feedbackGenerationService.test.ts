@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock('../../server/services/voice/recognitionEvidence', () => ({
   prepareRecognitionConversation: vi.fn(async (_id, conversation) => ({
@@ -247,6 +247,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("../../server/storage", () => ({ db: mocks.db }));
 vi.mock("../../server/routes/routerHelpers", () => ({
+  asyncHandler: (handler: (...args: any[]) => any) => handler,
   generateAndSaveFeedback: mocks.generateAndSaveFeedback,
   performStrategicAnalysis: mocks.performStrategicAnalysis,
 }));
@@ -268,17 +269,58 @@ const input = {
   persona: { id: "persona-1" },
 } as const;
 
-async function flushJob() {
-  await new Promise<void>(resolve => setImmediate(resolve));
-  await new Promise<void>(resolve => setImmediate(resolve));
+type ImmediateTask = { started: Promise<void>; finished: Promise<void> };
+const immediateTasks: ImmediateTask[] = [];
+
+async function flushJob(skip: ImmediateTask[] = []) {
+  let cursor = 0;
+  for (let turn = 0; turn < 100; turn += 1) {
+    while (cursor < immediateTasks.length) {
+      const task = immediateTasks[cursor++];
+      await (skip.includes(task) ? task.started : task.finished);
+    }
+    await Promise.resolve();
+    if (cursor === immediateTasks.length) return;
+  }
+  throw new Error("feedback background work did not settle");
 }
 
 describe("durable feedback generation service", () => {
   beforeEach(async () => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
+    immediateTasks.length = 0;
+    const nativeSetImmediate = globalThis.setImmediate.bind(globalThis);
+    vi.spyOn(globalThis, "setImmediate").mockImplementation(((callback: (...args: any[]) => unknown, ...args: any[]) => {
+      let resolveStarted!: () => void;
+      let resolveFinished!: () => void;
+      let rejectFinished!: (error: unknown) => void;
+      const task: ImmediateTask = {
+        started: new Promise<void>(resolve => { resolveStarted = resolve; }),
+        finished: new Promise<void>((resolve, reject) => {
+          resolveFinished = resolve;
+          rejectFinished = reject;
+        }),
+      };
+      immediateTasks.push(task);
+      nativeSetImmediate(() => {
+        resolveStarted();
+        try {
+          Promise.resolve(callback(...args)).then(resolveFinished, rejectFinished);
+        } catch (error) {
+          rejectFinished(error);
+        }
+      });
+      return { unref() {} } as any;
+    }) as typeof setImmediate);
     mocks.performStrategicAnalysis.mockReset().mockResolvedValue(undefined);
     mocks.dispatchWebhook.mockReset().mockResolvedValue(true);
     await resetFeedbackJob("run-1", { status: mocks.state.status, token: mocks.state.token });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    immediateTasks.length = 0;
   });
 
   it("claims concurrent enqueue requests only once", async () => {
@@ -426,13 +468,15 @@ describe("durable feedback generation service", () => {
         args[7]({ personaRunId: "run-1", overallScore: 90, reportStatus: "completed" }));
 
     await enqueueFeedbackJob(input);
-    await flushJob();
+    const staleWorker = immediateTasks.at(-1)!;
+    await flushJob([staleWorker]);
+    await vi.waitFor(() => expect(mocks.generateAndSaveFeedback).toHaveBeenCalledTimes(1));
     const staleWorkerToken = mocks.state.workerToken;
     mocks.state.startedAt = new Date(Date.now() - 135_001);
     mocks.state.expiresAt = new Date(Date.now() + 30_000);
 
     await expect(recoverFeedbackJobs()).resolves.toBe(1);
-    await flushJob();
+    await flushJob([staleWorker]);
 
     expect(mocks.generateAndSaveFeedback).toHaveBeenCalledTimes(2);
     expect(mocks.state.status).toBe("completed");
@@ -550,7 +594,7 @@ describe("durable feedback generation service", () => {
 
   it("retries a transient Agent webhook failure in the same process", async () => {
     const realSetTimeout = global.setTimeout;
-    let scheduledRetry: (() => void) | undefined;
+    let scheduledRetry: (() => unknown) | undefined;
     const timeoutSpy = vi.spyOn(global, "setTimeout").mockImplementation(((callback: any, delay?: number, ...args: any[]) => {
       if (delay === 30_025) {
         scheduledRetry = () => callback(...args);
@@ -583,7 +627,7 @@ describe("durable feedback generation service", () => {
       expect(scheduledRetry).toBeTypeOf("function");
 
       mocks.state.postprocessNextRetryAt = new Date(Date.now() - 1);
-      scheduledRetry!();
+      await scheduledRetry!();
       await flushJob();
 
       expect(mocks.dispatchWebhook).toHaveBeenCalledTimes(2);

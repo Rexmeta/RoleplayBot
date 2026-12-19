@@ -133,6 +133,7 @@ vi.mock('../../server/services/simulation/evaluateUserResponse', () => ({
 }));
 
 vi.mock('../../server/routes/routerHelpers', () => ({
+  asyncHandler: (handler: (...args: any[]) => any) => handler,
   generateAndSaveFeedback: vi.fn().mockResolvedValue(null),
 }));
 
