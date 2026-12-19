@@ -112,6 +112,19 @@ export async function solutionCatalog(source: SolutionCatalogSource, config: str
   return { cases: approved };
 }
 
+// Match the translation guard used by validateSolutionCatalog before advertising a locale.
+export async function publicSolutionCatalog(source: SolutionCatalogValidationSource, config: string | undefined) {
+  const approved = await solutionCatalog(source, config);
+  const cases = [];
+  for (const item of approved.cases) {
+    const translations = await source.getScenarioTranslations(item.scenarioId);
+    const available = new Set(translations.filter(t => typeof t.title === 'string' && t.title.trim()).map(t => t.locale));
+    const languages = item.languages.filter(lang => available.has(lang));
+    if (languages.length) cases.push({...item, languages});
+  }
+  return {cases};
+}
+
 export async function validateSolutionCatalog(
   source: SolutionCatalogValidationSource,
   config: string | undefined,
