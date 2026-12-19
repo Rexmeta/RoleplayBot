@@ -1,5 +1,5 @@
 import { learnerScenario } from '../services/learnerProjection';
-import { solutionCatalog } from '../services/solutionCatalog';
+import { publicSolutionCatalog } from '../services/solutionCatalog';
 import { isConversationLanguage } from '../../shared/conversationLanguage';
 import { Router } from "express";
 import { storage } from "../storage";
@@ -15,7 +15,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
   router.get('/solution-catalog', asyncHandler(async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     res.set('Access-Control-Allow-Origin', '*');
-    res.json(await solutionCatalog(storage, process.env.ROLEPLAYX_SOLUTION_APPROVALS));
+    res.json(await publicSolutionCatalog(storage, process.env.ROLEPLAYX_SOLUTION_APPROVALS));
   }));
 
   router.get("/stats", asyncHandler(async (req, res) => {

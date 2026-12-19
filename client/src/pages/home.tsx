@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { solutionLaunch } from '@shared/solutionLaunch';
+import { solutionLaunch, matchesApproval } from '@shared/solutionLaunch';
 import { isConversationLanguage } from '@shared/conversationLanguage';
 import { Link, useLocation, useSearch } from "wouter";
 import ScenarioSelector from "@/components/ScenarioSelector";
@@ -93,15 +93,25 @@ export default function Home() {
 
   // 현재 언어 코드 (한국어가 기본이므로 'ko'가 아닐 때만 번역 적용)
   const launch = solutionLaunch(location, search);
+  const pinned = launch?.versionId ? launch : null;
   const currentLang = launch?.lang ?? (isConversationLanguage(i18n.language) ? i18n.language : 'ko');
   useEffect(() => {
     if (launch?.lang && launch.lang !== i18n.language) void i18n.changeLanguage(launch.lang);
   }, [launch?.lang]);
 
   // 동적으로 시나리오와 페르소나 데이터 로드
-  const { data: scenarios = [], isSuccess: loadedScenarios, isError: failedScenarios } = useQuery<ComplexScenario[]>({
-    queryKey: ['/api/scenarios', 'library', currentLang, user?.id],
-    queryFn: () => {
+  const { data: scenarios = [], isSuccess: loadedScenarios, isError: failedScenarios, isFetching: fetchingScenarios, isFetchedAfterMount: freshScenarios } = useQuery<ComplexScenario[]>({
+    queryKey: ['/api/scenarios', 'library', currentLang, user?.id, ...(pinned ? [pinned.target] : [])],
+    queryFn: async ({signal}) => {
+      if (pinned) {
+        // Sign-in may have taken place after publication changed. Never substitute a newer exercise.
+        const response = await fetch('/api/scenarios/solution-catalog', {
+          signal, cache: 'no-store', redirect: 'error', credentials: 'omit',
+        });
+        if (!response.ok) throw new Error('catalog_unavailable');
+        const data = await response.json();
+        if (!matchesApproval(data, pinned)) throw new Error('solution_unavailable');
+      }
       const token = localStorage.getItem("authToken");
       const headers: Record<string, string> = {};
       if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -112,8 +122,8 @@ export default function Home() {
         return body;
       });
     },
-    staleTime: 1000 * 60 * 30, // 30분간 캐시 유지 (시나리오는 자주 변경되지 않음)
-    gcTime: 1000 * 60 * 60,     // 1시간 메모리 유지
+    staleTime: pinned ? 0 : 1000 * 60 * 30, // 30분간 캐시 유지 (시나리오는 자주 변경되지 않음)
+    gcTime: pinned ? 0 : 1000 * 60 * 60,     // 1시간 메모리 유지
   });
 
   // 선택된 시나리오의 번역 데이터 조회 (현재 언어가 한국어가 아닐 때만)
@@ -202,6 +212,8 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     const params = new URLSearchParams(search);
+    if ((params.has('versionId') || params.has('solutionKey')) &&
+        (!pinned || !freshScenarios || fetchingScenarios || !loadedScenarios || failedScenarios)) return;
     const resumePersonaRunId = params.get('resumePersonaRunId');
     const scenarioId = params.get('scenarioId');
     const scenarioRunIdParam = params.get('scenarioRunId');
@@ -363,7 +375,7 @@ export default function Home() {
       }
     }
     return () => { cancelled = true; isResumingRef.current = false; };
-  }, [scenarios, search]);
+  }, [scenarios, search, pinned?.target, pinned ? freshScenarios && loadedScenarios && !fetchingScenarios && !failedScenarios : false]);
 
   // 시나리오 선택 처리 - 항상 새로운 시도로 시작
   const handleScenarioSelect = async (scenario: ComplexScenario) => {
