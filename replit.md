@@ -88,7 +88,7 @@ Preferred communication style: Simple, everyday language.
 - **Subscription & Token Quota System**: `plans` and `subscriptions` tables with per-cycle token quota enforcement. Token quota is checked before starting real-time voice sessions and at the API level.
 - **Store**: Scenario and content packs purchasable at `/store` (`store_packs`, `store_entitlements` tables).
 - **Persona Discovery**: Browse and explore AI personas at `/persona` (admin-only).
-- **PersonaX Free Chat**: Messenger-style 3-column UI at `/free-chat`. Users create, manage, and share custom AI personas (stored in `user_personas` DB table). Features: public/private toggle, like system (`user_persona_likes` table), chat count tracking, persona editor modal, and MBTI persona tab. Sentinel `__user_persona__:<id>` distinguishes user-created persona chats from MBTI-based free chats in the AI message handler.
+- **PersonaX Free Chat**: Messenger-style 3-column UI at `/free-chat`. Users create, manage, and share custom AI personas (stored in `user_personas` DB table). Features: public/private toggle, like system (`user_persona_likes` table), chat count tracking, persona editor modal, and MBTI persona tab. Sentinel `__user_persona__:<id>` distinguishes user-created persona chats from MBTI-based free chats in the AI message handler. Text and voice prompts come from one builder (`server/services/personaX/personaXPrompt.ts`) with the same language lock, difficulty and scene; organization overrides, culture maps and evaluation/simulation never apply. Shared vs independent layers: `docs/personax-roleplay-boundary.md`.
 - **NPC Simulation Engine**: Server-authoritative simulation state with per-turn Zod-validated deltas, incident cooldowns, and real-time SimulationPanel UI. Text/TTS mode uses synchronous fast-eval: `simulationState` is returned directly in the POST /messages HTTP response. Voice mode uses WebSocket `simulation_update` events. State persists in `persona_runs.simulation_state` JSONB with `simulation_events` audit log.
 - **ContentX Assessment Publishing**: One-way ContentX package import reuses the existing Scenario, persona, evaluation, and feedback runtime. Imports preserve tenant-scoped source identity and create published snapshots containing evaluation criteria and persona runtime profiles; existing runs remain bound to their historical version.
 
@@ -196,7 +196,6 @@ The real-time voice system supports both Gemini Live API (default) and OpenAI Re
 - `textFilter.ts` — Utility to strip thinking-mode tags from streamed text
 - `prompts/languageInstructions.ts` — Multilingual language instructions and prohibition strings
 - `prompts/sectionText.ts` — Prompt section templates for scenario/persona context
-- `prompts/userPersonaPrompt.ts` — System prompt builder for user-created personas (PersonaX free chat)
 - `systemPromptBuilder.ts` — Assembles the full system instruction prompt from sub-modules
 - `emotionAnalyzer.ts` — Standalone emotion analysis function using Gemini
 - `openaiRealtimeAdapter.ts` — Handles all incoming OpenAI Realtime WebSocket events (audio routing, transcription, emotion analysis, barge-in)

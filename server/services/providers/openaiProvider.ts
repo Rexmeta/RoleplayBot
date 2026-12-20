@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { personaXPromptSection } from "../personaX/personaXPrompt";
 import { gameContextPromptSection } from "../agentGameContext";
 import { buildScenarioCultureLayer } from "../cultureMap/prompt";
 import type { ConversationMessage, DetailedFeedback, EvaluationScore } from "@shared/schema";
@@ -116,7 +117,7 @@ ${userNameSection}
 ${hierarchySpeechGuide}
 ${modeTransitionSection}
 ${difficultyGuidelines}
-${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSection(scenarioObj)}
+${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSection(scenarioObj)}${personaXPromptSection(scenarioObj)}
 대화 규칙:
 1. 주어진 페르소나를 정확히 구현하세요
 2. 자연스럽고 현실적인 대화를 유지하세요
@@ -235,7 +236,7 @@ ${difficultyGuidelines}
 5. 상황에 맞는 감정을 표현하세요
 6. **절대로 ${userLabel}의 역할을 수행하거나 ${userLabel} 입장에서 발언하지 마세요**
 
-${(scenarioObj as any)._overridePromptBlock || ''}${gameContextPromptSection(scenarioObj)}
+${(scenarioObj as any)._overridePromptBlock || ''}${gameContextPromptSection(scenarioObj)}${personaXPromptSection(scenarioObj)}
 ${metaInstruction}`;
 
     const userMessageContent = userMessage || '앞서 이야기를 자연스럽게 이어가거나 새로운 주제를 제시해주세요.';

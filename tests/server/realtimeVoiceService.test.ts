@@ -65,8 +65,9 @@ vi.mock('../../server/services/voice/systemPromptBuilder', () => ({
   buildReconnectSystemInstructions: vi.fn((instructions: string) => instructions + '\n[reconnect]'),
 }));
 
-vi.mock('../../server/services/voice/prompts/userPersonaPrompt', () => ({
-  buildUserPersonaInstructions: vi.fn(() => 'mock user persona instructions'),
+vi.mock('../../server/services/personaX/personaXPrompt', () => ({
+  buildPersonaXPrompt: vi.fn(() => 'mock user persona instructions'),
+  personaXInputFromRun: vi.fn(() => ({})),
 }));
 
 vi.mock('../../server/services/voice/sessionManager', () => ({

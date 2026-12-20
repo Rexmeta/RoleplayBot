@@ -30,7 +30,7 @@ import {
   getActiveSessionCount,
   getSessionStatus,
 } from './voice/sessionManager';
-import { buildUserPersonaInstructions } from './voice/prompts/userPersonaPrompt';
+import { buildPersonaXPrompt, personaXInputFromRun } from './personaX/personaXPrompt';
 import { normalizeProfileName } from './conversationContextBuilder';
 import { SIMULATION_TOOLS, SWITCH_PERSONA_TOOL } from './simulation/simulationTools';
 import { db } from '../storage';
@@ -546,7 +546,15 @@ export class RealtimeVoiceService {
       userName = normalizeProfileName(user?.name) || '사용자';
     } catch {}
 
-    const systemInstructions = buildUserPersonaInstructions(userPersonaData, userName, userLanguage);
+    const personaXRun = await storage.getPersonaRun(conversationId);
+    const personaXBinding = await ledgerRuntimeBinding(conversationId);
+    const systemInstructions = buildPersonaXPrompt(personaXInputFromRun({
+      persona: userPersonaData,
+      snapshot: personaXRun?.personaSnapshot as any,
+      userName,
+      language: userLanguage,
+      difficulty: personaXBinding?.difficulty ?? personaXRun?.difficulty,
+    }), 'voice');
 
     console.log('🎭 [UserPersona] 실시간 음성 세션:', userPersonaData.name);
 

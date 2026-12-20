@@ -46,6 +46,7 @@ import { buildSimulationStateBlock } from "../services/simulation/simulationProm
 import { handleToolCall } from "../services/simulation/simulationToolHandler";
 import { v4 as uuidv4 } from "uuid";
 import { captureOrganizationRunSnapshot, resolveConversationOrganization } from "../services/scenarios/organizationOverride";
+import { buildPersonaXTextScenario, personaXInputFromRun } from "../services/personaX/personaXPrompt";
 import { checkTokenQuota } from "../middleware/tokenQuotaMiddleware";
 import {
   EVALUATION_CRITERIA_SNAPSHOT_KEY,
@@ -778,50 +779,18 @@ export default function createConversationsRouter(isAuthenticated: any) {
         description: userPersonaData.description,
         greeting: userPersonaData.greeting,
       };
-      scenarioWithUserDifficulty = {
-        id: `__user_persona__:${userPersonaData.id}`,
-        title: `${userPersonaData.name}와의 대화`,
-        description: userPersonaData.description,
-        context: {
-          situation: userPersonaData.description || "자유로운 대화 상황",
-          timeline: "현재",
-          stakes: "자유 대화",
-          playerRole: { position: "대화 참여자", department: "", experience: "", responsibility: "편하게 대화하기" },
-        },
-        objectives: ["자유롭게 대화하기"],
-        personas: [],
-        difficulty: personaRun!.difficulty || scenarioRun!.difficulty || 4,
-        successCriteria: { optimal: "자연스러운 대화", good: "적극적인 소통", acceptable: "기본 대화 유지", failure: "대화 거부" },
-        _userPersonaMode: true,
-        _userPersonaSystemPrompt: (() => {
-          const snapshot = personaRun!.personaSnapshot as any || {};
-          const sceneData = snapshot.scene || null;
-          const sceneBlock = sceneData
-            ? [
-                "## 현재 장면 설정 (반드시 따를 것)",
-                `배경: ${sceneData.setting}`,
-                `분위기: ${sceneData.mood}`,
-                sceneData.genre ? `장르: ${sceneData.genre}` : "",
-                sceneData.openingLine ? `첫 대사 맥락: ${sceneData.openingLine}` : "",
-                "",
-                "위 장면 설정에 완전히 몰입하여 대화를 진행하세요. 장면의 배경·분위기·장르가 대화 전반에 걸쳐 일관되게 반영되어야 합니다.",
-              ].filter(Boolean).join("\n")
-            : "";
-          const scenePrefix = sceneBlock ? `${sceneBlock}\n\n` : "";
-          const userNameLine = userName ? `상대방 실명: 대화 상대방의 이름은 [${userName}]입니다. 대화 중 자연스럽게 "${userName}" 또는 "${userName}님"으로 불러주세요.` : "";
-          return `${scenePrefix}당신은 "${userPersonaData.name}"라는 AI 캐릭터입니다.
-
-${userPersonaData.description ? `캐릭터 설명: ${userPersonaData.description}` : ""}
-${p.background ? `배경: ${p.background}` : ""}
-${p.traits?.length ? `성격 특성: ${p.traits.join(", ")}` : ""}
-${p.communicationStyle ? `대화 방식: ${p.communicationStyle}` : ""}
-${p.speechStyle ? `말투: ${p.speechStyle}` : ""}
-${userNameLine}
-
-위 캐릭터로서 자연스럽게 대화하세요. 캐릭터의 성격, 말투, 배경을 일관되게 유지하세요.
-사용자와 자유롭게 대화하고, 사용자가 묻는 것에 캐릭터에 맞게 답변하세요.`;
-        })(),
-      };
+      const personaXDifficulty = personaRun!.difficulty || scenarioRun!.difficulty || 4;
+      scenarioWithUserDifficulty = buildPersonaXTextScenario(
+        personaXInputFromRun({
+          persona: userPersonaData,
+          snapshot: personaRun!.personaSnapshot as any,
+          userName,
+          language: userLanguage,
+          difficulty: personaXDifficulty,
+        }),
+        userPersonaData.id,
+        personaXDifficulty,
+      );
     } else {
       const liveScenario = (scenarioRun as any).scenarioSnapshot
         ? null

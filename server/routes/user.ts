@@ -6,7 +6,7 @@ import { z } from "zod";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { generateSceneOpeningLine } from "../services/personaSceneGenerator";
 import { normalizeProfileName } from "../services/conversationContextBuilder";
-import { defaultPersonaGreeting, resolveConversationLanguage } from "../../shared/conversationLanguage";
+import { defaultPersonaGreeting, isConversationLanguage, resolveConversationLanguage } from "../../shared/conversationLanguage";
 
 const sceneSchema = z.object({
   title: z.string().max(200).optional(),
@@ -302,6 +302,9 @@ export default function createUserRouter(isAuthenticated: any) {
     }
     const userId = req.user?.id;
     const { mode = "text", difficulty = 2, scene: rawScene = null, sceneId: rawSceneId = null } = req.body;
+    if (req.body.language != null && !isConversationLanguage(req.body.language)) {
+      throw createHttpError(400, "invalid_conversation_language");
+    }
 
     let scene = null;
     if (rawSceneId) {
@@ -333,6 +336,8 @@ export default function createUserRouter(isAuthenticated: any) {
       throw createHttpError(403, "Access denied");
     }
 
+    const chatUser = await storage.getUser(userId);
+    const startLanguage = resolveConversationLanguage(undefined, req.body.language, chatUser?.preferredLanguage);
     const scenarioId = `__user_persona__:${persona.id}`;
     const scenarioName = `${persona.name}와의 대화`;
 
@@ -366,6 +371,7 @@ export default function createUserRouter(isAuthenticated: any) {
       personaId: persona.id,
       personaName: persona.name,
       personaSnapshot,
+      language: startLanguage,
       phase: 1,
       mode,
       difficulty,
@@ -374,7 +380,6 @@ export default function createUserRouter(isAuthenticated: any) {
 
     await storage.incrementUserPersonaChatCount(persona.id);
 
-    const chatUser = await storage.getUser(userId);
     const userName = normalizeProfileName(chatUser?.name);
     const language = resolveConversationLanguage(undefined, personaRun.language, chatUser?.preferredLanguage);
 

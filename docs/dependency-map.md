@@ -438,7 +438,7 @@ Sub-directory `server/services/voice/prompts/` — locale-keyed prompt content e
 
 - `server/services/voice/prompts/languageInstructions.ts` — `LANGUAGE_INSTRUCTIONS` record keyed by `LangCode` (`'ko' | 'en' | 'ja' | 'zh'`); per-language prohibition, requirement, and greeting instruction strings used in system prompts. Also exports `USER_PERSONA_LANG_PROHIBITION`.
 - `server/services/voice/prompts/sectionText.ts` — `SECTION_TEXT` record keyed by `LangCode`; locale-specific label strings for all system-prompt sections (identity, user info, scenario background, etc.). Imports `LangCode` from `languageInstructions.ts`.
-- `server/services/voice/prompts/userPersonaPrompt.ts` — `buildUserPersonaInstructions(userPersonaData, userName, userLanguage)`; builds the user-persona instruction block for user-created persona voice sessions. Imports `USER_PERSONA_LANG_PROHIBITION` from `languageInstructions.ts`.
+- `server/services/personaX/personaXPrompt.ts` — `buildPersonaXPrompt(input, 'text' | 'voice')`; single PersonaX prompt builder shared by text providers and voice sessions. Imports `USER_PERSONA_LANG_PROHIBITION` from `languageInstructions.ts`.
 
 **Routes / endpoints**
 

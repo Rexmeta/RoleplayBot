@@ -59,7 +59,7 @@ const DEFAULT_REALTIME_MODEL = 'gemini-3.1-flash-live-preview';
 | `textFilter.ts` | 스트리밍 텍스트에서 thinking-mode 태그 제거 |
 | `prompts/languageInstructions.ts` | 다국어 언어 지시 및 금지 문자열 |
 | `prompts/sectionText.ts` | 시나리오·페르소나 컨텍스트용 프롬프트 섹션 템플릿 |
-| `prompts/userPersonaPrompt.ts` | 사용자 생성 페르소나(PersonaX 자유 대화) 시스템 프롬프트 빌더 |
+| (`../personaX/personaXPrompt.ts`) | PersonaX 단일 프롬프트 빌더. 텍스트·음성 공용 — [공유·독립 경계](./personax-roleplay-boundary.md) |
 | `systemPromptBuilder.ts` | 서브모듈을 조합해 완성된 시스템 인스트럭션 프롬프트 생성 |
 | `emotionAnalyzer.ts` | Gemini를 사용하는 독립형 실시간 감정 분석 함수 |
 | `openaiRealtimeAdapter.ts` | OpenAI Realtime WebSocket 이벤트 처리 (오디오 라우팅, 전사, 감정 분석, barge-in) |

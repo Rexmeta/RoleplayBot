@@ -1,6 +1,7 @@
 import type { ConversationMessage, DetailedFeedback, EvaluationScore } from "@shared/schema";
 import type { AIServiceInterface, ScenarioPersona, AIServiceConfig, EvaluationCriteriaWithDimensions, RoleplayScenario, SupportedLanguage } from "../aiService";
 import { LANGUAGE_INSTRUCTIONS } from "../aiService";
+import { personaXPromptSection } from "../personaX/personaXPrompt";
 import { buildScenarioCultureLayer } from "../cultureMap/prompt";
 import { retryWithBackoff, conversationSemaphore, feedbackSemaphore } from "../../utils/concurrency";
 import { DEFAULT_DIMENSIONS, calculateWeightedOverallScore } from "../evaluationEngine";
@@ -125,7 +126,7 @@ ${userNameSection}
 이전 대화:
 ${conversationHistory}
 
-사용자의 새 메시지에 ${persona.name}로서 응답하세요.` + buildScenarioCultureLayer(scenario, persona);
+사용자의 새 메시지에 ${persona.name}로서 응답하세요.` + personaXPromptSection(scenario) + buildScenarioCultureLayer(scenario, persona);
 
       // 건너뛰기 시 자연스럽게 대화 이어가기
       const prompt = userMessage ? userMessage : "앞서 이야기를 자연스럽게 이어가거나 새로운 주제를 제시해주세요.";

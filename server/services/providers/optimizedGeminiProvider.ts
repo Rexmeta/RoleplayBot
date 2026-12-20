@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { personaXPromptSection } from "../personaX/personaXPrompt";
 import { gameContextPromptSection } from "../agentGameContext";
 import { buildScenarioCultureLayer } from "../cultureMap/prompt";
 import type { ConversationMessage, DetailedFeedback, EvaluationScore } from "@shared/schema";
@@ -478,7 +479,7 @@ ${speechStyleGuide}
 ${reactionGuide}
 
 ${difficultyGuidelines}
-${(scenario as any)._overridePromptBlock ? `\n${(scenario as any)._overridePromptBlock}\n` : ''}${gameContextPromptSection(scenario)}
+${(scenario as any)._overridePromptBlock ? `\n${(scenario as any)._overridePromptBlock}\n` : ''}${gameContextPromptSection(scenario)}${personaXPromptSection(scenario)}
 **역할 수행 필수 사항**:
 1. 위에 명시된 성격 특성, 심리적 동기, 의사소통 스타일을 반드시 대화에 반영하세요
 2. 당신의 "두려움"과 관련된 상황이 발생하면 방어적/저항적으로 반응하세요

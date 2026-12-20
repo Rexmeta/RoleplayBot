@@ -60,15 +60,6 @@ function buildUserPersonaScenario(p: UserPersona, difficulty: number): ComplexSc
     difficulty,
     successCriteria: { optimal: "자연스러운 대화", good: "적극적인 소통", acceptable: "기본 대화 유지", failure: "대화 거부" },
     _userPersonaMode: true,
-    _userPersonaSystemPrompt: [
-      `당신은 "${p.name}"라는 AI 캐릭터입니다.`,
-      p.description && `캐릭터 설명: ${p.description}`,
-      pers.background && `배경: ${pers.background}`,
-      pers.traits?.length && `성격 특성: ${pers.traits.join(", ")}`,
-      pers.communicationStyle && `대화 방식: ${pers.communicationStyle}`,
-      pers.speechStyle && `말투: ${pers.speechStyle}`,
-      `\n위 캐릭터로서 자연스럽게 대화하세요.`,
-    ].filter(Boolean).join("\n"),
   } as any;
 }
 
