@@ -2,11 +2,59 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ObjectStorageService } from '../replit_integrations/object_storage';
 import { storage } from '../storage';
-import { auditReferencedMedia, collectReferencedMedia } from '../services/objectStorageMediaPreflight';
+import {
+  auditReferencedMedia,
+  collectReferencedMedia,
+  formatMediaPreflightReport,
+  type MediaPreflightReportFormat,
+} from '../services/objectStorageMediaPreflight';
 
 const objectStorage = new ObjectStorageService();
 
-async function runMediaPreflight(): Promise<number> {
+interface PreflightReportOptions {
+  path: string;
+  format: MediaPreflightReportFormat;
+}
+
+function parsePreflightReportOptions(args: string[]): PreflightReportOptions | undefined {
+  let reportPath: string | undefined;
+  let reportFormat: MediaPreflightReportFormat | undefined;
+
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] === '--preflight-report') {
+      reportPath = args[++index];
+      if (!reportPath || reportPath.startsWith('--')) {
+        throw new Error('--preflight-report requires an output path');
+      }
+    } else if (args[index] === '--preflight-report-format') {
+      const value = args[++index];
+      if (value !== 'json' && value !== 'csv') {
+        throw new Error('--preflight-report-format must be json or csv');
+      }
+      reportFormat = value;
+    }
+  }
+
+  if (reportPath && !reportFormat) {
+    throw new Error('--preflight-report-format is required when --preflight-report is used');
+  }
+  if (reportFormat && !reportPath) {
+    throw new Error('--preflight-report is required when --preflight-report-format is used');
+  }
+  return reportPath && reportFormat ? { path: reportPath, format: reportFormat } : undefined;
+}
+
+function savePreflightReport(
+  results: Awaited<ReturnType<typeof auditReferencedMedia>>,
+  reportOptions?: PreflightReportOptions,
+): void {
+  if (!reportOptions) return;
+  const reportPath = path.resolve(process.cwd(), reportOptions.path);
+  fs.writeFileSync(reportPath, formatMediaPreflightReport(results, reportOptions.format), 'utf8');
+  console.log(`사전 점검 보고서 저장: ${reportPath} (${reportOptions.format})`);
+}
+
+async function runMediaPreflight(reportOptions?: PreflightReportOptions): Promise<number> {
   console.log('\n=== 참조 미디어 Object Storage 사전 점검 (읽기 전용) ===');
   const scenarios = await storage.getAllScenarios(true);
   const personas = await storage.getAllMbtiPersonas();
@@ -14,6 +62,7 @@ async function runMediaPreflight(): Promise<number> {
 
   if (references.length === 0) {
     console.log('검사할 시나리오 이미지·인트로 비디오 또는 페르소나 이미지 참조가 없습니다.');
+    savePreflightReport([], reportOptions);
     return 0;
   }
 
@@ -34,6 +83,7 @@ async function runMediaPreflight(): Promise<number> {
   if (missing.length > 0) {
     console.log(`누락 키 중 로컬 원본 확인 가능: ${locallyAvailable}/${missing.length}`);
   }
+  savePreflightReport(results, reportOptions);
   return missing.length;
 }
 
@@ -206,10 +256,11 @@ async function migratePersonaImages(): Promise<MigrationResult> {
 }
 
 async function main() {
+  const reportOptions = parsePreflightReportOptions(process.argv.slice(2));
   const preflightOnly = process.argv.includes('--preflight-only');
   if (preflightOnly) {
     console.log('🔎 Object Storage 참조 미디어 사전 점검 시작 (업로드/DB 변경 없음)...');
-    const missingCount = await runMediaPreflight();
+    const missingCount = await runMediaPreflight(reportOptions);
     if (missingCount > 0) process.exitCode = 1;
     return;
   }
@@ -241,7 +292,7 @@ async function main() {
     process.exitCode = 1;
   }
 
-  const unresolvedMediaCount = await runMediaPreflight();
+  const unresolvedMediaCount = await runMediaPreflight(reportOptions);
   if (unresolvedMediaCount > 0) {
     console.error(`\n⚠️ Object Storage 동기화 미완료: ${unresolvedMediaCount}개 참조 미디어 키가 공개 경로에서 해결되지 않았습니다.`);
     process.exitCode = 1;

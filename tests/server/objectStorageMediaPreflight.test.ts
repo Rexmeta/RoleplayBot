@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { auditReferencedMedia, collectReferencedMedia } from "../../server/services/objectStorageMediaPreflight";
+import {
+  auditReferencedMedia,
+  collectReferencedMedia,
+  formatMediaPreflightReport,
+} from "../../server/services/objectStorageMediaPreflight";
 
 describe("Object Storage media preflight", () => {
   it("collects scenario images, videos, and all persona image variants with local source paths", () => {
@@ -102,5 +106,39 @@ describe("Object Storage media preflight", () => {
 
     expect(references).toHaveLength(1);
     expect(references[0].localSourcePath).toBeNull();
+  });
+
+  it("formats every reference and both availability statuses as JSON", () => {
+    const results = [{
+      owner: "scenario scene-1",
+      field: "introVideoUrl",
+      key: "scenarios/videos/intro.webm",
+      localSourcePath: "/workspace/scenarios/videos/intro.webm",
+      existsInPublicStorage: false,
+      sourceAvailable: true,
+    }];
+
+    expect(JSON.parse(formatMediaPreflightReport(results, "json"))).toEqual(results);
+    expect(formatMediaPreflightReport([], "json")).toBe("[]\n");
+  });
+
+  it("formats reports as escaped CSV with headers and blank paths for unavailable sources", () => {
+    const report = formatMediaPreflightReport([{
+      owner: 'persona "ENFJ"',
+      field: "images.base",
+      key: "personas/enfj,default.webp",
+      localSourcePath: null,
+      existsInPublicStorage: true,
+      sourceAvailable: false,
+    }], "csv");
+
+    expect(report).toBe([
+      "owner,field,key,existsInPublicStorage,localSourcePath,sourceAvailable",
+      '"persona ""ENFJ""",images.base,"personas/enfj,default.webp",true,,false',
+      "",
+    ].join("\n"));
+    expect(formatMediaPreflightReport([], "csv")).toBe(
+      "owner,field,key,existsInPublicStorage,localSourcePath,sourceAvailable\n",
+    );
   });
 });

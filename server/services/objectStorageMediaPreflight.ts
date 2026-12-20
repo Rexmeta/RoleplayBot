@@ -14,6 +14,38 @@ export type MediaPreflightResult = ReferencedMedia & {
   sourceAvailable: boolean;
 };
 
+export type MediaPreflightReportFormat = "json" | "csv";
+
+const MEDIA_PREFLIGHT_REPORT_COLUMNS = [
+  "owner",
+  "field",
+  "key",
+  "existsInPublicStorage",
+  "localSourcePath",
+  "sourceAvailable",
+] as const;
+
+function escapeCsvValue(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function formatMediaPreflightReport(
+  results: MediaPreflightResult[],
+  format: MediaPreflightReportFormat,
+): string {
+  if (format === "json") {
+    return `${JSON.stringify(results, null, 2)}\n`;
+  }
+
+  const rows = results.map((result) =>
+    MEDIA_PREFLIGHT_REPORT_COLUMNS.map((column) => {
+      const value = result[column];
+      return escapeCsvValue(value === null ? "" : String(value));
+    }).join(","),
+  );
+  return [MEDIA_PREFLIGHT_REPORT_COLUMNS.join(","), ...rows].join("\n") + "\n";
+}
+
 function objectKeyFromReference(reference: unknown): string | null {
   if (typeof reference !== "string" || !reference.trim()) return null;
   const value = reference.trim();
