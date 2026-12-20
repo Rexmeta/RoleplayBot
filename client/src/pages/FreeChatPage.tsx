@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { buildPersonaChatStartPayload } from "@/lib/personaChatStart";
 import {
   Search, Plus, MessageSquare, Compass, User, Heart,
   MoreVertical, Pencil, Trash2, Globe, Lock, X, Check,
@@ -242,6 +244,7 @@ export default function FreeChatPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
+  const { i18n } = useTranslation();
 
   // URL params for scene-driven chat start
   const urlParams = new URLSearchParams(window.location.search);
@@ -323,9 +326,12 @@ export default function FreeChatPage() {
     };
     setSelectedUserPersona(urlPersona);
     apiRequest("POST", `/api/user-personas/${personaIdFromUrl}/start-chat`, {
-      mode: chatMode,
-      difficulty: chatDifficulty,
-      sceneId: sceneIdFromUrl,
+      ...buildPersonaChatStartPayload({
+        mode: chatMode,
+        difficulty: chatDifficulty,
+        language: i18n.resolvedLanguage || i18n.language,
+        sceneId: sceneIdFromUrl,
+      }),
     }).then(r => r.json()).then(data => {
       localStorage.setItem(`persona_conv:${personaIdFromUrl}`, data.id);
       setConversationId(data.id);
@@ -364,7 +370,12 @@ export default function FreeChatPage() {
   // Start user persona chat
   const startUserChatMutation = useMutation({
     mutationFn: (payload: { personaId: string; mode: string; difficulty: number; scene?: PersonaScene | null }) =>
-      apiRequest("POST", `/api/user-personas/${payload.personaId}/start-chat`, { mode: payload.mode, difficulty: payload.difficulty, scene: payload.scene || null }).then(r => r.json()),
+      apiRequest("POST", `/api/user-personas/${payload.personaId}/start-chat`, buildPersonaChatStartPayload({
+        mode: payload.mode,
+        difficulty: payload.difficulty,
+        language: i18n.resolvedLanguage || i18n.language,
+        scene: payload.scene || null,
+      })).then(r => r.json()),
     onSuccess: (data, variables) => {
       saveConvId(variables.personaId, data.id);
       setConversationId(data.id);
