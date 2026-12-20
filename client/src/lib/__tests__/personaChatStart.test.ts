@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPersonaChatStartPayload } from "../personaChatStart";
+import { buildPersonaChatStartPayload, resolvePersonaChatLanguage } from "../personaChatStart";
 
 describe("buildPersonaChatStartPayload", () => {
   it("sends the selected page language with a dialog-started chat", () => {
@@ -30,11 +30,14 @@ describe("buildPersonaChatStartPayload", () => {
     });
   });
 
-  it("falls back to Korean for an unsupported page language", () => {
+  it("resolves locale variants to their supported conversation language", () => {
     expect(buildPersonaChatStartPayload({
       mode: "text",
       difficulty: 2,
       language: "en-US",
-    }).language).toBe("ko");
+    }).language).toBe("en");
+    expect(resolvePersonaChatLanguage("en-US")).toBe("en");
+    expect(resolvePersonaChatLanguage("zh_CN")).toBe("zh");
+    expect(resolvePersonaChatLanguage("fr")).toBe("ko");
   });
 });

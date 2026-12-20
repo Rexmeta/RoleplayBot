@@ -1,4 +1,9 @@
-import { isConversationLanguage } from "@shared/conversationLanguage";
+import { isConversationLanguage, type ConversationLanguage } from "@shared/conversationLanguage";
+
+export function resolvePersonaChatLanguage(language: unknown): ConversationLanguage {
+  const baseLanguage = typeof language === "string" ? language.split(/[-_]/)[0] : language;
+  return isConversationLanguage(baseLanguage) ? baseLanguage : "ko";
+}
 
 type PersonaChatStartOptions = {
   mode: string;
@@ -18,7 +23,7 @@ export function buildPersonaChatStartPayload({
   return {
     mode,
     difficulty,
-    language: isConversationLanguage(language) ? language : "ko",
+    language: resolvePersonaChatLanguage(language),
     ...(scene !== undefined ? { scene } : {}),
     ...(sceneId !== undefined ? { sceneId } : {}),
   };

@@ -4,6 +4,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { AutoResizeTextarea } from "@/components/ui/auto-resize-textarea";
 import { useToast } from "@/hooks/use-toast";
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n";
+import type { ConversationLanguage } from "@shared/conversationLanguage";
 import {
   X, Wand2, Pen, Sparkles, ChevronRight, Loader2,
   Check, Edit3, MapPin, Wind,
@@ -107,11 +109,12 @@ const GENRE_TEMPLATES: GenreTemplate[] = [
 interface Props {
   personaName: string;
   personaDescription?: string;
+  language: ConversationLanguage;
   onConfirm: (scene: PersonaScene | null) => void;
   onClose: () => void;
 }
 
-export default function SceneSetupModal({ personaName, personaDescription, onConfirm, onClose }: Props) {
+export default function SceneSetupModal({ personaName, personaDescription, language, onConfirm, onClose }: Props) {
   const [tab, setTab] = useState<Tab>("template");
   const { toast } = useToast();
 
@@ -189,6 +192,9 @@ export default function SceneSetupModal({ personaName, personaDescription, onCon
             <h2 className="text-base font-bold text-slate-800">장면 설정</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               <span className="font-medium text-emerald-600">{personaName}</span>과의 대화 배경을 설정하세요
+            </p>
+            <p data-testid="scene-chat-language" className="text-xs text-slate-500 mt-1">
+              대화 언어: {SUPPORTED_LANGUAGES.find((supportedLanguage) => supportedLanguage.code === language)?.name}
             </p>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">

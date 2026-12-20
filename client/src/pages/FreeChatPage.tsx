@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { buildPersonaChatStartPayload } from "@/lib/personaChatStart";
+import { buildPersonaChatStartPayload, resolvePersonaChatLanguage } from "@/lib/personaChatStart";
 import {
   Search, Plus, MessageSquare, Compass, User, Heart,
   MoreVertical, Pencil, Trash2, Globe, Lock, X, Check,
@@ -245,6 +245,7 @@ export default function FreeChatPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { i18n } = useTranslation();
+  const conversationLanguage = resolvePersonaChatLanguage(i18n.resolvedLanguage || i18n.language);
 
   // URL params for scene-driven chat start
   const urlParams = new URLSearchParams(window.location.search);
@@ -329,7 +330,7 @@ export default function FreeChatPage() {
       ...buildPersonaChatStartPayload({
         mode: chatMode,
         difficulty: chatDifficulty,
-        language: i18n.resolvedLanguage || i18n.language,
+        language: conversationLanguage,
         sceneId: sceneIdFromUrl,
       }),
     }).then(r => r.json()).then(data => {
@@ -340,7 +341,7 @@ export default function FreeChatPage() {
     }).catch(err => {
       toast({ title: "대화 시작 실패", description: err.message, variant: "destructive" });
     });
-  }, [sceneIdFromUrl, personaIdFromUrl, urlScene, urlPersona, sceneAutoStartDone]);
+  }, [sceneIdFromUrl, personaIdFromUrl, urlScene, urlPersona, sceneAutoStartDone, conversationLanguage]);
 
   // Like mutation
   const likeMutation = useMutation({
@@ -373,7 +374,7 @@ export default function FreeChatPage() {
       apiRequest("POST", `/api/user-personas/${payload.personaId}/start-chat`, buildPersonaChatStartPayload({
         mode: payload.mode,
         difficulty: payload.difficulty,
-        language: i18n.resolvedLanguage || i18n.language,
+        language: conversationLanguage,
         scene: payload.scene || null,
       })).then(r => r.json()),
     onSuccess: (data, variables) => {
@@ -634,6 +635,7 @@ export default function FreeChatPage() {
             <SceneSetupModal
               personaName={selectedUserPersona.name}
               personaDescription={selectedUserPersona.description}
+              language={conversationLanguage}
               onConfirm={handleSceneConfirmed}
               onClose={() => setSceneModalOpen(false)}
             />
@@ -1078,6 +1080,7 @@ export default function FreeChatPage() {
         <SceneSetupModal
           personaName={selectedUserPersona.name}
           personaDescription={selectedUserPersona.description}
+          language={conversationLanguage}
           onConfirm={handleSceneConfirmed}
           onClose={() => setSceneModalOpen(false)}
         />
