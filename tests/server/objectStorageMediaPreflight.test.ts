@@ -1,0 +1,89 @@
+import { describe, expect, it, vi } from "vitest";
+import { auditReferencedMedia, collectReferencedMedia } from "../../server/services/objectStorageMediaPreflight";
+
+describe("Object Storage media preflight", () => {
+  it("collects scenario videos and all persona image variants with local source paths", () => {
+    const references = collectReferencedMedia(
+      [{ id: "scene-1", introVideoUrl: "/scenarios/videos/intro.webm?version=2" } as any],
+      [{
+        id: "ENFJ",
+        images: {
+          base: "/personas/enfj/male/neutral.webp",
+          style: "",
+          male: { expressions: { neutral: "/personas/enfj/male/neutral.webp" } },
+          female: { expressions: { happy: "/personas/enfj/female/happy.webp" } },
+        },
+      } as any],
+      "/workspace",
+    );
+
+    expect(references).toEqual([
+      {
+        owner: "scenario scene-1",
+        field: "introVideoUrl",
+        key: "scenarios/videos/intro.webm",
+        localSourcePath: "/workspace/scenarios/videos/intro.webm",
+      },
+      {
+        owner: "persona ENFJ",
+        field: "images.base",
+        key: "personas/enfj/male/neutral.webp",
+        localSourcePath: "/workspace/attached_assets/personas/enfj/male/neutral.webp",
+      },
+      {
+        owner: "persona ENFJ",
+        field: "images.male.expressions.neutral",
+        key: "personas/enfj/male/neutral.webp",
+        localSourcePath: "/workspace/attached_assets/personas/enfj/male/neutral.webp",
+      },
+      {
+        owner: "persona ENFJ",
+        field: "images.female.expressions.happy",
+        key: "personas/enfj/female/happy.webp",
+        localSourcePath: "/workspace/attached_assets/personas/enfj/female/happy.webp",
+      },
+    ]);
+  });
+
+  it("reports missing keys and local source availability without duplicate storage lookups", async () => {
+    const publicObjectExists = vi.fn(async (key: string) => key === "personas/enfj/male/neutral.webp");
+    const fileExists = vi.fn((filePath: string) => filePath.endsWith("intro.webm"));
+    const references = collectReferencedMedia(
+      [{ id: "scene-1", introVideoUrl: "/scenarios/videos/intro.webm" } as any],
+      [{
+        id: "ENFJ",
+        images: {
+          base: "/personas/enfj/male/neutral.webp",
+          male: { expressions: { neutral: "/personas/enfj/male/neutral.webp" } },
+        },
+      } as any],
+      "/workspace",
+    );
+
+    const results = await auditReferencedMedia(references, publicObjectExists, fileExists);
+    expect(publicObjectExists).toHaveBeenCalledTimes(2);
+    expect(results.map(({ key, existsInPublicStorage, sourceAvailable }) => ({
+      key,
+      existsInPublicStorage,
+      sourceAvailable,
+    }))).toEqual([
+      { key: "scenarios/videos/intro.webm", existsInPublicStorage: false, sourceAvailable: true },
+      { key: "personas/enfj/male/neutral.webp", existsInPublicStorage: true, sourceAvailable: false },
+      { key: "personas/enfj/male/neutral.webp", existsInPublicStorage: true, sourceAvailable: false },
+    ]);
+  });
+
+  it("does not treat external URLs or unsafe local paths as local public keys", () => {
+    const references = collectReferencedMedia(
+      [{ id: "scene-1", introVideoUrl: "https://cdn.example.test/intro.mp4" } as any],
+      [{
+        id: "ENFJ",
+        images: { base: "/personas/../../outside.png" },
+      } as any],
+      "/workspace",
+    );
+
+    expect(references).toHaveLength(1);
+    expect(references[0].localSourcePath).toBeNull();
+  });
+});

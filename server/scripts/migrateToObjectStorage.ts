@@ -2,8 +2,40 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ObjectStorageService } from '../replit_integrations/object_storage';
 import { storage } from '../storage';
+import { auditReferencedMedia, collectReferencedMedia } from '../services/objectStorageMediaPreflight';
 
 const objectStorage = new ObjectStorageService();
+
+async function runMediaPreflight(): Promise<number> {
+  console.log('\n=== 참조 미디어 Object Storage 사전 점검 (읽기 전용) ===');
+  const scenarios = await storage.getAllScenarios(true);
+  const personas = await storage.getAllMbtiPersonas();
+  const references = collectReferencedMedia(scenarios, personas);
+
+  if (references.length === 0) {
+    console.log('검사할 시나리오 인트로 비디오 또는 페르소나 이미지 참조가 없습니다.');
+    return 0;
+  }
+
+  const results = await auditReferencedMedia(
+    references,
+    (key) => objectStorage.publicObjectExists(key),
+  );
+  const missing = results.filter((result) => !result.existsInPublicStorage);
+  const locallyAvailable = missing.filter((result) => result.sourceAvailable).length;
+
+  console.log(`참조 ${results.length}개 검사, 공개 Object Storage 누락 ${missing.length}개`);
+  for (const result of missing) {
+    const sourceStatus = result.sourceAvailable
+      ? `로컬 원본 있음: ${result.localSourcePath}`
+      : '로컬 원본 없음';
+    console.log(`  ❌ ${result.owner} ${result.field}: ${result.key} (${sourceStatus})`);
+  }
+  if (missing.length > 0) {
+    console.log(`누락 키 중 로컬 원본 확인 가능: ${locallyAvailable}/${missing.length}`);
+  }
+  return missing.length;
+}
 
 interface MigrationResult {
   success: boolean;
@@ -174,6 +206,14 @@ async function migratePersonaImages(): Promise<MigrationResult> {
 }
 
 async function main() {
+  const preflightOnly = process.argv.includes('--preflight-only');
+  if (preflightOnly) {
+    console.log('🔎 Object Storage 참조 미디어 사전 점검 시작 (업로드/DB 변경 없음)...');
+    const missingCount = await runMediaPreflight();
+    if (missingCount > 0) process.exitCode = 1;
+    return;
+  }
+
   console.log('🚀 Object Storage 마이그레이션 시작...\n');
   
   console.log('=== 시나리오 이미지 마이그레이션 ===');
@@ -198,7 +238,19 @@ async function main() {
   if (totalErrors > 0) {
     console.log('\n=== 오류 상세 ===');
     [...scenarioResult.errors, ...videoResult.errors, ...personaResult.errors].forEach(e => console.log(`  - ${e}`));
+    process.exitCode = 1;
+  }
+
+  const unresolvedMediaCount = await runMediaPreflight();
+  if (unresolvedMediaCount > 0) {
+    console.error(`\n⚠️ Object Storage 동기화 미완료: ${unresolvedMediaCount}개 참조 미디어 키가 공개 경로에서 해결되지 않았습니다.`);
+    process.exitCode = 1;
+  } else {
+    console.log('\n✅ 모든 참조 미디어 키가 공개 Object Storage에서 확인되었습니다.');
   }
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error('Object Storage migration/preflight failed:', error);
+  process.exitCode = 1;
+});
