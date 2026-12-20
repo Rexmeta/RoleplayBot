@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import { RealtimeSession, PendingOutgoingMessage, MAX_PENDING_MESSAGES } from './types';
 import { filterThinkingText } from './textFilter';
 import { storage } from '../../storage';
+import { isPersonaXScenarioId } from '@shared/personaX';
 import { finalizeUserTranscript, realtimeVoiceProvider } from './transcriptionIntegrity';
 import { beginRecognitionCapture, appendRecognitionAudio, finishRecognitionCapture } from './utteranceCapture';
 import { enableOutputDiagnostic } from './outputDiagnostic';
@@ -309,8 +310,7 @@ export function handleClientMessage(
         console.log(`📚 [client.ready] Using ${previousMessages.length} server-preloaded messages as context fallback`);
       }
 
-      const isPersonaX = session.scenarioId === '__free_chat__' ||
-        session.scenarioId.startsWith('__user_persona__:');
+      const isPersonaX = isPersonaXScenarioId(session.scenarioId);
       // PersonaX opens the conversation after the scenario bar is dismissed.
       // Use server-owned history: a lone text greeting may be spoken on the
       // initial switch to voice, but an established dialogue must not restart.

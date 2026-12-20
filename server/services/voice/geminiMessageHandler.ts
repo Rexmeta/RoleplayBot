@@ -12,6 +12,7 @@ import { buildRuleFallbackPatch, inferIncidentCandidate, resolveStageTransition 
 import { checkIncidentCooldown, recordIncidentCooldown } from '../simulation/simulationEngine';
 import { createDefaultSimulationState, SimulationDirective } from '../simulation/simulationTypes';
 import { storage } from '../../storage';
+import { isPersonaXScenarioId } from '@shared/personaX';
 import { fileManager } from '../fileManager';
 import { resolveRuntimeScenario, findRuntimePersona } from '../runtimeScenario';
 import { enqueueFeedbackJob } from '../feedbackGenerationService';
@@ -984,9 +985,7 @@ export function handleGeminiMessage(
           });
         }
 
-        const isPersonaXSession = session.scenarioId.startsWith('__user_persona__:') ||
-          session.scenarioId.startsWith('__free_chat__') ||
-          session.scenarioId.startsWith('__mbti_persona__:');
+        const isPersonaXSession = isPersonaXScenarioId(session.scenarioId);
 
         const currentTurnId = finalizedUserTurn.turnId ?? `turn:${session.userTurnsCompleted}`;
         // Robust djb2 hash of normalized transcript — resistant to turn/length collisions

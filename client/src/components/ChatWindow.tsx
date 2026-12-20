@@ -48,6 +48,7 @@ import { GoalsSidebar } from "@/components/chat/GoalsSidebar";
 import { isIOSWebKitAudioPlatform } from "@/lib/iosAudioSession";
 import TavusChatWindow from "@/components/chat/TavusChatWindow";
 import { apiRequest } from "@/lib/queryClient";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { ScenarioContextBar } from "@/components/chat/ScenarioContextBar";
 import { useScenarioContextGate } from "@/components/chat/useScenarioContextGate";
 
@@ -115,7 +116,7 @@ function StandardChatWindow({ scenario, persona, conversationId, onChatComplete,
       return next;
     });
   };
-  const isPersonaX = scenario.id?.startsWith('__');
+  const isPersonaX = isPersonaXScenarioId(scenario.id);
   const [showMicPrompt, setShowMicPrompt] = useState(false);
   const [isInlineTextOpen, setIsInlineTextOpen] = useState(false);
   const [isBargeInFlash, setIsBargeInFlash] = useState(false);

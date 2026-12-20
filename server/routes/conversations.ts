@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { createConversationLedgerRouter } from "./conversationLedger";
 import { ledgerRolloutEnabled, enrollNewWebRun } from "../services/conversationLedger/enrollment";
 import { usesLedger } from "../services/conversationLedger/transcript";
@@ -234,9 +235,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
     }
 
     // Enforce store entitlements on scenario execution (non-admin, real scenarios only)
-    const _isPersonaXId = validatedData.scenarioId.startsWith('__user_persona__:') ||
-      validatedData.scenarioId.startsWith('__mbti_persona__:') ||
-      validatedData.scenarioId === '__free_chat__';
+    const _isPersonaXId = isPersonaXScenarioId(validatedData.scenarioId);
     const _isAdminOrOperator = user?.role === 'admin' || user?.role === 'operator';
     if (!_isAdminOrOperator && !_isPersonaXId && (scenarioFromDb as any).storeListed && (scenarioFromDb as any).storePackId) {
       const _orgId = (scenarioRun.scenarioSnapshot as any)?._organizationOverride?.organizationId
@@ -345,9 +344,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
 
     console.log(`👤 Persona Run 생성: ${personaRun.id}, mode=${validatedData.mode}`);
 
-    const isPersonaXMode = validatedData.scenarioId.startsWith('__user_persona__:') ||
-      validatedData.scenarioId.startsWith('__mbti_persona__:') ||
-      validatedData.scenarioId === '__free_chat__';
+    const isPersonaXMode = isPersonaXScenarioId(validatedData.scenarioId);
     let initialSimState = null;
     if (!isPersonaXMode) {
       const freshState = createDefaultSimulationState();
@@ -502,9 +499,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       ledger: (msg as any).ledger,
     }));
 
-    const isPersonaXGet = scenarioRun.scenarioId === '__free_chat__' ||
-      scenarioRun.scenarioId?.startsWith('__user_persona__:') ||
-      scenarioRun.scenarioId?.startsWith('__mbti_persona__:');
+    const isPersonaXGet = isPersonaXScenarioId(scenarioRun.scenarioId);
 
     let simState: import('../services/simulation/simulationTypes').SimulationState | null = getSessionState(personaRun.id);
     if (!simState && !isPersonaXGet) {
@@ -688,9 +683,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       }
     }
 
-    const isPersonaX = scenarioRun!.scenarioId === '__free_chat__' ||
-      scenarioRun!.scenarioId?.startsWith('__user_persona__:') ||
-      scenarioRun!.scenarioId?.startsWith('__mbti_persona__:');
+    const isPersonaX = isPersonaXScenarioId(scenarioRun!.scenarioId);
 
     const shouldEvalEarly = !ledgerEnabled && !isPersonaX && !isSkipTurn && message.trim().length >= 10;
     const cachedSimState = shouldEvalEarly ? getSessionState(personaRunId) : null;

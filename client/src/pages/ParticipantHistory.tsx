@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { useRoute, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -281,8 +282,8 @@ export default function ParticipantHistory() {
   );
 
   // PersonaX: __free_chat__ 또는 __user_persona__:* (특수 prefix로 시작하는 모든 ID)
-  const roleplayRuns = useMemo(() => displayable.filter(sr => !sr.scenarioId.startsWith('__')), [displayable]);
-  const personaXRuns = useMemo(() => displayable.filter(sr => sr.scenarioId.startsWith('__')), [displayable]);
+  const roleplayRuns = useMemo(() => displayable.filter(sr => !isPersonaXScenarioId(sr.scenarioId)), [displayable]);
+  const personaXRuns = useMemo(() => displayable.filter(sr => isPersonaXScenarioId(sr.scenarioId)), [displayable]);
 
   const getScenarioInfo = useCallback((scenarioId: string) => {
     const s = scenariosMap.get(scenarioId);

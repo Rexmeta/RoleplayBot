@@ -10,7 +10,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
 
   router.get("/api/feedbacks", isAuthenticated, asyncHandler(async (req: any, res) => {
     const userId = req.user?.id;
-    const feedbacks = await storage.getUserFeedbacks(userId);
+    const feedbacks = await storage.getUserFeedbacks(userId, { includePersonaX: true });
     res.json(feedbacks.map(learnerRun));
   }));
 

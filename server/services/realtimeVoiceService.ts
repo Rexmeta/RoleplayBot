@@ -8,6 +8,7 @@ import { recognitionResolved } from './voice/recognitionPolicy';
 import { fileManager } from './fileManager';
 import { GoogleGenAI, Modality, ActivityHandling } from '@google/genai';
 import { storage } from '../storage';
+import { isPersonaXScenarioId } from '@shared/personaX';
 import {
   RealtimeSession,
   CLEANUP_INTERVAL_MS,
@@ -650,7 +651,7 @@ export class RealtimeVoiceService {
       const langCode = providerTranscriptionLanguage(session.userLanguage, 'gemini');
       recordVoiceSessionConfiguration(session, 'gemini', langCode);
 
-      const isPersonaXSession = session.scenarioId.startsWith('__user_persona__:');
+      const isPersonaXSession = isPersonaXScenarioId(session.scenarioId);
       const hasMultiplePersonas = session.scenarioPersonas && session.scenarioPersonas.length > 1;
       const allSimulationTools = hasMultiplePersonas
         ? [...SIMULATION_TOOLS, SWITCH_PERSONA_TOOL]

@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -392,7 +393,7 @@ export default function MyPage() {
 
   // 롤플레이X (시나리오 기반) vs 페르소나X (자유 대화) 분리
   // PersonaX: __free_chat__ 또는 __user_persona__:* (특수 prefix로 시작하는 모든 ID)
-  const isPersonaXScenario = (scenarioId: string) => scenarioId.startsWith('__');
+  const isPersonaXScenario = (scenarioId: string) => isPersonaXScenarioId(scenarioId);
   const roleplayRuns = displayableScenarioRuns.filter(sr => !isPersonaXScenario(sr.scenarioId));
   const personaXRuns = displayableScenarioRuns.filter(sr => isPersonaXScenario(sr.scenarioId));
 

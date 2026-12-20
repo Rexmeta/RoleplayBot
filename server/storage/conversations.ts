@@ -2,6 +2,10 @@ import { type Conversation, type InsertConversation, type Feedback, type InsertF
 import { db } from "./db";
 import { eq, inArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
+import { isPersonaXScenarioId } from "@shared/personaX";
+
+/** 피드백 조회 옵션. 기본은 롤플레이 집계용으로 PersonaX 피드백을 제외한다. */
+export interface FeedbackQueryOptions { includePersonaX?: boolean }
 
 export interface IConversationsStorage {
   createConversation(conversation: InsertConversation): Promise<Conversation>;
@@ -14,8 +18,8 @@ export interface IConversationsStorage {
   createFeedback(feedback: InsertFeedback): Promise<Feedback>;
   getFeedbackByConversationId(conversationId: string): Promise<Feedback | undefined>;
   deleteFeedback(id: string): Promise<void>;
-  getAllFeedbacks(): Promise<Feedback[]>;
-  getUserFeedbacks(userId: string): Promise<Feedback[]>;
+  getAllFeedbacks(options?: FeedbackQueryOptions): Promise<Feedback[]>;
+  getUserFeedbacks(userId: string, options?: FeedbackQueryOptions): Promise<Feedback[]>;
 
   addPersonaSelection(conversationId: string, selection: PersonaSelection): Promise<Conversation>;
   getPersonaSelections(conversationId: string): Promise<PersonaSelection[]>;
@@ -84,15 +88,28 @@ export function ConversationsMixin<TBase extends Constructor>(Base: TBase) {
       await db.delete(feedbacks).where(eq(feedbacks.id, id));
     }
 
-    async getAllFeedbacks(): Promise<Feedback[]> {
-      const reports = await db.select().from(feedbacks);
+    async getAllFeedbacks(options: FeedbackQueryOptions = {}): Promise<Feedback[]> {
+      let reports = await db.select().from(feedbacks);
+      if (!options.includePersonaX) {
+        const personaXRunIds = new Set((await db.select({ id: personaRuns.id, scenarioId: scenarioRuns.scenarioId })
+          .from(personaRuns).innerJoin(scenarioRuns, eq(personaRuns.scenarioRunId, scenarioRuns.id)))
+          .filter(r => isPersonaXScenarioId(r.scenarioId)).map(r => r.id));
+        const personaXConversationIds = new Set((await db.select({ id: conversations.id, scenarioId: conversations.scenarioId }).from(conversations))
+          .filter(c => isPersonaXScenarioId(c.scenarioId)).map(c => c.id));
+        reports = reports.filter(f =>
+          !(f.personaRunId && personaXRunIds.has(f.personaRunId)) &&
+          !(f.conversationId && personaXConversationIds.has(f.conversationId)));
+      }
       const { guardRecognitionReport } = await import('../services/voice/recognitionEvidence');
       return Promise.all(reports.map(guardRecognitionReport));
     }
 
-    async getUserFeedbacks(userId: string): Promise<Feedback[]> {
+    async getUserFeedbacks(userId: string, options: FeedbackQueryOptions = {}): Promise<Feedback[]> {
       // 1) New structure: feedbacks linked via personaRunId -> scenarioRunId -> userId
-      const userScenarioRuns = await db.select().from(scenarioRuns).where(eq(scenarioRuns.userId, userId));
+      const allUserScenarioRuns = await db.select().from(scenarioRuns).where(eq(scenarioRuns.userId, userId));
+      const userScenarioRuns = options.includePersonaX
+        ? allUserScenarioRuns
+        : allUserScenarioRuns.filter(sr => !isPersonaXScenarioId(sr.scenarioId));
       const scenarioRunIds = userScenarioRuns.map(sr => sr.id);
       const userPersonaRuns = scenarioRunIds.length > 0
         ? await db.select().from(personaRuns).where(inArray(personaRuns.scenarioRunId, scenarioRunIds))
@@ -108,7 +125,9 @@ export function ConversationsMixin<TBase extends Constructor>(Base: TBase) {
         .from(feedbacks)
         .innerJoin(conversations, eq(feedbacks.conversationId, conversations.id))
         .where(eq(conversations.userId, userId));
-      const legacyFeedbacks = legacyResults.map(r => r.feedbacks);
+      const legacyFeedbacks = legacyResults
+        .filter(r => options.includePersonaX || !isPersonaXScenarioId(r.conversations.scenarioId))
+        .map(r => r.feedbacks);
 
       // 3) Merge, deduplicate by id, sort newest first
       const allFeedbacks = [...newStructureFeedbacks, ...legacyFeedbacks];
@@ -252,13 +271,19 @@ export class MemConversationsStorage implements IConversationsStorage {
     this._feedbacks.delete(id);
   }
 
-  async getAllFeedbacks(): Promise<Feedback[]> {
-    return Array.from(this._feedbacks.values());
+  async getAllFeedbacks(options: FeedbackQueryOptions = {}): Promise<Feedback[]> {
+    const all = Array.from(this._feedbacks.values());
+    if (options.includePersonaX) return all;
+    return all.filter(f => !this.isPersonaXConversation(f.conversationId));
   }
 
-  async getUserFeedbacks(userId: string): Promise<Feedback[]> {
+  private isPersonaXConversation(conversationId: string | null): boolean {
+    return !!conversationId && isPersonaXScenarioId(this._conversations.get(conversationId)?.scenarioId);
+  }
+
+  async getUserFeedbacks(userId: string, options: FeedbackQueryOptions = {}): Promise<Feedback[]> {
     const userConversationIds = Array.from(this._conversations.values())
-      .filter(c => c.userId === userId)
+      .filter(c => c.userId === userId && (options.includePersonaX || !isPersonaXScenarioId(c.scenarioId)))
       .map(c => c.id);
     return Array.from(this._feedbacks.values()).filter(
       f => f.conversationId && userConversationIds.includes(f.conversationId)

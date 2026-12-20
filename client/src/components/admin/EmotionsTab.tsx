@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -397,7 +398,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
               const insights = computeInsightBadges(persona.emotions, globalAverages);
               const isExpanded = expandedPersonaId === persona.personaId;
               const top5 = persona.emotions.slice(0, 5);
-              const isUserPersona = persona.personaId.startsWith('__user_persona__');
+              const isUserPersona = isPersonaXScenarioId(persona.personaId);
 
               return (
                 <div

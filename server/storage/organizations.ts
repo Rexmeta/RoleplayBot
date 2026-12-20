@@ -1,4 +1,5 @@
 import { type Company, type InsertCompany, type Organization, type InsertOrganization, type OperatorAssignment, type InsertOperatorAssignment, type User, type Category, companies, organizations, operatorAssignments, users, scenarios, categories, scenarioRuns } from "@shared/schema";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { db } from "./db";
 import { eq, asc, desc, and, inArray } from "drizzle-orm";
 
@@ -230,7 +231,7 @@ export function OrganizationsMixin<TBase extends Constructor<WithGetCategory>>(B
 
     async getDashboardSummary(userId: string, accessibleScenarioIds?: string[] | null): Promise<DashboardSummary> {
       const allUserScenarioRunsRaw = await db.select().from(scenarioRuns).where(eq(scenarioRuns.userId, userId)).orderBy(desc(scenarioRuns.startedAt));
-      const allUserScenarioRuns = allUserScenarioRunsRaw.filter(sr => sr.scenarioId !== '__free_chat__');
+      const allUserScenarioRuns = allUserScenarioRunsRaw.filter(sr => !isPersonaXScenarioId(sr.scenarioId));
 
       let allScopeScenarios: { id: string; categoryId: string | null }[];
       if (accessibleScenarioIds) {

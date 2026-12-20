@@ -27,7 +27,7 @@ describe("PersonaX bottom session strip", () => {
     expect(page).not.toContain("Character mini identity banner");
     expect(chat).not.toContain("<VoiceOverlayHeader");
     expect(chat).not.toContain("mobile-overlay-turn-counter");
-    expect(chat).toContain("const isPersonaX = scenario.id?.startsWith('__')");
+    expect(chat).toContain("const isPersonaX = isPersonaXScenarioId(scenario.id)");
     expect(chat).toContain("const isSimulationEnabled = !isPersonaX");
     expect(chat).toContain("<PersonaSessionStrip");
     expect(chat.indexOf("<PersonaSessionStrip")).toBeGreaterThan(chat.indexOf("<ConversationSurface"));

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { PERSONA_X_USER_PERSONA_PREFIX } from "@shared/personaX";
 import { apiRequest } from "@/lib/queryClient";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,7 @@ function chatDisplayName(c: RecentChat): string {
 }
 
 function chatPersonaId(c: RecentChat): string {
-  if (c.scenarioId.startsWith("__user_persona__:")) return c.scenarioId.replace("__user_persona__:", "");
+  if (c.scenarioId.startsWith(PERSONA_X_USER_PERSONA_PREFIX)) return c.scenarioId.replace(PERSONA_X_USER_PERSONA_PREFIX, "");
   return c.id;
 }
 
@@ -135,12 +136,12 @@ export default function PersonaLayout({ children, chatMode = false }: { children
 
   const recentChats = (() => {
     const personaConvs = allConversations
-      .filter(c => c.scenarioId.startsWith("__user_persona__:"))
+      .filter(c => c.scenarioId.startsWith(PERSONA_X_USER_PERSONA_PREFIX))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     const seen = new Set<string>();
     const deduped: RecentChat[] = [];
     for (const c of personaConvs) {
-      const personaId = c.scenarioId.replace("__user_persona__:", "");
+      const personaId = c.scenarioId.replace(PERSONA_X_USER_PERSONA_PREFIX, "");
       if (!seen.has(personaId)) {
         seen.add(personaId);
         deduped.push(c);

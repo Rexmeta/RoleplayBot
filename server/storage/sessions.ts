@@ -6,7 +6,19 @@ import { LedgerError } from "../services/conversationLedger/policy";
 import { users } from "@shared/schema";
 import { ledgerRuntimeBinding } from "../services/conversationLedger/transcript";
 import { resolveConversationLanguage } from "../../shared/conversationLanguage";
-import { isNull } from "drizzle-orm";
+import { isNull, or } from "drizzle-orm";
+import { PERSONA_X_LIKE_PATTERNS, PERSONA_X_FREE_CHAT_ID } from "@shared/personaX";
+
+/** personaType 필터: 'mbti'는 롤플레이(PersonaX 3종 제외), 'user'는 PersonaX 전체. */
+export function personaTypeCondition(personaType: 'mbti' | 'user' | 'all') {
+  if (personaType === 'all') return undefined;
+  // PersonaX 접두사는 scenario_runs.scenario_id에 저장된다. 구형 행은 persona_runs.persona_id에도 있을 수 있다.
+  const personaX = or(
+    eq(scenarioRuns.scenarioId, PERSONA_X_FREE_CHAT_ID),
+    ...PERSONA_X_LIKE_PATTERNS.flatMap(p => [like(scenarioRuns.scenarioId, p), like(personaRuns.personaId, p)]),
+  )!;
+  return personaType === 'user' ? personaX : sql`NOT (${personaX})`;
+}
 
 async function ownerLanguage(scenarioRunId: string) {
   const [owner] = await db.select({ language: users.preferredLanguage }).from(scenarioRuns)
@@ -262,11 +274,9 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       await db.delete(chatMessages).where(eq(chatMessages.personaRunId, personaRunId));
     }
 
-    async getAllEmotionStats(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'all'): Promise<{ emotion: string; count: number }[]> {
-      const USER_PERSONA_PREFIX = '__user_persona__%';
+    async getAllEmotionStats(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'mbti'): Promise<{ emotion: string; count: number }[]> {
       const baseConditions: any[] = [eq(chatMessages.sender, 'ai'), isNotNull(chatMessages.emotion), ne(scenarioRuns.status, 'abandoned')];
-      if (personaType === 'mbti') baseConditions.push(notLike(personaRuns.personaId, USER_PERSONA_PREFIX));
-      else if (personaType === 'user') baseConditions.push(like(personaRuns.personaId, USER_PERSONA_PREFIX));
+      { const typeCond = personaTypeCondition(personaType); if (typeCond) baseConditions.push(typeCond); }
       if (scenarioIds && scenarioIds.length > 0) baseConditions.push(inArray(scenarioRuns.scenarioId, scenarioIds));
       const result = await db.select({ emotion: chatMessages.emotion, count: sql<number>`count(*)::int` })
         .from(chatMessages)
@@ -278,11 +288,9 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       return result.filter(r => r.emotion !== null) as { emotion: string; count: number }[];
     }
 
-    async getEmotionStatsByScenario(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'all'): Promise<{ scenarioId: string; scenarioName: string; emotions: { emotion: string; count: number }[]; totalCount: number }[]> {
-      const USER_PERSONA_PREFIX = '__user_persona__%';
+    async getEmotionStatsByScenario(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'mbti'): Promise<{ scenarioId: string; scenarioName: string; emotions: { emotion: string; count: number }[]; totalCount: number }[]> {
       const whereConditions: any[] = [eq(chatMessages.sender, 'ai'), isNotNull(chatMessages.emotion), ne(scenarioRuns.status, 'abandoned')];
-      if (personaType === 'mbti') whereConditions.push(notLike(personaRuns.personaId, USER_PERSONA_PREFIX));
-      else if (personaType === 'user') whereConditions.push(like(personaRuns.personaId, USER_PERSONA_PREFIX));
+      { const typeCond = personaTypeCondition(personaType); if (typeCond) whereConditions.push(typeCond); }
       if (scenarioIds && scenarioIds.length > 0) whereConditions.push(inArray(scenarioRuns.scenarioId, scenarioIds));
       const result = await db.select({
         scenarioId: scenarioRuns.scenarioId,
@@ -310,7 +318,7 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async getEmotionStatsByMbti(scenarioIds?: string[]): Promise<{ mbti: string; emotions: { emotion: string; count: number }[]; totalCount: number }[]> {
-      const whereConditions: any[] = [eq(chatMessages.sender, 'ai'), isNotNull(chatMessages.emotion), isNotNull(personaRuns.mbtiType), ne(scenarioRuns.status, 'abandoned')];
+      const whereConditions: any[] = [eq(chatMessages.sender, 'ai'), isNotNull(chatMessages.emotion), isNotNull(personaRuns.mbtiType), ne(scenarioRuns.status, 'abandoned'), personaTypeCondition('mbti')!];
       if (scenarioIds && scenarioIds.length > 0) whereConditions.push(inArray(scenarioRuns.scenarioId, scenarioIds));
       const result = await db.select({ mbti: personaRuns.mbtiType, emotion: chatMessages.emotion, count: sql<number>`count(*)::int` })
         .from(chatMessages)
@@ -330,11 +338,9 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
       return Array.from(mbtiMap.values()).sort((a, b) => b.totalCount - a.totalCount);
     }
 
-    async getEmotionStatsByDifficulty(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'all'): Promise<{ difficulty: number; emotions: { emotion: string; count: number }[]; totalCount: number }[]> {
-      const USER_PERSONA_PREFIX = '__user_persona__%';
+    async getEmotionStatsByDifficulty(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'mbti'): Promise<{ difficulty: number; emotions: { emotion: string; count: number }[]; totalCount: number }[]> {
       const whereConditions: any[] = [eq(chatMessages.sender, 'ai'), isNotNull(chatMessages.emotion), isNotNull(personaRuns.difficulty), ne(scenarioRuns.status, 'abandoned')];
-      if (personaType === 'mbti') whereConditions.push(notLike(personaRuns.personaId, USER_PERSONA_PREFIX));
-      else if (personaType === 'user') whereConditions.push(like(personaRuns.personaId, USER_PERSONA_PREFIX));
+      { const typeCond = personaTypeCondition(personaType); if (typeCond) whereConditions.push(typeCond); }
       if (scenarioIds && scenarioIds.length > 0) whereConditions.push(inArray(scenarioRuns.scenarioId, scenarioIds));
       const result = await db.select({ difficulty: personaRuns.difficulty, emotion: chatMessages.emotion, count: sql<number>`count(*)::int` })
         .from(chatMessages)
@@ -355,7 +361,6 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async getEmotionStatsByPersona(scenarioIds?: string[], personaType: 'mbti' | 'user' | 'all' = 'mbti', since?: Date): Promise<EmotionStatByPersona[]> {
-      const USER_PERSONA_PREFIX = '__user_persona__%';
       // Length of the sentinel prefix "__user_persona__:" is 17 characters; SUBSTRING FROM 18 yields the UUID.
       const SENTINEL_OFFSET = 18;
       const whereConditions: any[] = [
@@ -367,8 +372,7 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
         sql`COALESCE(${userPersonas.name}, ${personaRuns.personaName}) IS NOT NULL`,
         ne(scenarioRuns.status, 'abandoned'),
       ];
-      if (personaType === 'mbti') whereConditions.push(notLike(personaRuns.personaId, USER_PERSONA_PREFIX));
-      else if (personaType === 'user') whereConditions.push(like(personaRuns.personaId, USER_PERSONA_PREFIX));
+      { const typeCond = personaTypeCondition(personaType); if (typeCond) whereConditions.push(typeCond); }
       if (scenarioIds && scenarioIds.length > 0) whereConditions.push(inArray(scenarioRuns.scenarioId, scenarioIds));
       if (since) whereConditions.push(gte(chatMessages.createdAt, since));
       const result = await db.select({

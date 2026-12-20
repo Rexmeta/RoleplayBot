@@ -3,6 +3,7 @@ import { fileManager } from "../fileManager";
 import { ledgerRuntimeBinding } from "../conversationLedger/transcript";
 import { assertImportedSnapshotComplete, buildRuntimePersonaProfile, resolveRuntimeScenario } from "../runtimeScenario";
 import { TavusError } from "./client";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { resolveConversationLanguage } from "../../../shared/conversationLanguage";
 import { conversationActor } from "../../../shared/conversationActor";
 import { normalizeProfileName } from "../conversationContextBuilder";
@@ -58,8 +59,7 @@ export async function resolveTavusContext(userId: string, runId: string, deps = 
   const bound = ledger ? { ...scenarioRun, scenarioSnapshot: ledger.scenarioSnapshot,
     evaluationHarnessSnapshot: ledger.evaluationHarnessSnapshot } : scenarioRun;
   // Published snapshots are immutable. Only unbound legacy runs consult current DB authoring data.
-  const synthetic = scenarioRun.scenarioId === "__free_chat__" ||
-    scenarioRun.scenarioId.startsWith("__mbti_persona__:") || scenarioRun.scenarioId.startsWith("__user_persona__:");
+  const synthetic = isPersonaXScenarioId(scenarioRun.scenarioId);
   const dbScenario = bound.scenarioSnapshot || synthetic ? null : await deps.storage.getScenario(scenarioRun.scenarioId);
   const live = dbScenario ?? (bound.scenarioSnapshot ? null :
     synthetic ? null : (await deps.fileManager.getAllScenarios()).find(s => s.id === scenarioRun.scenarioId));

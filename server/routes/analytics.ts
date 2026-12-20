@@ -3,6 +3,7 @@ import { storage, db } from "../storage";
 import { fileManager } from "../services/fileManager";
 import { getOperatorAccessibleCategoryIds, asyncHandler, createHttpError } from "./routerHelpers";
 import type { EvaluationScore, DetailedFeedback } from "@shared/schema";
+import { isPersonaXScenarioId } from "@shared/personaX";
 import { aiUsageLogs, users } from "@shared/schema";
 import { gte, lte, and, sql, inArray, asc, desc, eq } from "drizzle-orm";
 
@@ -65,7 +66,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const userScenarioRuns = await storage.getUserScenarioRuns(userId);
 
     // 롤플레이X 전용 분석: __free_chat__ 및 __user_persona__:* 등 특수 ID 제외
-    const roleplayScenarioRuns = userScenarioRuns.filter(sr => !sr.scenarioId.startsWith('__'));
+    const roleplayScenarioRuns = userScenarioRuns.filter(sr => !isPersonaXScenarioId(sr.scenarioId));
     const completedScenarioRuns = roleplayScenarioRuns.filter(sr => sr.status === 'completed');
 
     // 롤플레이X 페르소나 런 ID 세트 구성 (feedbacks 필터링용)
@@ -355,7 +356,8 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const user = req.user;
     const categoryIdParam = req.query.categoryId as string | undefined;
 
-    const allScenarioRuns = await storage.getAllScenarioRuns();
+    // PersonaX 실행은 롤플레이 개요 지표에서 제외한다.
+    const allScenarioRuns = (await storage.getAllScenarioRuns()).filter(sr => !isPersonaXScenarioId(sr.scenarioId));
     const allPersonaRuns = await storage.getAllPersonaRuns();
     const allFeedbacks = await storage.getAllFeedbacks();
     const allScenarios = await fileManager.getAllScenarios();
@@ -652,7 +654,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const user = req.user;
     const categoryIdParam = req.query.categoryId as string | undefined;
 
-    const allScenarioRuns = await storage.getAllScenarioRuns();
+    const allScenarioRuns = (await storage.getAllScenarioRuns()).filter(sr => !isPersonaXScenarioId(sr.scenarioId));
     const allPersonaRuns = await storage.getAllPersonaRuns();
     const allFeedbacks = await storage.getAllFeedbacks();
     const allScenarios = await fileManager.getAllScenarios();
@@ -745,7 +747,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const categoryIdParam = req.query.categoryId as string | undefined;
     const personaTypeParam = (req.query.personaType as string | undefined);
     const personaType: 'mbti' | 'user' | 'all' =
-      personaTypeParam === 'user' ? 'user' : personaTypeParam === 'mbti' ? 'mbti' : 'all';
+      personaTypeParam === 'user' ? 'user' : personaTypeParam === 'all' ? 'all' : 'mbti';
 
     const allScenarios = await fileManager.getAllScenarios();
     let scenarioIds: string[] | undefined = undefined;
@@ -808,7 +810,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const categoryIdParam = req.query.categoryId as string | undefined;
     const personaTypeParam = (req.query.personaType as string | undefined);
     const personaType: 'mbti' | 'user' | 'all' =
-      personaTypeParam === 'user' ? 'user' : personaTypeParam === 'mbti' ? 'mbti' : 'all';
+      personaTypeParam === 'user' ? 'user' : personaTypeParam === 'all' ? 'all' : 'mbti';
 
     const allScenarios = await fileManager.getAllScenarios();
     let scenarioIds: string[] | undefined = undefined;
@@ -925,7 +927,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const categoryIdParam = req.query.categoryId as string | undefined;
     const personaTypeParam = (req.query.personaType as string | undefined);
     const personaType: 'mbti' | 'user' | 'all' =
-      personaTypeParam === 'user' ? 'user' : personaTypeParam === 'mbti' ? 'mbti' : 'all';
+      personaTypeParam === 'user' ? 'user' : personaTypeParam === 'all' ? 'all' : 'mbti';
 
     const allScenarios = await fileManager.getAllScenarios();
     let scenarioIds: string[] | undefined = undefined;
@@ -1075,7 +1077,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const categoryIdParam = req.query.categoryId as string | undefined;
     const search = (req.query.search as string || '').toLowerCase().trim();
 
-    const allScenarioRuns = await storage.getAllScenarioRuns();
+    const allScenarioRuns = (await storage.getAllScenarioRuns()).filter(sr => !isPersonaXScenarioId(sr.scenarioId));
     const allPersonaRuns = await storage.getAllPersonaRuns();
     const allFeedbacks = await storage.getAllFeedbacks();
     const allScenarios = await fileManager.getAllScenarios();
@@ -1286,7 +1288,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
 
     const allFeedbacks = await storage.getAllFeedbacks();
     const allPersonaRuns = await storage.getAllPersonaRuns();
-    const allScenarioRuns = await storage.getAllScenarioRuns();
+    const allScenarioRuns = (await storage.getAllScenarioRuns()).filter(sr => !isPersonaXScenarioId(sr.scenarioId));
     const allScenarios = await fileManager.getAllScenarios();
     const allCategories = await storage.getAllCategories();
     const allUsers = await storage.getAllUsers();
@@ -1458,7 +1460,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const allPersonaRuns = await storage.getAllPersonaRuns() as any[];
 
     // Map personaRunId -> scenarioId via scenarioRuns
-    const allScenarioRuns = await storage.getAllScenarioRuns() as any[];
+    const allScenarioRuns = (await storage.getAllScenarioRuns()).filter(sr => !isPersonaXScenarioId(sr.scenarioId)) as any[];
     const scenarioRunToScenario: Record<string, number> = {};
     for (const sr of allScenarioRuns) {
       scenarioRunToScenario[sr.id] = sr.scenarioId;
@@ -1519,7 +1521,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
     const allScenarios = await storage.getAllScenarios() as any[];
     const allFeedbacks = await storage.getAllFeedbacks() as any[];
     const allPersonaRuns = await storage.getAllPersonaRuns() as any[];
-    const allScenarioRuns = await storage.getAllScenarioRuns() as any[];
+    const allScenarioRuns = (await storage.getAllScenarioRuns()).filter(sr => !isPersonaXScenarioId(sr.scenarioId)) as any[];
 
     const scenarioRunToScenario: Record<string, number> = {};
     for (const sr of allScenarioRuns) {
