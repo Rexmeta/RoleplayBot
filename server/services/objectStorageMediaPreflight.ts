@@ -24,7 +24,10 @@ function objectKeyFromReference(reference: unknown): string | null {
 
 function localSourceForKey(key: string, rootDirectory: string): string | null {
   let relativePath: string | null = null;
-  if (key.startsWith("scenarios/videos/")) {
+  if (key.startsWith("scenarios/images/")) {
+    relativePath = key.slice("scenarios/images/".length);
+    rootDirectory = path.join(rootDirectory, "scenarios", "images");
+  } else if (key.startsWith("scenarios/videos/")) {
     relativePath = key.slice("scenarios/videos/".length);
     rootDirectory = path.join(rootDirectory, "scenarios", "videos");
   } else if (key.startsWith("personas/")) {
@@ -42,7 +45,7 @@ function localSourceForKey(key: string, rootDirectory: string): string | null {
 }
 
 export function collectReferencedMedia(
-  scenarios: Pick<Scenario, "id" | "introVideoUrl">[],
+  scenarios: Pick<Scenario, "id" | "image" | "introVideoUrl">[],
   personas: Pick<MbtiPersona, "id" | "images">[],
   rootDirectory = process.cwd(),
 ): ReferencedMedia[] {
@@ -59,6 +62,7 @@ export function collectReferencedMedia(
   };
 
   for (const scenario of scenarios) {
+    addReference(`scenario ${scenario.id}`, "image", scenario.image);
     addReference(`scenario ${scenario.id}`, "introVideoUrl", scenario.introVideoUrl);
   }
   for (const persona of personas) {

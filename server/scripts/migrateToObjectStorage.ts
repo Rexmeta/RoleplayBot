@@ -13,7 +13,7 @@ async function runMediaPreflight(): Promise<number> {
   const references = collectReferencedMedia(scenarios, personas);
 
   if (references.length === 0) {
-    console.log('검사할 시나리오 인트로 비디오 또는 페르소나 이미지 참조가 없습니다.');
+    console.log('검사할 시나리오 이미지·인트로 비디오 또는 페르소나 이미지 참조가 없습니다.');
     return 0;
   }
 

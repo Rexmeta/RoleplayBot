@@ -2,9 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { auditReferencedMedia, collectReferencedMedia } from "../../server/services/objectStorageMediaPreflight";
 
 describe("Object Storage media preflight", () => {
-  it("collects scenario videos and all persona image variants with local source paths", () => {
+  it("collects scenario images, videos, and all persona image variants with local source paths", () => {
     const references = collectReferencedMedia(
-      [{ id: "scene-1", introVideoUrl: "/scenarios/videos/intro.webm?version=2" } as any],
+      [{
+        id: "scene-1",
+        image: "/scenarios/images/cover.webp?version=2",
+        introVideoUrl: "/scenarios/videos/intro.webm?version=2",
+      } as any],
       [{
         id: "ENFJ",
         images: {
@@ -18,6 +22,12 @@ describe("Object Storage media preflight", () => {
     );
 
     expect(references).toEqual([
+      {
+        owner: "scenario scene-1",
+        field: "image",
+        key: "scenarios/images/cover.webp",
+        localSourcePath: "/workspace/scenarios/images/cover.webp",
+      },
       {
         owner: "scenario scene-1",
         field: "introVideoUrl",
@@ -47,9 +57,15 @@ describe("Object Storage media preflight", () => {
 
   it("reports missing keys and local source availability without duplicate storage lookups", async () => {
     const publicObjectExists = vi.fn(async (key: string) => key === "personas/enfj/male/neutral.webp");
-    const fileExists = vi.fn((filePath: string) => filePath.endsWith("intro.webm"));
+    const fileExists = vi.fn((filePath: string) =>
+      filePath.endsWith("intro.webm") || filePath.endsWith("cover.webp"),
+    );
     const references = collectReferencedMedia(
-      [{ id: "scene-1", introVideoUrl: "/scenarios/videos/intro.webm" } as any],
+      [{
+        id: "scene-1",
+        image: "/scenarios/images/cover.webp",
+        introVideoUrl: "/scenarios/videos/intro.webm",
+      } as any],
       [{
         id: "ENFJ",
         images: {
@@ -61,12 +77,13 @@ describe("Object Storage media preflight", () => {
     );
 
     const results = await auditReferencedMedia(references, publicObjectExists, fileExists);
-    expect(publicObjectExists).toHaveBeenCalledTimes(2);
+    expect(publicObjectExists).toHaveBeenCalledTimes(3);
     expect(results.map(({ key, existsInPublicStorage, sourceAvailable }) => ({
       key,
       existsInPublicStorage,
       sourceAvailable,
     }))).toEqual([
+      { key: "scenarios/images/cover.webp", existsInPublicStorage: false, sourceAvailable: true },
       { key: "scenarios/videos/intro.webm", existsInPublicStorage: false, sourceAvailable: true },
       { key: "personas/enfj/male/neutral.webp", existsInPublicStorage: true, sourceAvailable: false },
       { key: "personas/enfj/male/neutral.webp", existsInPublicStorage: true, sourceAvailable: false },
