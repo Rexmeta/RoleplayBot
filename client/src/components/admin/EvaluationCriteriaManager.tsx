@@ -9,12 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Edit, Trash2, Star, Check, Copy, Settings, Target, Brain, Eye, AlertCircle, Languages, GitBranch, History, CheckCircle, XCircle, Archive, ClockIcon, Lock, ArrowLeftRight, UserCheck, LayoutTemplate, FlaskConical, BarChart2, Info, Bot, Download } from "lucide-react";
+import { Plus, Edit, Trash2, Star, Check, Copy, Settings, Target, Brain, Eye, AlertCircle, Languages, GitBranch, History, CheckCircle, XCircle, Archive, ClockIcon, Lock, ArrowLeftRight, UserCheck, LayoutTemplate, FlaskConical, BarChart2, Info, Bot, Download, ChevronDown } from "lucide-react";
 import { CriteriaSetEditor, DimensionEditor } from "./evaluationEditor/CriteriaEditors";
 import { AdminListFilterBar } from "./contentEditor";
 import { getIconComponent, type ScoringRubric } from "./evaluationEditor/shared";
@@ -625,6 +624,13 @@ export function EvaluationCriteriaManager() {
   const [criteriaStatusFilter, setCriteriaStatusFilter] = useState('all');
   const [criteriaCategoryFilter, setCriteriaCategoryFilter] = useState('all');
   const [criteriaStateFilter, setCriteriaStateFilter] = useState('all');
+  const [expandedCriteriaIds, setExpandedCriteriaIds] = useState<string[]>([]);
+
+  const toggleCriteriaDetails = (id: string) => {
+    setExpandedCriteriaIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
 
   const filteredCriteriaSets = useMemo(() => {
     const q = criteriaSearch.trim().toLowerCase();
@@ -794,69 +800,107 @@ export function EvaluationCriteriaManager() {
               </Button>
             </div>
           ) : (
-            <Accordion type="multiple" className="space-y-4">
-              {filteredCriteriaSets.map((set) => (
-            <AccordionItem key={set.id} value={set.id} className="border rounded-lg">
-              <AccordionTrigger className="px-4 hover:no-underline">
-                <div className="flex items-center gap-3 w-full">
-                  <div className="flex-1 text-left">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold">{set.name}</span>
-                      {set.version && set.version > 1 && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-mono">v{set.version}</Badge>
-                      )}
-                      {(() => {
-                        const s = set.status;
-                        if (!s || s === 'approved') return <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px] px-1.5 py-0 h-4"><CheckCircle className="h-2.5 w-2.5 mr-0.5" />승인됨</Badge>;
-                        if (s === 'review') return <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 text-[10px] px-1.5 py-0 h-4"><ClockIcon className="h-2.5 w-2.5 mr-0.5" />검토중</Badge>;
-                        if (s === 'archived') return <Badge className="bg-slate-100 text-slate-500 border-slate-200 text-[10px] px-1.5 py-0 h-4"><Archive className="h-2.5 w-2.5 mr-0.5" />보관됨</Badge>;
-                        return <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">초안</Badge>;
-                      })()}
-                      {set.authoredByAgent && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-300 text-amber-700 bg-amber-50" title={set.authoredByAgent.agentKeyName}>에이전트 작성</Badge>
-                      )}
-                      {set.isDefault && (
-                        <Badge variant="default" className="bg-blue-600 text-[10px] px-1.5 py-0 h-4">
-                          <Star className="h-2.5 w-2.5 mr-0.5" />
-                          기본
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {filteredCriteriaSets.map((set) => {
+                const isExpanded = expandedCriteriaIds.includes(set.id);
+                const status = set.status || 'approved';
+                return (
+                  <Card key={set.id} className="overflow-hidden border-slate-200 bg-white shadow-sm">
+                    <CardContent className="flex h-full flex-col p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="break-words text-base font-semibold leading-snug text-slate-900">{set.name}</h3>
+                            {set.version != null && (
+                              <Badge variant="outline" className="h-5 shrink-0 px-1.5 font-mono text-[10px]">v{set.version}</Badge>
+                            )}
+                          </div>
+                          {set.description ? (
+                            <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">{set.description}</p>
+                          ) : (
+                            <p className="mt-2 text-sm italic text-slate-400">설명이 없습니다.</p>
+                          )}
+                        </div>
+                        <div className="shrink-0">
+                          {status === 'approved' ? (
+                            <Badge className="border-green-200 bg-green-100 text-[10px] text-green-700"><CheckCircle className="mr-1 h-3 w-3" />승인됨</Badge>
+                          ) : status === 'review' ? (
+                            <Badge className="border-yellow-200 bg-yellow-100 text-[10px] text-yellow-700"><ClockIcon className="mr-1 h-3 w-3" />검토중</Badge>
+                          ) : status === 'archived' ? (
+                            <Badge className="border-slate-200 bg-slate-100 text-[10px] text-slate-600"><Archive className="mr-1 h-3 w-3" />보관됨</Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px]">초안</Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        <Badge variant="outline" className="text-[10px]">
+                          {set.categoryId ? getCategoryName(set.categoryId) : '공통'}
                         </Badge>
-                      )}
-                      {!set.isActive && (
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">비활성</Badge>
-                      )}
-                      {set.categoryId && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{getCategoryName(set.categoryId)}</Badge>
-                      )}
-                      {isAdmin && set.ownerOperatorId && (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-violet-300 text-violet-700 bg-violet-50">
-                          <UserCheck className="h-2.5 w-2.5 mr-0.5" />{getOperatorName(set.ownerOperatorId)}
+                        {set.isDefault ? (
+                          <Badge className="bg-blue-600 text-[10px]"><Star className="mr-1 h-3 w-3" />기본 세트</Badge>
+                        ) : null}
+                        <Badge variant={set.isActive ? "secondary" : "outline"} className={`text-[10px] ${set.isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500'}`}>
+                          {set.isActive ? '활성' : '비활성'}
                         </Badge>
+                      </div>
+
+                      <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                        {set.authoredByAgent && (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Bot className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span className="shrink-0 text-slate-500">작성 에이전트</span>
+                            <span className="truncate font-medium text-slate-800" title={set.authoredByAgent.agentKeyName}>{set.authoredByAgent.agentKeyName}</span>
+                          </div>
+                        )}
+                        {set.ownerOperatorId && (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <UserCheck className="h-3.5 w-3.5 shrink-0 text-violet-600" />
+                            <span className="shrink-0 text-slate-500">담당자</span>
+                            <span className="truncate font-medium text-slate-800" title={getOperatorName(set.ownerOperatorId) ?? undefined}>{getOperatorName(set.ownerOperatorId)}</span>
+                          </div>
+                        )}
+                        {!set.authoredByAgent && !set.ownerOperatorId && (
+                          <span className="text-slate-400">에이전트 / 담당자 정보 없음</span>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="mt-3 w-full justify-between border-t border-slate-100 pt-3 text-slate-700 hover:bg-slate-50"
+                        aria-expanded={isExpanded}
+                        aria-controls={`criteria-detail-${set.id}`}
+                        onClick={() => toggleCriteriaDetails(set.id)}
+                      >
+                        <span>{isExpanded ? '세부 정보 접기' : '세부 정보 및 관리'}</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                      </Button>
+
+                      {isExpanded && (
+                        <div id={`criteria-detail-${set.id}`} className="mt-3 border-t border-slate-100 pt-3">
+                          <CriteriaSetDetail
+                            setId={set.id}
+                            fetchSetWithDimensions={fetchSetWithDimensions}
+                            onEdit={() => handleEditSet(set)}
+                            onDelete={() => { setSetToDelete(set); setIsDeleteConfirmOpen(true); }}
+                            onSetDefault={() => setDefaultMutation.mutate(set.id)}
+                            onAddDimension={() => handleAddDimension(set)}
+                            onEditDimension={(dimension) => handleEditDimension(set, dimension)}
+                            onTransferOwner={isAdmin ? () => handleOpenTransferDialog(set) : undefined}
+                            isDefault={set.isDefault}
+                            isAdmin={isAdmin}
+                            isOperator={isOperator}
+                          />
+                        </div>
                       )}
-                    </div>
-                    {set.description && (
-                      <p className="text-sm text-slate-500 mt-1">{set.description}</p>
-                    )}
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-4 pb-4">
-                <CriteriaSetDetail
-                  setId={set.id}
-                  fetchSetWithDimensions={fetchSetWithDimensions}
-                  onEdit={() => handleEditSet(set)}
-                  onDelete={() => { setSetToDelete(set); setIsDeleteConfirmOpen(true); }}
-                  onSetDefault={() => setDefaultMutation.mutate(set.id)}
-                  onAddDimension={() => handleAddDimension(set)}
-                  onEditDimension={(dimension) => handleEditDimension(set, dimension)}
-                  onTransferOwner={isAdmin ? () => handleOpenTransferDialog(set) : undefined}
-                  isDefault={set.isDefault}
-                  isAdmin={isAdmin}
-                  isOperator={isOperator}
-                />
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-            </Accordion>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
           )}
         </>
       )}
