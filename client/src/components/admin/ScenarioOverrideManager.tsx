@@ -22,6 +22,17 @@ type PreviewRequest = { pairKey: string; orgId: string; scenarioId: string; draf
 type Options = { organizations: Organization[]; scenarios: Scenario[] };
 const blank: ScenarioOverrideData = {};
 const labels: Record<string, string> = { clarity: "명확성", empathy: "공감", logic: "논리", ownership: "책임감", actionPlan: "실행 계획" };
+const exampleTemplates = [{
+  id: "b2b-delivery-delay",
+  title: "B2B 납기 지연 응대",
+  description: "영업·고객지원 조직에서 납기 지연 문의에 응대하는 예시입니다.",
+  data: {
+    terminology: { 고객: "고객사 담당자", 제품: "솔루션" },
+    policyConstraints: ["구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다."],
+    forbiddenPhrases: ["원래 규정이 그렇습니다", "저희 쪽 잘못은 아닙니다"],
+    customIncidents: ["상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다."],
+  } satisfies ScenarioOverrideData,
+}];
 const arrayFields = [
   {
     key: "policyConstraints",
@@ -273,6 +284,12 @@ export function ScenarioOverrideManager() {
     }
     setDraft(prev => ({ ...prev, evaluationWeights: { ...(prev.evaluationWeights ?? {}), [weightKey]: value } }));
     setWeightKey(""); setWeightValue("");
+  };
+  const applyExampleTemplate = (template: typeof exampleTemplates[number]) => {
+    if (!isAdmin || !validPair || key !== initializedKey || detailQuery.isLoading || detailQuery.isError || mutationsPending || conflict) return;
+    if ((!empty(draft) || inputDirty) && !window.confirm("현재 초안과 추가 전 입력을 예시 템플릿으로 모두 바꿀까요?")) return;
+    setDraft(template.data);
+    setTermKey(""); setTermValue(""); setWeightKey(""); setWeightValue(""); setListInputs({});
   };
   const save = () => {
     if (conflict || key !== initializedKey) return;
@@ -533,6 +550,30 @@ export function ScenarioOverrideManager() {
             {!detailQuery.isLoading && !detailQuery.isError && <>
               {org && (!org.isActive || !companyActive) && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>조직 또는 소속 회사가 비활성 상태입니다. 기존 설정은 조회할 수 있지만 신규 적용·저장은 차단됩니다.</AlertDescription></Alert>}
               {record && empty(record.override) && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>과거의 빈 설정입니다. 항목을 추가하거나 명시적으로 삭제하세요.</AlertDescription></Alert>}
+              <Card>
+                <CardHeader className="space-y-1">
+                  <CardTitle className="text-sm">예시 템플릿으로 시작하기</CardTitle>
+                  <p className="text-xs text-muted-foreground">템플릿을 적용하면 현재 초안과 추가 전 입력을 대체합니다. 평가 가중치는 시나리오별 루브릭을 확인한 뒤 따로 설정하세요.</p>
+                </CardHeader>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                  {exampleTemplates.map(template => (
+                    <div key={template.id} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                      <div>
+                        <p className="text-sm font-medium">{template.title}</p>
+                        <p className="text-xs text-muted-foreground">{template.description}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!isAdmin || !validPair || key !== initializedKey || detailQuery.isLoading || detailQuery.isError || mutationsPending || conflict}
+                        onClick={() => applyExampleTemplate(template)}
+                      >
+                        예시 적용
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
               <Card><CardHeader><CardTitle className="text-sm">용어 사용 지침</CardTitle></CardHeader><CardContent className="space-y-3">
                 <p className="text-xs text-muted-foreground">조직에서 쓰는 공식 명칭이나 호칭을 AI가 응답할 때 우선 사용하도록 안내합니다. 원본 시나리오나 학습자가 말한 내용을 강제로 바꾸지는 않습니다.</p>
                 <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">예시: 원래 용어 “고객” → 권장 용어 “고객사 담당자” / “제품” → “솔루션”</p>

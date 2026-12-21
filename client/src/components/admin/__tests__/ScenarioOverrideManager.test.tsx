@@ -181,6 +181,7 @@ describe("ScenarioOverrideManager", () => {
     await chooseTarget(user);
     const termInput = await screen.findByLabelText("원래 용어");
     expect((termInput as HTMLInputElement).disabled).toBe(true);
+    expect((await screen.findByRole("button", { name: "예시 적용" })).hasAttribute("disabled")).toBe(true);
     cleanup();
     mocks.api.mockImplementation(async (method: string, url: string) => {
       if (method === "GET" && url.includes("/scenario-overrides/org-")) throw new Error("접근 권한이 없습니다.");
@@ -355,5 +356,45 @@ describe("ScenarioOverrideManager", () => {
     expect(await screen.findByText("시나리오에 기본으로 설정된 값")).toBeTruthy();
     expect(screen.getByText("이 조직에 추가로 입력한 초안")).toBeTruthy();
     expect(screen.getByText("기본값과 조직 설정이 합쳐진 실제 적용 결과")).toBeTruthy();
+  });
+
+  it("confirms before replacing the draft, applies the example, and saves through the normal flow", async () => {
+    const { user } = setup();
+    await chooseTarget(user);
+    await screen.findByText("약속한 일정 안내");
+    await user.type(screen.getByLabelText("원래 용어"), "아직 추가하지 않은 용어");
+    await user.click(screen.getByRole("button", { name: "예시 적용" }));
+
+    expect(window.confirm).toHaveBeenCalledWith("현재 초안과 추가 전 입력을 예시 템플릿으로 모두 바꿀까요?");
+    expect(screen.getAllByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.")).toHaveLength(2);
+    expect(screen.queryByText("약속한 일정 안내")).toBeNull();
+    expect(screen.getByRole("button", { name: "고객 지침 삭제" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "제품 지침 삭제" })).toBeTruthy();
+    expect((screen.getByLabelText("원래 용어") as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect(screen.getByRole("button", { name: "변경 사항 저장" }).hasAttribute("disabled")).toBe(false));
+
+    await user.click(screen.getByRole("button", { name: "변경 사항 저장" }));
+    await waitFor(() => expect(calls.some(call => call.method === "PUT")).toBe(true));
+    expect(calls.find(call => call.method === "PUT")!.body).toMatchObject({
+      terminology: { 고객: "고객사 담당자", 제품: "솔루션" },
+      policyConstraints: ["구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다."],
+      forbiddenPhrases: ["원래 규정이 그렇습니다", "저희 쪽 잘못은 아닙니다"],
+      customIncidents: ["상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다."],
+    });
+  });
+
+  it("keeps the current draft and staged input when template replacement is cancelled", async () => {
+    const { user } = setup();
+    await chooseTarget(user);
+    await screen.findByText("약속한 일정 안내");
+    await user.type(screen.getByLabelText("원래 용어"), "보존할 입력");
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+
+    await user.click(screen.getByRole("button", { name: "예시 적용" }));
+
+    expect(screen.getByText("약속한 일정 안내")).toBeTruthy();
+    expect(screen.getAllByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.")).toHaveLength(1);
+    expect((screen.getByLabelText("원래 용어") as HTMLInputElement).value).toBe("보존할 입력");
+    expect(calls.some(call => call.method === "PUT")).toBe(false);
   });
 });

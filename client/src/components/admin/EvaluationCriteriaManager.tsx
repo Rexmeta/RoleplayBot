@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Edit, Trash2, Star, Check, Copy, Settings, Target, Brain, Eye, AlertCircle, Languages, GitBranch, History, CheckCircle, XCircle, Archive, ClockIcon, Lock, ArrowLeftRight, UserCheck, LayoutTemplate, FlaskConical, BarChart2, Info, Bot, Download, ChevronDown } from "lucide-react";
+import { Plus, Edit, Trash2, Star, Check, Copy, Settings, Target, Brain, Eye, AlertCircle, Languages, GitBranch, History, CheckCircle, XCircle, Archive, ClockIcon, Lock, ArrowLeftRight, UserCheck, LayoutTemplate, FlaskConical, BarChart2, Info, Bot, Download, ChevronLeft } from "lucide-react";
 import { CriteriaSetEditor, DimensionEditor } from "./evaluationEditor/CriteriaEditors";
 import { AdminListFilterBar } from "./contentEditor";
 import { getIconComponent, type ScoringRubric } from "./evaluationEditor/shared";
@@ -138,6 +138,7 @@ export function EvaluationCriteriaManager() {
   const [setToTransfer, setSetToTransfer] = useState<EvaluationCriteriaSet | null>(null);
   const [transferTargetOperatorId, setTransferTargetOperatorId] = useState<string>('');
   const [selectedSet, setSelectedSet] = useState<EvaluationCriteriaSet | null>(null);
+  const [managementSet, setManagementSet] = useState<EvaluationCriteriaSet | null>(null);
   const [selectedDimension, setSelectedDimension] = useState<EvaluationDimension | null>(null);
   const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
@@ -349,9 +350,10 @@ export function EvaluationCriteriaManager() {
     mutationFn: async (id: string) => {
       return apiRequest('DELETE', `/api/admin/evaluation-criteria/${id}`);
     },
-    onSuccess: () => {
+    onSuccess: (_result, deletedId: string) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
       toast({ title: "평가 기준 세트가 삭제되었습니다" });
+      if (managementSet?.id === deletedId) setManagementSet(null);
     },
     onError: (error: any) => {
       toast({ title: "삭제 실패", description: error.message, variant: "destructive" });
@@ -624,14 +626,6 @@ export function EvaluationCriteriaManager() {
   const [criteriaStatusFilter, setCriteriaStatusFilter] = useState('all');
   const [criteriaCategoryFilter, setCriteriaCategoryFilter] = useState('all');
   const [criteriaStateFilter, setCriteriaStateFilter] = useState('all');
-  const [expandedCriteriaIds, setExpandedCriteriaIds] = useState<string[]>([]);
-
-  const toggleCriteriaDetails = (id: string) => {
-    setExpandedCriteriaIds((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
-  };
-
   const filteredCriteriaSets = useMemo(() => {
     const q = criteriaSearch.trim().toLowerCase();
     return criteriaSets.filter((set) => {
@@ -669,8 +663,13 @@ export function EvaluationCriteriaManager() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <div className="space-y-5" aria-label="평가 기준 불러오는 중" aria-busy="true">
+        <div className="h-16 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="h-52 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -712,7 +711,35 @@ export function EvaluationCriteriaManager() {
         </div>
       </div>
 
-      {criteriaSets.length === 0 ? (
+      {managementSet ? (
+        <section className="min-w-0 space-y-5" data-testid="criteria-management-page">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <div className="flex min-w-0 items-center gap-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => setManagementSet(null)} className="shrink-0">
+                <ChevronLeft className="mr-1 h-4 w-4" />목록
+              </Button>
+              <div className="min-w-0 border-l border-slate-200 pl-3">
+                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">평가 기준 세트</p>
+                <h3 className="truncate text-lg font-semibold text-slate-900">{managementSet.name}</h3>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">차원 설정, 평가 품질과 배포 상태를 이 화면에서 관리합니다.</p>
+          </div>
+          <CriteriaSetDetail
+            setId={managementSet.id}
+            fetchSetWithDimensions={fetchSetWithDimensions}
+            onEdit={() => handleEditSet(managementSet)}
+            onDelete={() => { setSetToDelete(managementSet); setIsDeleteConfirmOpen(true); }}
+            onSetDefault={() => setDefaultMutation.mutate(managementSet.id)}
+            onAddDimension={() => handleAddDimension(managementSet)}
+            onEditDimension={(dimension) => handleEditDimension(managementSet, dimension)}
+            onTransferOwner={isAdmin ? () => handleOpenTransferDialog(managementSet) : undefined}
+            isDefault={managementSet.isDefault}
+            isAdmin={isAdmin}
+            isOperator={isOperator}
+          />
+        </section>
+      ) : criteriaSets.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center">
             <Settings className="h-12 w-12 mx-auto text-slate-400 mb-4" />
@@ -802,7 +829,6 @@ export function EvaluationCriteriaManager() {
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {filteredCriteriaSets.map((set) => {
-                const isExpanded = expandedCriteriaIds.includes(set.id);
                 const status = set.status || 'approved';
                 return (
                   <Card key={set.id} className="overflow-hidden border-slate-200 bg-white shadow-sm">
@@ -868,34 +894,15 @@ export function EvaluationCriteriaManager() {
 
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
-                        className="mt-3 w-full justify-between border-t border-slate-100 pt-3 text-slate-700 hover:bg-slate-50"
-                        aria-expanded={isExpanded}
-                        aria-controls={`criteria-detail-${set.id}`}
-                        onClick={() => toggleCriteriaDetails(set.id)}
+                        className="mt-4 w-full justify-between border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
+                        onClick={() => setManagementSet(set)}
+                        data-testid={`open-criteria-${set.id}`}
                       >
-                        <span>{isExpanded ? '세부 정보 접기' : '세부 정보 및 관리'}</span>
-                        <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                        <span>기준 열기 및 편집</span>
+                        <ChevronLeft className="h-4 w-4 rotate-180" />
                       </Button>
-
-                      {isExpanded && (
-                        <div id={`criteria-detail-${set.id}`} className="mt-3 border-t border-slate-100 pt-3">
-                          <CriteriaSetDetail
-                            setId={set.id}
-                            fetchSetWithDimensions={fetchSetWithDimensions}
-                            onEdit={() => handleEditSet(set)}
-                            onDelete={() => { setSetToDelete(set); setIsDeleteConfirmOpen(true); }}
-                            onSetDefault={() => setDefaultMutation.mutate(set.id)}
-                            onAddDimension={() => handleAddDimension(set)}
-                            onEditDimension={(dimension) => handleEditDimension(set, dimension)}
-                            onTransferOwner={isAdmin ? () => handleOpenTransferDialog(set) : undefined}
-                            isDefault={set.isDefault}
-                            isAdmin={isAdmin}
-                            isOperator={isOperator}
-                          />
-                        </div>
-                      )}
                     </CardContent>
                   </Card>
                 );
