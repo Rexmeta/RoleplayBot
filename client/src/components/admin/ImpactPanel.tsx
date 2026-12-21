@@ -11,7 +11,8 @@ const axes: Record<Axis, string> = {
 };
 const url = "/api/analytics/hr/impact";
 type Data = {
-  choices: { id: string; title: string; start: string }[];
+  source?: "lms";
+  choices: { id: string; title: string; start?: string }[];
   report: Impact | null;
 };
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
@@ -188,11 +189,17 @@ export function ImpactPanel({ reviewer }: { reviewer: string }) {
           {!p && <option value="">과정 선택</option>}
           {data.choices.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.title} · {x.start.slice(0, 10)}
+              {x.title}
+              {x.start && " · " + x.start.slice(0, 10)}
             </option>
           ))}
         </select>
       </div>
+      {data.source === "lms" && (
+        <p className="text-xs text-muted-foreground">
+          LMS 이수 기록 기준 · 이수 정보 정정은 LMS에서 진행하세요.
+        </p>
+      )}
       {p ? (
         <>
           <p>

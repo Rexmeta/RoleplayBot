@@ -73,3 +73,27 @@ it("does not render a disabled panel", async () => {
   await waitFor(() => expect(authFetchRaw).toHaveBeenCalled());
   expect(screen.queryByText("교육 전후 역량 변화")).toBeNull();
 });
+
+it("labels LMS data without requiring a local course or exposing write controls", async () => {
+  vi.mocked(authFetchRaw).mockResolvedValueOnce(
+    Response.json({
+      source: "lms",
+      choices: [{ id: "a", title: "리더 면담" }],
+      report: {
+        id: "a",
+        title: "리더 면담",
+        start: "2027-01-10T00:00:00Z",
+        end: "2027-01-10T09:00:00Z",
+        beforeFrom: "2027-01-01T00:00:00Z",
+        afterUntil: "2027-01-20T09:00:00Z",
+        cells: [],
+        minimum: 5,
+        finance: null,
+      },
+    }),
+  );
+  mount();
+  await screen.findByText(/LMS 이수 기록 기준/);
+  expect(screen.getByRole("option").textContent).toBe("리더 면담");
+  expect(screen.queryByRole("button", { name: /배정|등록|수료 처리/ })).toBeNull();
+});

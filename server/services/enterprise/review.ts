@@ -1,4 +1,4 @@
-import { and, eq, isNull, gt, lte, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNull, gt, lte, inArray, notInArray, sql } from "drizzle-orm";
 import {
   assessmentReviewers as grants,
   users,
@@ -225,19 +225,92 @@ export async function impactSource(
   reviewer: string,
   selected?: string,
 ) {
-  const { programs: q, completions: t } = await import("./impactTables");
-  const { impact } = await import("./impact");
-  const eligible = and(
+  const assessment = and(
     scope(org, reviewer),
     eq(runs.gatewayOrgId, org),
     isNull(runs.competencyBinding),
     eq(reports.reportStatus, "valid"),
     eq(personas.feedbackStatus, "completed"),
-    eq(q.org, org),
-    eq(q.enabled, true),
     sql`${reports.modelSnapshot}->>'provider' = 'enterprise-gateway'`,
     sql`${reports.modelSnapshot}->>'language' = ${personas.language}`,
     sql`${reports.rubricSnapshot}->>'version' = ${reports.criteriaSetVersion}::text`,
+  );
+  const fields = {
+    id: reports.id,
+    owner: users.id,
+    at: personas.completedAt,
+    started: personas.startedAt,
+    scenarioVersion: runs.scenarioVersionId,
+    persona: personas.personaId,
+    difficulty: personas.difficulty,
+    mode: personas.mode,
+    language: personas.language,
+    model: sql<string | null>`${reports.modelSnapshot}->>'model'`,
+    rubric: sql<string | null>`${reports.rubricSnapshot}->>'id'`,
+    version: reports.criteriaSetVersion,
+    scores: reports.scores,
+  };
+  const { lmsConfig, lmsImpact } = await import("./lmsImpact");
+  const external = lmsConfig(org);
+  if (external) {
+    if (!external.mappings.length)
+      return { source: "lms", choices: [], report: null };
+    const allowed = await db
+      .selectDistinct({ scenario: runs.scenarioId })
+      .from(runs)
+      .innerJoin(personas, eq(personas.scenarioRunId, runs.id))
+      .innerJoin(reports, eq(reports.personaRunId, personas.id))
+      .innerJoin(users, eq(users.id, runs.userId))
+      .innerJoin(organizations, eq(organizations.id, users.organizationId))
+      .innerJoin(scenarios, eq(scenarios.id, runs.scenarioId))
+      .innerJoin(grants, eq(grants.scenario, scenarios.id))
+      .where(
+        and(
+          assessment,
+          inArray(
+            scenarios.id,
+            external.mappings.map((m) => m.scenario),
+          ),
+        ),
+      );
+    return lmsImpact(
+      external,
+      new Set(allowed.map((r) => r.scenario)),
+      selected,
+      async (scenario, tenant, program) => {
+        const rows = await db
+          .select({
+            ...fields,
+            objectId: sql<string>`directory.object_id::text`,
+          })
+          .from(runs)
+          .innerJoin(personas, eq(personas.scenarioRunId, runs.id))
+          .innerJoin(reports, eq(reports.personaRunId, personas.id))
+          .innerJoin(users, eq(users.id, runs.userId))
+          .innerJoin(organizations, eq(organizations.id, users.organizationId))
+          .innerJoin(scenarios, eq(scenarios.id, runs.scenarioId))
+          .innerJoin(grants, eq(grants.scenario, scenarios.id))
+          .innerJoin(
+            sql`enterprise_identities as directory`,
+            sql`directory.user_id = ${users.id} and directory.enabled and directory.org_id = ${org} and directory.tenant_id = ${tenant}::uuid`,
+          )
+          .where(
+            and(
+              assessment,
+              eq(scenarios.id, scenario),
+              sql`${personas.startedAt} >= ${program.beforeFrom.toISOString()}::timestamptz at time zone 'UTC' and ${personas.completedAt} < ${program.afterUntil.toISOString()}::timestamptz at time zone 'UTC'`,
+            ),
+          );
+        return rows.flatMap((r) => (r.at ? [{ ...r, at: r.at }] : []));
+      },
+    );
+  }
+  const { programs: q, completions: t } = await import("./impactTables");
+  const { impact } = await import("./impact");
+  const eligible = and(
+    assessment,
+    eq(q.org, org),
+    eq(q.enabled, true),
     eq(t.org, org),
     sql`${t.completed} >= ${q.start} and ${t.completed} < ${q.end}`,
     sql`${personas.startedAt} at time zone 'UTC' >= ${q.beforeFrom} and ${personas.completedAt} at time zone 'UTC' < ${q.afterUntil}`,
@@ -266,22 +339,10 @@ export async function impactSource(
   if (!program) return { choices, report: null };
   const rows = await db
     .select({
-      id: reports.id,
-      owner: users.id,
+      ...fields,
       department: t.department,
       grade: t.grade,
       job: t.job,
-      at: personas.completedAt,
-      started: personas.startedAt,
-      scenarioVersion: runs.scenarioVersionId,
-      persona: personas.personaId,
-      difficulty: personas.difficulty,
-      mode: personas.mode,
-      language: personas.language,
-      model: sql<string | null>`${reports.modelSnapshot}->>'model'`,
-      rubric: sql<string | null>`${reports.rubricSnapshot}->>'id'`,
-      version: reports.criteriaSetVersion,
-      scores: reports.scores,
     })
     .from(q)
     .innerJoin(runs, eq(runs.scenarioId, q.scenario))
