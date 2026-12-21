@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ScenarioOverrideManager } from "../ScenarioOverrideManager";
@@ -181,7 +181,10 @@ describe("ScenarioOverrideManager", () => {
     await chooseTarget(user);
     const termInput = await screen.findByLabelText("원래 용어");
     expect((termInput as HTMLInputElement).disabled).toBe(true);
-    expect((await screen.findByRole("button", { name: "예시 적용" })).hasAttribute("disabled")).toBe(true);
+    const applyExample = await screen.findByRole("button", { name: "예시 적용" });
+    expect(applyExample.hasAttribute("disabled")).toBe(true);
+    await user.click(applyExample);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     cleanup();
     mocks.api.mockImplementation(async (method: string, url: string) => {
       if (method === "GET" && url.includes("/scenario-overrides/org-")) throw new Error("접근 권한이 없습니다.");
@@ -358,19 +361,49 @@ describe("ScenarioOverrideManager", () => {
     expect(screen.getByText("기본값과 조직 설정이 합쳐진 실제 적용 결과")).toBeTruthy();
   });
 
-  it("confirms before replacing the draft, applies the example, and saves through the normal flow", async () => {
+  it("applies an example directly when there is no draft or staged input", async () => {
+    stored = null;
+    const { user } = setup();
+    await chooseTarget(user);
+    await user.click(await screen.findByRole("button", { name: "예시 적용" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(await screen.findByRole("button", { name: "고객 지침 삭제" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "제품 지침 삭제" })).toBeTruthy();
+    expect(screen.getByText("원래 규정이 그렇습니다")).toBeTruthy();
+  });
+
+  it("shows the complete example before replacing the draft and saves through the normal flow", async () => {
     const { user } = setup();
     await chooseTarget(user);
     await screen.findByText("약속한 일정 안내");
     await user.type(screen.getByLabelText("원래 용어"), "아직 추가하지 않은 용어");
+    await user.type(screen.getByPlaceholderText("예: 구체적인 보상 금액은 담당자 확인 후 회신하겠다고 안내한다."), "추가 전 정책");
     await user.click(screen.getByRole("button", { name: "예시 적용" }));
 
-    expect(window.confirm).toHaveBeenCalledWith("현재 초안과 추가 전 입력을 예시 템플릿으로 모두 바꿀까요?");
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText((_, element) => element?.tagName === "LI" && element.textContent === "고객 → 고객사 담당자")).toBeTruthy();
+    expect(within(dialog).getByText((_, element) => element?.tagName === "LI" && element.textContent === "제품 → 솔루션")).toBeTruthy();
+    expect(within(dialog).getByText("정책 제약")).toBeTruthy();
+    expect(within(dialog).getByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.")).toBeTruthy();
+    expect(within(dialog).getByText("금지 표현")).toBeTruthy();
+    expect(within(dialog).getByText("원래 규정이 그렇습니다")).toBeTruthy();
+    expect(within(dialog).getByText("저희 쪽 잘못은 아닙니다")).toBeTruthy();
+    expect(within(dialog).getByText("추가 상황 지침")).toBeTruthy();
+    expect(within(dialog).getByText("상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.")).toBeTruthy();
+    expect(within(dialog).getByText("평가 가중치")).toBeTruthy();
+    expect(within(dialog).getByText("설정 없음")).toBeTruthy();
+    expect((screen.getByLabelText("원래 용어") as HTMLInputElement).value).toBe("아직 추가하지 않은 용어");
+    expect(window.confirm).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "템플릿 적용" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(screen.getAllByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.")).toHaveLength(2);
     expect(screen.queryByText("약속한 일정 안내")).toBeNull();
     expect(screen.getByRole("button", { name: "고객 지침 삭제" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "제품 지침 삭제" })).toBeTruthy();
     expect((screen.getByLabelText("원래 용어") as HTMLInputElement).value).toBe("");
+    expect((screen.getByPlaceholderText("예: 구체적인 보상 금액은 담당자 확인 후 회신하겠다고 안내한다.") as HTMLInputElement).value).toBe("");
     await waitFor(() => expect(screen.getByRole("button", { name: "변경 사항 저장" }).hasAttribute("disabled")).toBe(false));
 
     await user.click(screen.getByRole("button", { name: "변경 사항 저장" }));
@@ -392,9 +425,13 @@ describe("ScenarioOverrideManager", () => {
 
     await user.click(screen.getByRole("button", { name: "예시 적용" }));
 
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "취소" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(screen.getByText("약속한 일정 안내")).toBeTruthy();
     expect(screen.getAllByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.")).toHaveLength(1);
     expect((screen.getByLabelText("원래 용어") as HTMLInputElement).value).toBe("보존할 입력");
     expect(calls.some(call => call.method === "PUT")).toBe(false);
+    expect(window.confirm).not.toHaveBeenCalled();
   });
 });

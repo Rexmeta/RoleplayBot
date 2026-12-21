@@ -11,6 +11,16 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { ScenarioOverrideHistory } from "./ScenarioOverrideHistory";
 
@@ -22,7 +32,7 @@ type PreviewRequest = { pairKey: string; orgId: string; scenarioId: string; draf
 type Options = { organizations: Organization[]; scenarios: Scenario[] };
 const blank: ScenarioOverrideData = {};
 const labels: Record<string, string> = { clarity: "명확성", empathy: "공감", logic: "논리", ownership: "책임감", actionPlan: "실행 계획" };
-const exampleTemplates = [{
+const exampleTemplates: { id: string; title: string; description: string; data: ScenarioOverrideData }[] = [{
   id: "b2b-delivery-delay",
   title: "B2B 납기 지연 응대",
   description: "영업·고객지원 조직에서 납기 지연 문의에 응대하는 예시입니다.",
@@ -31,7 +41,7 @@ const exampleTemplates = [{
     policyConstraints: ["구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다."],
     forbiddenPhrases: ["원래 규정이 그렇습니다", "저희 쪽 잘못은 아닙니다"],
     customIncidents: ["상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다."],
-  } satisfies ScenarioOverrideData,
+  },
 }];
 const arrayFields = [
   {
@@ -90,6 +100,7 @@ export function ScenarioOverrideManager() {
   const [termKey, setTermKey] = useState("");
   const [termValue, setTermValue] = useState("");
   const [listInputs, setListInputs] = useState<Record<string, string>>({});
+  const [pendingExampleTemplate, setPendingExampleTemplate] = useState<typeof exampleTemplates[number] | null>(null);
   const [weightKey, setWeightKey] = useState("");
   const [weightValue, setWeightValue] = useState("");
   const [filterOrg, setFilterOrg] = useState("");
@@ -287,9 +298,16 @@ export function ScenarioOverrideManager() {
   };
   const applyExampleTemplate = (template: typeof exampleTemplates[number]) => {
     if (!isAdmin || !validPair || key !== initializedKey || detailQuery.isLoading || detailQuery.isError || mutationsPending || conflict) return;
-    if ((!empty(draft) || inputDirty) && !window.confirm("현재 초안과 추가 전 입력을 예시 템플릿으로 모두 바꿀까요?")) return;
+    if (!empty(draft) || inputDirty) {
+      setPendingExampleTemplate(template);
+      return;
+    }
+    replaceDraftWithExample(template);
+  };
+  const replaceDraftWithExample = (template: typeof exampleTemplates[number]) => {
     setDraft(template.data);
     setTermKey(""); setTermValue(""); setWeightKey(""); setWeightValue(""); setListInputs({});
+    setPendingExampleTemplate(null);
   };
   const save = () => {
     if (conflict || key !== initializedKey) return;
@@ -620,6 +638,69 @@ export function ScenarioOverrideManager() {
           </div>}
         </>
       )}
+      <AlertDialog
+        open={pendingExampleTemplate !== null}
+        onOpenChange={open => { if (!open) setPendingExampleTemplate(null); }}
+      >
+        {pendingExampleTemplate && (
+          <AlertDialogContent className="max-h-[90vh] w-full max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>예시 템플릿 내용을 확인하세요</AlertDialogTitle>
+              <AlertDialogDescription>
+                {pendingExampleTemplate.title}의 전체 내용을 확인한 뒤 적용하세요. 적용하면 현재 초안과 추가 전 입력이 모두 대체됩니다.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-4 text-sm">
+              <section className="space-y-2">
+                <h3 className="font-medium">용어 사용 지침</h3>
+                {Object.entries(pendingExampleTemplate.data.terminology ?? {}).length ? (
+                  <ul className="list-disc space-y-1 pl-5">
+                    {Object.entries(pendingExampleTemplate.data.terminology ?? {}).map(([term, guidance]) => (
+                      <li key={term}><span className="font-medium">{term}</span> → {guidance}</li>
+                    ))}
+                  </ul>
+                ) : <p className="text-muted-foreground">설정 없음</p>}
+              </section>
+              {arrayFields.map(field => {
+                const values = pendingExampleTemplate.data[field.key] ?? [];
+                return (
+                  <section key={field.key} className="space-y-2">
+                    <h3 className="font-medium">{field.label}</h3>
+                    {values.length ? (
+                      <ul className="list-disc space-y-1 pl-5">
+                        {values.map((value, index) => <li key={`${index}-${value}`}>{value}</li>)}
+                      </ul>
+                    ) : <p className="text-muted-foreground">설정 없음</p>}
+                  </section>
+                );
+              })}
+              <section className="space-y-2">
+                <h3 className="font-medium">평가 가중치</h3>
+                {Object.entries(pendingExampleTemplate.data.evaluationWeights ?? {}).length ? (
+                  <ul className="list-disc space-y-1 pl-5">
+                    {Object.entries(pendingExampleTemplate.data.evaluationWeights ?? {}).map(([weightKeyName, value]) => (
+                      <li key={weightKeyName}>{labels[weightKeyName] ?? weightKeyName}: {value}</li>
+                    ))}
+                  </ul>
+                ) : <p className="text-muted-foreground">설정 없음</p>}
+              </section>
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel>취소</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={!isAdmin}
+                onClick={event => {
+                  event.preventDefault();
+                  if (!isAdmin || !pendingExampleTemplate) return;
+                  replaceDraftWithExample(pendingExampleTemplate);
+                }}
+              >
+                템플릿 적용
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
     </div>
   );
 }
