@@ -72,7 +72,7 @@ Preferred communication style: Simple, everyday language.
 ## Features
 - **Organization scenario overrides**: Administrator editing and delegated-operator read-only inspection use strict shared validation, intersection filters and effective-weight previews. New web/API runs freeze organization instructions, provenance and actual rubric weights in existing run JSON snapshots; later dialogue/reconnect/feedback never reload current overrides. See `docs/organization-overrides.md`.
 - **Comprehensive Persona Reflection**: AI conversations accurately reflect detailed persona definitions including MBTI traits, communication style, motivations, fears, and scenario-specific data.
-- **Persona image templates**: Language/region image sets and custom portraits can be configured at company scope and inherited by child organizations; organization-specific values take precedence.
+- **Persona image templates**: Language/region image sets and custom portraits can be configured at company scope and inherited by child organizations; organization-specific values take precedence. English portraits use a U.S.-based diversity profile and remain separate from Korean images.
 - **4-Level Difficulty System**: Influences AI responses across all conversation modes.
 - **Analytics and Reporting**: Comprehensive user conversation history analytics, including scores, category breakdowns, growth tracking, and pattern recognition, using a research-based 5-point scoring system.
 - **HR Analytics**: Aggregate workforce communication metrics, benchmark targets (`hr_benchmark_targets`), and group comparison reports at `/analytics/hr`.

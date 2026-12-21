@@ -36,10 +36,11 @@ function createInMemoryDeps(overrides: Partial<BulkPersonaImageJobDeps> = {}) {
     getImageModel: async () => "gemini-2.5-flash-image",
     generateBaseImageDataUrl: vi.fn(async () => "data:image/png;base64,ZmFrZS1iYXNl"),
     generateExpressionImageDataUrl: vi.fn(async () => "data:image/png;base64,ZmFrZS1leHBy"),
-    savePersonaImage: vi.fn(async (_dataUrl, personaId, emotion, gender, templateKey) => {
+    savePersonaImage: vi.fn(async (_dataUrl, personaId, emotion, gender, templateKey, generationId) => {
       const isNeutral = emotion === "neutral" || emotion === "중립";
       const file = isNeutral ? "neutral.webp" : `${emotion}.webp`;
-      const imagePath = `personas/${personaId}/templates/${templateKey}/${gender}/${file}`;
+      const prefix = `personas/${personaId}/templates/${templateKey}/${gender}`;
+      const imagePath = `${generationId ? `${prefix}/versions/${generationId}` : prefix}/${file}`;
       if (isNeutral) {
         savedBuffers.set(imagePath, Buffer.from("fake-neutral-buffer"));
       }
@@ -122,6 +123,33 @@ describe("bulk persona template image plan & merge helpers", () => {
     expect(retryPlan.totalImagesToGenerate).toBe(8);
   });
 
+  it("plans a full 10-image replacement even when the English set is complete", () => {
+    const plan = buildBulkTemplatePlan({
+      personas: [{
+        id: "estj",
+        mbti: "ESTJ",
+        images: {
+          variants: {
+            en: {
+              male: { expressions: makeFullExpressions("old-en/male") },
+              female: { expressions: makeFullExpressions("old-en/female") },
+            },
+            ko: { male: { expressions: makeFullExpressions("korean/male") } },
+          },
+        },
+      }],
+      templateKey: "en",
+      genderOption: "both",
+      regenerateAll: true,
+    });
+
+    expect(plan.regenerateAll).toBe(true);
+    expect(plan.pendingItems).toHaveLength(2);
+    expect(plan.pendingItems.every((item) => item.missingImageCount === 10)).toBe(true);
+    expect(plan.totalImagesToGenerate).toBe(20);
+    expect(plan.totalEstimatedCostUsd).toBeCloseTo(0.78);
+  });
+
   it("merges variant images without overwriting default images, other templates, or other gender", () => {
     const existing: PersonaImagesConfig = {
       base: "personas/intj/male/neutral.webp",
@@ -174,6 +202,15 @@ describe("bulk persona template image plan & merge helpers", () => {
         confirmed: true,
       }).success,
     ).toBe(true);
+
+    expect(
+      bulkPersonaTemplateStartRequestSchema.safeParse({
+        templateKey: "ko",
+        gender: "both",
+        regenerateAll: true,
+        confirmed: true,
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -211,6 +248,81 @@ describe("BulkPersonaImageJobManager", () => {
 
     const saved = personasMap.get("intj");
     expect(Object.keys(saved.images.variants.en.male.expressions)).toHaveLength(10);
+  });
+
+  it("replaces only the English references after a complete versioned set succeeds", async () => {
+    const oldEnglish = makeFullExpressions("old-en/male");
+    const korean = makeFullExpressions("korean/male");
+    const { deps, personasMap } = createInMemoryDeps();
+    personasMap.set("intj", {
+      id: "intj",
+      mbti: "INTJ",
+      personalityTraits: ["analytical"],
+      images: {
+        variants: {
+          en: { male: { expressions: oldEnglish } },
+          ko: { male: { expressions: korean } },
+        },
+      },
+    });
+
+    const manager = new BulkPersonaImageJobManager(deps);
+    const { job } = await manager.startJob({
+      templateKey: "en",
+      gender: "male",
+      regenerateAll: true,
+      userId: "admin-1",
+    });
+    await manager.waitForIdle();
+
+    const finished = manager.getJob(job!.id)!;
+    const saved = personasMap.get("intj");
+    const englishExpressions = saved.images.variants.en.male.expressions;
+    expect(finished.status).toBe("completed");
+    expect(Object.values(englishExpressions).every((path: string) => path.includes(`/versions/${job!.id}/`))).toBe(true);
+    expect(englishExpressions.neutral).not.toBe(oldEnglish["중립"]);
+    expect(saved.images.variants.ko.male.expressions).toEqual(korean);
+    expect(deps.savePersonaImage).toHaveBeenCalledWith(
+      expect.any(String),
+      "intj",
+      "neutral",
+      "male",
+      "en",
+      job!.id,
+    );
+  });
+
+  it("keeps the previous English references when any image in a regenerated pair fails", async () => {
+    const oldEnglish = makeFullExpressions("old-en/male");
+    const korean = makeFullExpressions("korean/male");
+    const { deps, personasMap } = createInMemoryDeps({
+      generateExpressionImageDataUrl: vi.fn(async ({ prompt }) => {
+        if (prompt.includes("angry")) throw new Error("temporary generation failure");
+        return "data:image/png;base64,ZmFrZS1leHBy";
+      }),
+    });
+    personasMap.set("intj", {
+      id: "intj",
+      mbti: "INTJ",
+      images: {
+        variants: {
+          en: { male: { expressions: oldEnglish } },
+          ko: { male: { expressions: korean } },
+        },
+      },
+    });
+
+    const manager = new BulkPersonaImageJobManager(deps);
+    const { job } = await manager.startJob({
+      templateKey: "en",
+      gender: "male",
+      regenerateAll: true,
+    });
+    await manager.waitForIdle();
+
+    expect(manager.getJob(job!.id)!.status).toBe("completed_with_errors");
+    expect(personasMap.get("intj").images.variants.en.male.expressions).toEqual(oldEnglish);
+    expect(personasMap.get("intj").images.variants.ko.male.expressions).toEqual(korean);
   });
 
   it("records per-emotion failures and retries ONLY the missing failed emotions", async () => {

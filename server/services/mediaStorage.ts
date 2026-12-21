@@ -138,7 +138,8 @@ export class MediaStorageService {
     personaId: string,
     emotion: string,
     gender: 'male' | 'female',
-    templateKey?: string | null
+    templateKey?: string | null,
+    generationId?: string | null,
   ): Promise<{ imagePath: string; thumbnailPath: string }> {
     if (personaId.includes('..') || personaId.includes('/') || personaId.includes('\\')) {
       throw new Error('Invalid persona ID');
@@ -149,6 +150,9 @@ export class MediaStorageService {
       : null;
     if (normalizedTemplate && !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(normalizedTemplate)) {
       throw new Error('Invalid template key');
+    }
+    if (generationId && !/^[a-zA-Z0-9_-]{1,80}$/.test(generationId)) {
+      throw new Error('Invalid image generation ID');
     }
 
     const matches = base64ImageUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
@@ -190,9 +194,12 @@ export class MediaStorageService {
       .webp({ quality: IMAGE_CONFIG.persona.thumbnail.quality })
       .toBuffer();
 
-    const basePrefix = normalizedTemplate
+    const templatePrefix = normalizedTemplate
       ? `personas/${personaId}/templates/${normalizedTemplate}/${gender}`
       : `personas/${personaId}/${gender}`;
+    const basePrefix = generationId
+      ? `${templatePrefix}/versions/${generationId}`
+      : templatePrefix;
 
     const imagePath = await this.uploadToStorage(
       optimizedBuffer,

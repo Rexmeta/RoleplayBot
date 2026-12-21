@@ -70,6 +70,7 @@ interface BulkJobSnapshot {
   id: string;
   templateKey: BulkImageTemplateKey;
   genderOption: PersonaBulkGenderOption;
+  regenerateAll: boolean;
   imageModel: string;
   estimatedCostPerImageUsd: number;
   totalEstimatedCostUsd: number;
@@ -92,6 +93,7 @@ interface PendingConfirmBatch {
   mode: 'initial' | 'retry';
   templateKey: BulkImageTemplateKey;
   gender: PersonaBulkGenderOption;
+  regenerateAll: boolean;
   targets?: BulkPersonaTarget[];
   plan: BulkPlanResponse;
 }
@@ -172,6 +174,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
   const { toast } = useToast();
   const [templateKey, setTemplateKey] = useState<BulkImageTemplateKey>('en');
   const [genderOption, setGenderOption] = useState<PersonaBulkGenderOption>('both');
+  const [regenerateAll, setRegenerateAll] = useState(true);
   const [plan, setPlan] = useState<BulkPlanResponse | null>(null);
   const [isLoadingPlan, setIsLoadingPlan] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -195,6 +198,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       const res = await apiRequest('POST', '/api/image/bulk-persona-templates/plan', {
         templateKey: nextTemplate,
         gender: nextGender,
+        regenerateAll: nextTemplate === 'en' && regenerateAll,
         ...(targets && targets.length > 0 ? { targets } : {}),
       });
       const data = await res.json();
@@ -231,6 +235,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
           setActiveJob(data.job);
           setTemplateKey(data.job.templateKey);
           setGenderOption(data.job.genderOption);
+          setRegenerateAll(data.job.regenerateAll);
         }
       } catch {
         // Ignore active job lookup errors; user can still configure a new run
@@ -246,7 +251,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
   useEffect(() => {
     if (!open || activeJob) return;
     fetchPlan(templateKey, genderOption);
-  }, [open, templateKey, genderOption, activeJob]);
+  }, [open, templateKey, genderOption, regenerateAll, activeJob]);
 
   // Poll running job progress
   useEffect(() => {
@@ -313,6 +318,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       mode: 'initial',
       templateKey,
       gender: genderOption,
+      regenerateAll: regenerateAll && templateKey === 'en',
       plan,
     });
   };
@@ -339,6 +345,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
         mode: 'retry',
         templateKey: activeJob.templateKey,
         gender: 'both',
+        regenerateAll: activeJob.regenerateAll,
         targets,
         plan: retryPlan,
       });
@@ -357,6 +364,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       const res = await apiRequest('POST', '/api/image/bulk-persona-templates/start', {
         templateKey: batch.templateKey,
         gender: batch.gender,
+        regenerateAll: batch.regenerateAll,
         confirmed: true,
         ...(batch.targets && batch.targets.length > 0 ? { targets: batch.targets } : {}),
       });
@@ -430,7 +438,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
               페르소나 템플릿 이미지 일괄 생성
             </DialogTitle>
             <DialogDescription>
-              선택한 템플릿과 성별 기준으로 아직 생성되지 않은 기본·10종 표정 이미지만 한 번에 생성합니다.
+              영어(미국) 전체 재생성을 선택하면 한국어 세트와 분리된 새 이미지를 만들고, 성공한 페르소나만 영어 참조를 교체합니다.
             </DialogDescription>
           </DialogHeader>
 
@@ -444,7 +452,10 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                   </label>
                   <Select
                     value={templateKey}
-                    onValueChange={(v) => setTemplateKey(v as BulkImageTemplateKey)}
+                    onValueChange={(v) => {
+                      setTemplateKey(v as BulkImageTemplateKey);
+                      if (v !== 'en') setRegenerateAll(false);
+                    }}
                   >
                     <SelectTrigger id="bulk-template-select" data-testid="select-bulk-template" className="bg-white">
                       <SelectValue />
@@ -479,6 +490,24 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                 </div>
               </div>
 
+              {templateKey === 'en' && (
+                <label className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={regenerateAll}
+                    onChange={(event) => setRegenerateAll(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-blue-600"
+                    data-testid="checkbox-regenerate-all-english"
+                  />
+                  <span>
+                    <span className="block font-semibold text-blue-900">영어(미국) 이미지 전체 새로 생성</span>
+                    <span className="mt-0.5 block text-xs text-slate-600">
+                      남성·여성 각각 중립 포함 10종 이미지를 새 경로에 생성합니다. 한국어 이미지는 변경하지 않으며, 성별별 10장 세트가 완성된 경우에만 해당 영어 참조를 교체합니다.
+                    </span>
+                  </span>
+                </label>
+              )}
+
               {/* 계획 및 예상 비용 요약 */}
               {isLoadingPlan ? (
                 <div className="flex items-center justify-center py-10 text-sm text-slate-500 gap-2">
@@ -497,16 +526,16 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" data-testid="bulk-plan-summary">
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <div className="text-[11px] text-slate-500">이미 완료됨</div>
+                      <div className="text-[11px] text-slate-500">{plan.regenerateAll ? '재생성 대상 성별' : '이미 완료됨'}</div>
                       <div className="text-lg font-bold text-emerald-700 mt-0.5">
-                        {plan.alreadyCompleteCount}
+                        {plan.regenerateAll ? plan.totalPersonaGenderPairs : plan.alreadyCompleteCount}
                         <span className="text-xs font-normal text-slate-400">
                           {' '}/ {plan.totalPersonaGenderPairs}
                         </span>
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <div className="text-[11px] text-slate-500">미생성·미완료 대상</div>
+                      <div className="text-[11px] text-slate-500">{plan.regenerateAll ? '새로 교체할 페어' : '미생성·미완료 대상'}</div>
                       <div className="text-lg font-bold text-slate-900 mt-0.5">
                         {plan.pendingItems.length}건
                       </div>
@@ -532,7 +561,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center">
                       <CheckCircle2 className="h-7 w-7 text-emerald-600 mx-auto mb-2" />
                       <p className="text-sm font-medium text-emerald-900">
-                        선택한 조건의 모든 페르소나 이미지가 이미 생성되어 있습니다.
+                          {plan.regenerateAll
+                            ? '재생성할 페르소나가 없습니다.'
+                            : '선택한 조건의 모든 페르소나 이미지가 이미 생성되어 있습니다.'}
                       </p>
                       <p className="text-xs text-emerald-700 mt-1">
                         다른 언어·지역 템플릿이나 성별 범위를 선택해 확인해보세요.
@@ -542,10 +573,10 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs text-slate-600">
                         <span className="font-semibold text-slate-800">
-                          생성 대상 목록 ({plan.pendingItems.length}건 · 미생성 슬롯만 생성)
+                          생성 대상 목록 ({plan.pendingItems.length}건 · {plan.regenerateAll ? '영어 세트 전체 재생성' : '미생성 슬롯만 생성'})
                         </span>
                         <span className="text-slate-500">
-                          완료된 페르소나는 자동으로 건너뜁니다
+                          {plan.regenerateAll ? '성별별 새 세트가 완성되면 해당 영어 참조만 교체합니다' : '완료된 페르소나는 자동으로 건너뜁니다'}
                         </span>
                       </div>
                       <div className="max-h-60 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white">
@@ -569,7 +600,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                               )}
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-slate-500">기존 {item.existingCount}/10</span>
+                              <span className="text-slate-500">
+                                {plan.regenerateAll ? `기존 ${item.existingCount}/10 보존` : `기존 ${item.existingCount}/10`}
+                              </span>
                               <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 text-[10px]">
                                 +{item.missingImageCount}장
                               </Badge>
@@ -700,7 +733,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                   ) : (
                     <>
                       <Images className="h-4 w-4 mr-1.5" />
-                      미생성 페르소나 일괄 생성 ({plan?.totalImagesToGenerate ?? 0}장)
+                      {plan?.regenerateAll ? '영어(미국) 전체 새로 생성' : '미생성 페르소나 일괄 생성'} ({plan?.totalImagesToGenerate ?? 0}장)
                     </>
                   )}
                 </Button>
@@ -770,8 +803,10 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
             <AlertDialogDescription asChild>
               <div className="space-y-3 pt-1 text-slate-600">
                 <p>
-                  아래 범위의 미생성 템플릿 이미지를 Gemini 유료 AI 이미지 모델로 일괄 생성합니다.
-                  생성된 모든 이미지는 AI 사용량 로그에 자동 기록됩니다.
+                  {confirmBatch?.regenerateAll
+                    ? '영어(미국) 이미지 전체를 새 경로에 생성합니다. 한국어 이미지와 기존 파일은 보존하며, 각 남성·여성 10장 세트가 성공한 경우에만 해당 영어 참조를 교체합니다.'
+                    : '아래 범위의 미생성 템플릿 이미지를 Gemini 유료 AI 이미지 모델로 일괄 생성합니다.'}
+                  {' '}생성된 모든 이미지는 AI 사용량 로그에 자동 기록됩니다.
                 </p>
                 {confirmBatch && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-slate-800 space-y-1.5">

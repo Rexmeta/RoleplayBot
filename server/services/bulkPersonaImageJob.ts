@@ -64,6 +64,8 @@ export interface BulkPersonaImageJobItem {
   diversityPresetLabelKo?: string;
   currentStep?: string;
   failedEmotions: BulkPersonaFailedEmotion[];
+  generatedBasePath?: string;
+  generatedExpressions?: Record<string, string>;
   error?: string;
 }
 
@@ -71,6 +73,7 @@ export interface BulkPersonaImageJob {
   id: string;
   templateKey: BulkImageTemplateKey;
   genderOption: PersonaBulkGenderOption;
+  regenerateAll: boolean;
   imageModel: string;
   estimatedCostPerImageUsd: number;
   totalEstimatedCostUsd: number;
@@ -110,6 +113,7 @@ export interface BulkPersonaImageJobDeps {
     emotion: string,
     gender: "male" | "female",
     templateKey: string,
+    generationId?: string,
   ) => Promise<{ imagePath: string }>;
   readImageBuffer: (storageKey: string) => Promise<Buffer | null>;
   trackUsage: (params: {
@@ -206,8 +210,8 @@ export function createDefaultBulkDeps(prompts: {
       }
       return dataUrl;
     },
-    savePersonaImage: (dataUrl, personaId, emotion, gender, templateKey) =>
-      mediaStorage.savePersonaImage(dataUrl, personaId, emotion, gender, templateKey),
+    savePersonaImage: (dataUrl, personaId, emotion, gender, templateKey, generationId) =>
+      mediaStorage.savePersonaImage(dataUrl, personaId, emotion, gender, templateKey, generationId),
     readImageBuffer: (storageKey) => mediaStorage.readImageBuffer(storageKey),
     trackUsage: (params) => trackImageUsage(params),
     buildBasePrompt: prompts.buildBasePrompt,
@@ -279,6 +283,7 @@ export class BulkPersonaImageJobManager {
     templateKey: BulkImageTemplateKey;
     gender: PersonaBulkGenderOption;
     targets?: readonly BulkPersonaTarget[] | null;
+    regenerateAll?: boolean;
   }): Promise<BulkPersonaTemplatePlan & { imageModel: string }> {
     const [personas, imageModel] = await Promise.all([
       this.deps.getAllPersonas(),
@@ -290,6 +295,7 @@ export class BulkPersonaImageJobManager {
       templateKey: params.templateKey,
       genderOption: params.gender,
       targets: params.targets,
+      regenerateAll: params.regenerateAll,
     });
 
     return {
@@ -302,6 +308,7 @@ export class BulkPersonaImageJobManager {
     templateKey: BulkImageTemplateKey;
     gender: PersonaBulkGenderOption;
     targets?: readonly BulkPersonaTarget[] | null;
+    regenerateAll?: boolean;
     userId?: string;
   }): Promise<{ job: BulkPersonaImageJob | null; plan: BulkPersonaTemplatePlan & { imageModel: string }; alreadyRunningJobId?: string }> {
     this.pruneOldJobs();
@@ -322,6 +329,7 @@ export class BulkPersonaImageJobManager {
       id: randomUUID(),
       templateKey: plan.templateKey,
       genderOption: plan.genderOption,
+      regenerateAll: plan.regenerateAll,
       imageModel: plan.imageModel,
       estimatedCostPerImageUsd: plan.estimatedCostPerImageUsd,
       totalEstimatedCostUsd: plan.totalEstimatedCostUsd,
@@ -416,10 +424,11 @@ export class BulkPersonaImageJobManager {
         templateKey,
         personaId,
         gender,
-        appearanceHint: existingVariant?.appearanceHint,
+        appearanceHint: job.regenerateAll ? undefined : existingVariant?.appearanceHint,
       });
 
       let baseReady = item.hasBase;
+      const newlyGeneratedExpressions: Record<string, string> = {};
 
       // Step 1: Generate base (neutral) image if missing
       if (!baseReady) {
@@ -447,6 +456,7 @@ export class BulkPersonaImageJobManager {
             "neutral",
             gender,
             templateKey,
+            job.regenerateAll ? job.id : undefined,
           );
 
           await this.deps.trackUsage({
@@ -463,18 +473,20 @@ export class BulkPersonaImageJobManager {
             },
           });
 
-          // Persist base image immediately so partial progress is durable
-          const latestPersona = await this.deps.getPersona(personaId);
-          const merged = mergePersonaVariantImages(
-            latestPersona?.images as PersonaImagesConfig | undefined,
-            templateKey,
-            gender,
-            {
-              base: imagePath,
-              appearanceHint: resolvedAppearanceHint || undefined,
-            },
-          );
-          await this.deps.updatePersonaImages(personaId, merged);
+          item.generatedBasePath = imagePath;
+          if (!job.regenerateAll) {
+            const latestPersona = await this.deps.getPersona(personaId);
+            const merged = mergePersonaVariantImages(
+              latestPersona?.images as PersonaImagesConfig | undefined,
+              templateKey,
+              gender,
+              {
+                base: imagePath,
+                appearanceHint: resolvedAppearanceHint || undefined,
+              },
+            );
+            await this.deps.updatePersonaImages(personaId, merged);
+          }
 
           baseReady = true;
           item.hasBase = true;
@@ -500,7 +512,8 @@ export class BulkPersonaImageJobManager {
 
       // Step 2: Generate missing expressions using the template's base (neutral) image
       if (item.missingEmotionsKo.length > 0) {
-        const storageKey = `personas/${personaId}/templates/${templateKey}/${gender}/neutral.webp`;
+        const storageKey = item.generatedBasePath
+          || `personas/${personaId}/templates/${templateKey}/${gender}/neutral.webp`;
         const baseBuffer = await this.deps.readImageBuffer(storageKey);
 
         if (!baseBuffer) {
@@ -519,8 +532,6 @@ export class BulkPersonaImageJobManager {
         }
 
         const baseImageBase64 = baseBuffer.toString("base64");
-        const newlyGeneratedExpressions: Record<string, string> = {};
-
         try {
           for (let i = 0; i < item.missingEmotionsKo.length; i++) {
             const emotionKo = item.missingEmotionsKo[i];
@@ -550,6 +561,7 @@ export class BulkPersonaImageJobManager {
                 emotionKo,
                 gender,
                 templateKey,
+                job.regenerateAll ? job.id : undefined,
               );
 
               await this.deps.trackUsage({
@@ -582,8 +594,9 @@ export class BulkPersonaImageJobManager {
             }
           }
         } finally {
-          // Persist any newly generated expressions even if cancelled or partially failed
-          if (Object.keys(newlyGeneratedExpressions).length > 0) {
+          item.generatedExpressions = { ...newlyGeneratedExpressions };
+          // Preserve the existing partial-generation behavior for missing-only jobs.
+          if (!job.regenerateAll && Object.keys(newlyGeneratedExpressions).length > 0) {
             const latestPersona = await this.deps.getPersona(personaId);
             const merged = mergePersonaVariantImages(
               latestPersona?.images as PersonaImagesConfig | undefined,
@@ -600,6 +613,27 @@ export class BulkPersonaImageJobManager {
       }
 
       item.currentStep = undefined;
+      if (
+        job.regenerateAll &&
+        item.failedEmotions.length === 0 &&
+        item.generatedBasePath &&
+        Object.keys(newlyGeneratedExpressions).length === item.missingEmotionsKo.length
+      ) {
+        const latestPersona = await this.deps.getPersona(personaId);
+        const merged = mergePersonaVariantImages(
+          latestPersona?.images as PersonaImagesConfig | undefined,
+          templateKey,
+          gender,
+          {
+            base: item.generatedBasePath,
+            expressions: newlyGeneratedExpressions,
+            appearanceHint: resolvedAppearanceHint || undefined,
+            replaceGender: true,
+          },
+        );
+        await this.deps.updatePersonaImages(personaId, merged);
+      }
+
       if (job.cancelRequested && item.completedImages + item.failedImages < item.totalImages) {
         item.status = "cancelled";
       } else if (item.failedEmotions.length === 0) {

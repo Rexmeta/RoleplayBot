@@ -57,11 +57,11 @@ export const BUILTIN_PERSONA_IMAGE_TEMPLATES: readonly PersonaImageTemplateMetad
   {
     key: "en",
     languageCode: "en",
-    labelKo: "영어 (글로벌 다인종)",
-    labelEn: "English (Global Diverse)",
-    descriptionKo: "글로벌 영어권 환경에 맞춰 페르소나마다 다양한 인종·배경의 이미지를 적용합니다.",
-    descriptionEn: "Multicultural global workplace portraits with diverse ethnicities across personas.",
-    defaultPromptHint: "global English-speaking corporate professional in an international modern office",
+    labelKo: "영어 (미국)",
+    labelEn: "English (United States)",
+    descriptionKo: "미국 직장 환경과 미국 내 다양한 배경을 반영한 영어 페르소나 이미지 세트입니다.",
+    descriptionEn: "Diverse U.S. workplace portraits for English-language personas.",
+    defaultPromptHint: "U.S.-based business professional in a contemporary American workplace, authentic U.S. office environment",
     diverseEthnicities: true,
   },
   {
@@ -94,45 +94,45 @@ export interface DiversityPreset {
 }
 
 /**
- * Diverse global workplace appearance presets used automatically when generating
- * English ("en") persona portraits so the roster naturally represents diverse backgrounds.
+ * Diverse U.S. workplace appearance presets used automatically when generating
+ * English ("en") persona portraits.
  */
 export const ENGLISH_DIVERSITY_PRESETS: readonly DiversityPreset[] = [
   {
     id: "black_professional",
-    labelKo: "흑인 / 아프리카계",
-    labelEn: "Black / African heritage",
-    promptHint: "Black business professional of African descent, natural hair and authentic features",
+    labelKo: "흑인 / 아프리카계 미국인",
+    labelEn: "Black / African American",
+    promptHint: "Black American business professional, natural hair and authentic features",
   },
   {
     id: "white_european",
-    labelKo: "백인 / 유럽계",
-    labelEn: "White / European heritage",
-    promptHint: "White European-American business professional, natural authentic features",
+    labelKo: "백인 / 유럽계 미국인",
+    labelEn: "White / European American",
+    promptHint: "White American business professional of European heritage, natural authentic features",
   },
   {
     id: "hispanic_latino",
-    labelKo: "히스패닉 / 라틴계",
-    labelEn: "Hispanic / Latino heritage",
-    promptHint: "Hispanic Latino business professional, warm authentic features",
+    labelKo: "히스패닉 / 라틴계 미국인",
+    labelEn: "Hispanic / Latino American",
+    promptHint: "Hispanic or Latino American business professional, warm authentic features",
   },
   {
     id: "south_asian",
-    labelKo: "남아시아계 (인도 등)",
-    labelEn: "South Asian heritage",
-    promptHint: "South Asian business professional of Indian heritage, natural authentic features",
+    labelKo: "남아시아계 미국인",
+    labelEn: "South Asian American",
+    promptHint: "South Asian American business professional, natural authentic features",
   },
   {
     id: "east_asian_global",
-    labelKo: "동아시아계 (글로벌)",
-    labelEn: "East Asian (Global)",
+    labelKo: "동아시아계 미국인",
+    labelEn: "East Asian American",
     promptHint: "Asian-American business professional of East Asian heritage, natural authentic features",
   },
   {
     id: "middle_eastern",
-    labelKo: "중동 / 북아프리카계",
-    labelEn: "Middle Eastern heritage",
-    promptHint: "Middle Eastern business professional, natural authentic features",
+    labelKo: "중동 / 북아프리카계 미국인",
+    labelEn: "Middle Eastern / North African American",
+    promptHint: "Middle Eastern or North African American business professional, natural authentic features",
   },
 ] as const;
 
@@ -603,6 +603,7 @@ export interface PersonaTemplateMissingItem {
 export interface BulkPersonaTemplatePlan {
   templateKey: BulkImageTemplateKey;
   genderOption: PersonaBulkGenderOption;
+  regenerateAll: boolean;
   totalPersonaGenderPairs: number;
   alreadyCompleteCount: number;
   pendingItems: PersonaTemplateMissingItem[];
@@ -666,8 +667,10 @@ export function buildBulkTemplatePlan(params: {
   genderOption: PersonaBulkGenderOption;
   targets?: readonly BulkPersonaTarget[] | null;
   unitCostUsd?: number;
+  regenerateAll?: boolean;
 }): BulkPersonaTemplatePlan {
   const genders = expandBulkGenderOption(params.genderOption);
+  const regenerateAll = params.regenerateAll === true;
   const targetSet = params.targets && params.targets.length > 0
     ? new Set(params.targets.map((t) => `${t.personaId}:${t.gender}`))
     : null;
@@ -692,7 +695,18 @@ export function buildBulkTemplatePlan(params: {
         gender,
       });
 
-      if (item.isComplete) {
+      if (regenerateAll) {
+        const variant = persona.images?.variants?.[params.templateKey];
+        const { expressions } = extractGenderExpressionsEn(variant, gender);
+        pendingItems.push({
+          ...item,
+          hasBase: false,
+          missingEmotionsKo: [...NON_NEUTRAL_PERSONA_EMOTIONS_KO],
+          existingCount: PERSONA_EMOTION_EN_KEYS.filter((key) => Boolean(expressions[key])).length,
+          missingImageCount: PERSONA_EMOTION_KO_KEYS.length,
+          isComplete: false,
+        });
+      } else if (item.isComplete) {
         alreadyCompleteCount += 1;
       } else {
         pendingItems.push(item);
@@ -705,6 +719,7 @@ export function buildBulkTemplatePlan(params: {
   return {
     templateKey: params.templateKey,
     genderOption: params.genderOption,
+    regenerateAll,
     totalPersonaGenderPairs,
     alreadyCompleteCount,
     pendingItems,
@@ -726,6 +741,7 @@ export function mergePersonaVariantImages(
     base?: string;
     expressions?: Record<string, string>;
     appearanceHint?: string;
+    replaceGender?: boolean;
   },
 ): PersonaImagesConfig {
   const baseConfig: PersonaImagesConfig = existingImages ? { ...existingImages } : {};
@@ -733,9 +749,9 @@ export function mergePersonaVariantImages(
   const currentVariant: PersonaImageVariant = existingVariants[templateKey]
     ? { ...existingVariants[templateKey] }
     : {};
-  const currentGenderExpressions: Record<string, string> = {
-    ...(currentVariant[gender]?.expressions ?? {}),
-  };
+  const currentGenderExpressions: Record<string, string> = updates.replaceGender
+    ? {}
+    : { ...(currentVariant[gender]?.expressions ?? {}) };
 
   if (updates.base) {
     currentGenderExpressions["중립"] = updates.base;
@@ -773,14 +789,25 @@ export const bulkPersonaTargetSchema = z.object({
   gender: z.enum(["male", "female"]),
 });
 
-export const bulkPersonaTemplatePlanRequestSchema = z.object({
+const bulkPersonaTemplateRequestSchema = z.object({
   templateKey: z.enum(BULK_IMAGE_TEMPLATE_KEYS),
   gender: z.enum(PERSONA_BULK_GENDER_OPTIONS),
   targets: z.array(bulkPersonaTargetSchema).max(128).optional(),
+  regenerateAll: z.boolean().optional(),
 });
 
-export const bulkPersonaTemplateStartRequestSchema = bulkPersonaTemplatePlanRequestSchema.extend({
+const regenerateAllOnlyForEnglish = (input: { templateKey: string; regenerateAll?: boolean }) =>
+  !input.regenerateAll || input.templateKey === "en";
+
+export const bulkPersonaTemplatePlanRequestSchema = bulkPersonaTemplateRequestSchema.refine(
+  regenerateAllOnlyForEnglish,
+  { message: "전체 재생성은 영어(미국) 템플릿에서만 사용할 수 있습니다." },
+);
+
+export const bulkPersonaTemplateStartRequestSchema = bulkPersonaTemplateRequestSchema.extend({
   confirmed: z.literal(true, {
     message: "유료 AI 이미지 생성 전 확인이 필요합니다.",
   }),
+}).refine(regenerateAllOnlyForEnglish, {
+  message: "전체 재생성은 영어(미국) 템플릿에서만 사용할 수 있습니다.",
 });

@@ -1381,6 +1381,7 @@ router.post(
       templateKey: parsed.data.templateKey,
       gender: parsed.data.gender,
       targets: parsed.data.targets,
+      regenerateAll: parsed.data.regenerateAll,
     });
 
     res.json({
@@ -1405,6 +1406,7 @@ router.post(
       templateKey: parsed.data.templateKey,
       gender: parsed.data.gender,
       targets: parsed.data.targets,
+      regenerateAll: parsed.data.regenerateAll,
       userId: req.user?.id,
     });
 

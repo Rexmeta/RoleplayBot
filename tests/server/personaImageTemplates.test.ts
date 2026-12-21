@@ -236,7 +236,7 @@ describe("personaImageTemplates", () => {
       personaId: "estj",
       gender: "male",
     });
-    expect(enPrompt).toContain("international modern office");
+    expect(enPrompt).toContain("contemporary American workplace");
 
     const koPrompt = resolveTemplatePromptHint({
       templateKey: "ko",
