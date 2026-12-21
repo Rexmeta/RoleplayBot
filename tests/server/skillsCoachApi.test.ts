@@ -135,6 +135,8 @@ function prep(extra = {}) {
           ...extra,
         },
         key: "a",
+        rehearsal: "어느 요청이 가장 급했나요?",
+        hinted: true,
         revision,
         runId: "r",
       },
@@ -215,4 +217,31 @@ it("restricts usage to live staff in their own organization", async () => {
   await request(app).get("/gateway/usage").expect(403);
   mocks.actor.mockResolvedValue(staff);
   await request(app).get("/gateway/usage").expect(404);
+});
+
+it("shows the source and actual rehearsal only after a graded transfer",async()=>{
+ const answer="사양 변경이 어느 단계에 영향을 줬나요?";
+ const result={status:"practice",quote:"어느 단계에",feedback:"확인"};
+ for(const fields of [{answer,calls:1},{answer,result,kind:"review"}]){
+ prep(fields);
+ const r=await request(app).get("/tasks/t").expect(200);
+ expect(r.body.reflection).toBeUndefined();
+ expect(r.text).not.toContain("시간을 관리");
+ }
+ prep({answer,result});
+ const r=await request(app).get("/tasks/t").expect(200);
+ expect(r.body.reflection).toMatchObject({name:"원인 탐색",original:snapshot[1].message,quote:"시간을 관리",cue:snapshot[0].message,rehearsal:"어느 요청이 가장 급했나요?",hinted:true});
+ expect(r.body.result).toEqual(result);
+ expect(mocks.call).not.toHaveBeenCalled();
+});
+it("rechecks stored quotes on both read and idempotent resubmission",async()=>{
+ const answer="고객이 사양을 바꿔서";
+ const result={status:"met",quote:answer,feedback:"틀린 판정"};
+ prep({answer,result});
+ const r=await request(app).get("/tasks/t").expect(200);
+ expect(r.body.result.status).toBe("uncertain");
+ prep({answer,result});
+ const post=await request(app).post("/tasks/t").send({answer}).expect(200);
+ expect(post.body).toEqual(r.body.result);
+ expect(mocks.call).not.toHaveBeenCalled();
 });

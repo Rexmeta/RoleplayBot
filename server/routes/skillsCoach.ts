@@ -4,6 +4,7 @@ import { hrOrg } from "../services/enterprise/policy";
 import { accessAudit } from "../middleware/accessAudit";
 import {
   outcome,
+  grounded,
   canSubmit,
   findScene,
   prompt,
@@ -184,6 +185,8 @@ async function taskFor(actor: Scope, id: string) {
   const [item] = await db
     .select({
       task: tasks,
+      rehearsal: attempts.answer,
+      hinted: attempts.hinted,
       runId: f.personaRunId,
       revision: attempts.revision,
       key: attempts.key,
@@ -203,7 +206,22 @@ async function taskFor(actor: Scope, id: string) {
     item.revision !== src.revision
   )
     throw hidden();
-  return { task: item.task, scene, skill };
+  return {
+    task: item.task,
+    scene,
+    skill,
+    reflection: item.task.kind === "transfer" && item.task.answer && item.task.result
+      ? {
+          name: skill.name,
+          goal: skill.goal,
+          cue: skill.scene.cue,
+          original: skill.scene.original,
+          quote: skill.scene.quote,
+          rehearsal: item.rehearsal,
+          hinted: item.hinted,
+        }
+      : undefined,
+  };
 }
 router.get(
   "/tasks",
@@ -246,18 +264,20 @@ router.get(
 router.get(
   "/tasks/:id",
   asyncHandler(async (req, res) => {
-    const { task, scene, skill } = await taskFor(
+    const { task, scene, skill, reflection } = await taskFor(
       await scope(req.user.id),
       req.params.id,
     );
     const view = summary(task, Date.now());
     if (view.state === "scheduled") throw hidden();
+    const result = outcome(task, Date.now());
     res.json({
       ...view,
       cue: scene.cue,
       hint: task.kind === "review" ? skill.goal : undefined,
       answer: task.answer ?? undefined,
-      result: outcome(task, Date.now()) ?? undefined,
+      result: result ? grounded(result, task.answer ?? "", scene.cue) : undefined,
+      reflection,
     });
   }),
 );
@@ -272,8 +292,8 @@ router.post(
       .safeParse(req.body);
     if (!body.success) throw createHttpError(400, "Invalid answer");
     const { answer } = body.data;
-    const { task } = await taskFor(actor, req.params.id);
-    if (task.result && task.answer === answer) return res.json(task.result);
+    const { task, scene } = await taskFor(actor, req.params.id);
+    if (task.result && task.answer === answer) return res.json(grounded(task.result, answer, scene.cue));
     if (!canSubmit(task, answer, Date.now())) throw stale();
     const lease = randomUUID();
     const question = prompt(task.sceneId, answer);
@@ -309,7 +329,7 @@ router.post(
         : await (await getAIServiceForFeature("evaluation")).generateText(question, {
             signal: AbortSignal.timeout(90000),
           });
-      result = verify(raw, answer);
+      result = verify(raw, answer, scene.cue);
     } catch {
       if (task.calls < 2) {
         await db

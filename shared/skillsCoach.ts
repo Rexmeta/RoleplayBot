@@ -45,4 +45,16 @@ export type TaskDetail = TaskSummary & {
   hint?: string;
   answer?: string;
   result?: CoachVerdict;
+  reflection?: TransferReflection;
+};
+
+// Only returned to the owner after the independent transfer answer is locked and graded.
+export type TransferReflection = {
+  name: string;
+  goal: string;
+  cue: string;
+  original: string;
+  quote: string;
+  rehearsal: string;
+  hinted: boolean;
 };

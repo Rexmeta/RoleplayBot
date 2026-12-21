@@ -37,7 +37,10 @@ describe("personal coaching plan", () => {
     expect(new Set(plan.map((s) => s.sceneId)).size).toBe(2);
   });
   it("avoids reusing earlier scenarios and prioritizes a new transfer", () => {
-    const used = plan.map((t) => t.sceneId);
+    const used = [
+      ...plan.map((t) => t.sceneId),
+      ...Array.from({ length: 5 }, (_, j) => "v2-0-" + j),
+    ];
     const next = schedule("원인 탐색", used, "", now);
     expect(next.map((t) => t.kind)).toEqual(["transfer"]);
     expect(
@@ -75,13 +78,14 @@ describe("personal coaching plan", () => {
   });
   it("requires evidence from the submitted answer", () => {
     const v = { status: "met", quote: "납품이 늦어졌어요", feedback: "확인" };
-    expect(verify(JSON.stringify(v), "구체적으로 말씀해 주세요.").status).toBe(
-      "uncertain",
-    );
-    expect(verify(JSON.stringify(v), v.quote)).toEqual(v);
-    expect(() => verify("nonsense", "abc")).toThrow();
+    expect(
+      verify(JSON.stringify(v), "구체적으로 말씀해 주세요.", "일정이 밀렸어요.")
+        .status,
+    ).toBe("uncertain");
+    expect(verify(JSON.stringify(v), v.quote, "일정이 밀렸어요.")).toEqual(v);
+    expect(() => verify("nonsense", "abc", "cue")).toThrow();
     expect(() =>
-      verify(JSON.stringify({ ...v, status: "excellent" }), "abc"),
+      verify(JSON.stringify({ ...v, status: "excellent" }), "abc", "cue"),
     ).toThrow();
   });
   it("keeps answers as JSON data", () => {
@@ -89,4 +93,48 @@ describe("personal coaching plan", () => {
     const line = prompt(plan[1].sceneId, answer).split("\n").at(-1)!;
     expect(JSON.parse(line).학습자).toBe(answer);
   });
+});
+
+it("keeps v1 stable and provides four distinct cycles per behavior", () => {
+  const all = new Set<string>();
+  for (const name of ["원인 탐색", "관점 확인", "실행 합의"]) {
+    const used: string[] = [];
+    for (let cycle = 0; cycle < 4; cycle++) {
+      const tasks = schedule(name, used, "", start);
+      expect(tasks.map((t) => t.kind)).toEqual(["review", "transfer"]);
+      for (const t of tasks) {
+        used.push(t.sceneId);
+        all.add(findScene(t.sceneId)!.cue);
+      }
+    }
+    expect(schedule(name, used, "", start)).toEqual([]);
+  }
+  expect(all.size).toBe(24);
+  expect(findScene("v1-0-1")?.cue).toBe(
+    "시연 준비 중에 고객이 사양을 바꿔서 납품이 늦어졌어요.",
+  );
+});
+it("filters previously seen scenes despite spacing and punctuation", () => {
+  const original = findScene("v1-0-0")!
+    .cue.replace(/\s/g, "")
+    .replace(".", "!");
+  expect(
+    schedule("원인 탐색", [], original, start).map((t) => t.sceneId),
+  ).not.toContain("v1-0-0");
+});
+it("abstains for echoed, empty, punctuation-only and fabricated evidence", () => {
+  const cue = "고객이 사양을 바꿔서 납품이 늦어졌어요.";
+  for (const quote of [
+    "고객이 사양을",
+    "고객이사양을!!",
+    "??",
+    "😃",
+    "",
+    "가공한 근거",
+  ]) {
+    const raw = JSON.stringify({ status: "met", quote, feedback: "인정" });
+    expect(
+      verify(raw, quote === "가공한 근거" ? "답변" : quote, cue),
+    ).toMatchObject({ status: "uncertain", quote: "" });
+  }
 });
