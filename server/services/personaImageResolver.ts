@@ -1,6 +1,7 @@
 import { storage } from "../storage";
 import {
   resolvePersonaImages,
+  mergeCompanyAndOrganizationPersonaImageSettings,
   type OrganizationPersonaImageSettingsData,
   type PersonaImagesConfig,
 } from "../../shared/personaImageTemplates";
@@ -8,22 +9,26 @@ import {
 export interface PersonaImageRuntimeContext {
   language?: string | null;
   organizationId?: string | null;
+  /** Used only when there is no organization; an organization's company is resolved server-side. */
+  companyId?: string | null;
 }
 
 export interface PersonaImageResolverCache {
   mbtiPersonas: Map<string, { images?: PersonaImagesConfig | null } | null>;
   orgSettings: Map<string, OrganizationPersonaImageSettingsData | null>;
+  companySettings: Map<string, OrganizationPersonaImageSettingsData | null>;
 }
 
 export function createPersonaImageResolverCache(): PersonaImageResolverCache {
   return {
     mbtiPersonas: new Map(),
     orgSettings: new Map(),
+    companySettings: new Map(),
   };
 }
 
 const CONVENTION_PORTRAIT_REGEX =
-  /^\/?personas\/[^/]+\/(?:templates\/[^/]+\/|org\/[^/]+\/)?(?:male|female)\/[^/?#]+$/i;
+  /^\/?personas\/[^/]+\/(?:templates\/[^/]+\/|org\/[^/]+\/|company\/[^/]+\/)?(?:male|female)\/[^/?#]+$/i;
 
 export function isConventionPersonaPortrait(imagePath: unknown): boolean {
   if (!imagePath || typeof imagePath !== "string" || !imagePath.trim()) return true;
@@ -83,6 +88,53 @@ async function getCachedOrgSettings(
   }
 }
 
+async function getCachedCompanySettings(
+  companyId: string,
+  cache: PersonaImageResolverCache,
+): Promise<OrganizationPersonaImageSettingsData | null> {
+  if (cache.companySettings.has(companyId)) {
+    return cache.companySettings.get(companyId) ?? null;
+  }
+  try {
+    const found = await storage.getCompanyPersonaImageSettings(companyId);
+    const value: OrganizationPersonaImageSettingsData | null = found
+      ? {
+          defaultTemplateKey: found.defaultTemplateKey,
+          languageTemplateMap: found.languageTemplateMap,
+          personaOverrides: found.personaOverrides,
+        }
+      : null;
+    cache.companySettings.set(companyId, value);
+    return value;
+  } catch {
+    cache.companySettings.set(companyId, null);
+    return null;
+  }
+}
+
+async function getEffectiveImageSettings(
+  context: PersonaImageRuntimeContext,
+  cache: PersonaImageResolverCache,
+): Promise<OrganizationPersonaImageSettingsData | null> {
+  let organizationSettings: OrganizationPersonaImageSettingsData | null = null;
+  let companyId = context.organizationId ? null : context.companyId ?? null;
+
+  if (context.organizationId) {
+    organizationSettings = await getCachedOrgSettings(context.organizationId, cache);
+    try {
+      const organization = await storage.getOrganization(context.organizationId);
+      companyId = organization?.companyId ?? null;
+    } catch {
+      // Organization-owned settings remain usable if the hierarchy lookup fails.
+    }
+  }
+
+  const companySettings = companyId
+    ? await getCachedCompanySettings(companyId, cache)
+    : null;
+  return mergeCompanyAndOrganizationPersonaImageSettings(companySettings, organizationSettings);
+}
+
 /**
  * Resolves a single scenario persona's `image`, `expressions`, and `imageTemplateKey`
  * according to user language and organization template/override settings.
@@ -99,7 +151,7 @@ export async function resolvePersonaForRuntime<T extends Record<string, any>>(
 
   const [mbtiPersona, orgSettings] = await Promise.all([
     getCachedMbtiPersona(mbtiId, cache),
-    context.organizationId ? getCachedOrgSettings(context.organizationId, cache) : Promise.resolve(null),
+    getEffectiveImageSettings(context, cache),
   ]);
 
   if (!mbtiPersona?.images && !orgSettings?.personaOverrides?.[mbtiId]) {

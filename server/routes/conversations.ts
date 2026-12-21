@@ -328,12 +328,14 @@ export default function createConversationsRouter(isAuthenticated: any) {
       ?? user?.organizationId
       ?? user?.assignedOrganizationId
       ?? null;
+    const runtimeCompanyId = user?.companyId ?? user?.assignedCompanyId ?? null;
     const resolvedPersonaIndex = Array.isArray(scenarioObj.personas)
       ? scenarioObj.personas.indexOf(scenarioPersona)
       : 0;
     const resolvedScenarioObj = await resolveScenarioPersonasForRuntime(scenarioObj, {
       language: startLanguage,
       organizationId: runtimeOrgId,
+      companyId: runtimeCompanyId,
     });
     const resolvedPersonaSnapshot =
       (Array.isArray(resolvedScenarioObj.personas) && resolvedPersonaIndex >= 0
@@ -342,6 +344,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       ?? (await resolvePersonaForRuntime(scenarioPersona, {
         language: startLanguage,
         organizationId: runtimeOrgId,
+        companyId: runtimeCompanyId,
       }));
     scenarioObj = resolvedScenarioObj;
     scenarioPersona = resolvedPersonaSnapshot;

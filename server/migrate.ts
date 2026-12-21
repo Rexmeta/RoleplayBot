@@ -1260,6 +1260,27 @@ export async function runMigrations(): Promise<void> {
         console.warn('⚠️ Failed to create organization_persona_image_settings table:', err);
       }
 
+      // company_persona_image_settings table — company defaults inherited by child organizations
+      try {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS "company_persona_image_settings" (
+            "id" varchar PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+            "company_id" varchar NOT NULL REFERENCES "companies"("id") ON DELETE cascade,
+            "default_template_key" varchar(32),
+            "language_template_map" jsonb NOT NULL DEFAULT '{}'::jsonb,
+            "persona_overrides" jsonb NOT NULL DEFAULT '{}'::jsonb,
+            "updated_by" varchar REFERENCES "users"("id"),
+            "created_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            "updated_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS "uniq_company_persona_image_settings_company_id"
+            ON "company_persona_image_settings"("company_id");
+        `);
+        console.log('✅ company_persona_image_settings table created/verified');
+      } catch (err) {
+        console.warn('⚠️ Failed to create company_persona_image_settings table:', err);
+      }
+
       // scenario_runs version columns
       try {
         await client.query(`

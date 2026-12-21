@@ -48,7 +48,7 @@ Preferred communication style: Simple, everyday language.
   - `conversations.ts` — `conversations`, `persona_runs`, `simulation_events`, `chat_messages`, `voice_utterances`
   - `conversationLedger.ts` — `conversation_ledger_runs`, `conversation_ledger_utterances`, `conversation_ledger_events`, `conversation_ledger_snapshots`, `conversation_ledger_reports` (default-off rollout; existing sessions are never enrolled or migrated automatically; see `docs/conversation-ledger.md`)
   - `scenarios.ts` — `scenarios`, `scenario_versions`, `scenario_runs`, `scenario_overrides`
-  - `personas.ts` — `mbti_personas`, `user_personas`, `user_persona_likes`, `persona_user_scenes`, `organization_persona_image_settings`
+  - `personas.ts` — `mbti_personas`, `user_personas`, `user_persona_likes`, `persona_user_scenes`, `organization_persona_image_settings`, `company_persona_image_settings`
   - `cultureMap.ts` — `culture_profiles`, `culture_profile_versions` (independent custom profiles and 47 explicitly unvalidated RoleplayX editorial country baselines; immutable Actor snapshots; no official Erin Meyer score claims)
   - `personaAvatar.ts` — `persona_avatar_assets`, `persona_avatar_bindings` (tenant-scoped provider asset reuse, versioned persona links, and unverified-by-default image-rights review)
   - `feedback.ts` — `feedbacks`, `evaluation_criteria_sets`, `evaluation_dimensions`, `few_shot_examples`, `criteria_set_few_shot_examples`
@@ -72,6 +72,7 @@ Preferred communication style: Simple, everyday language.
 ## Features
 - **Organization scenario overrides**: Administrator editing and delegated-operator read-only inspection use strict shared validation, intersection filters and effective-weight previews. New web/API runs freeze organization instructions, provenance and actual rubric weights in existing run JSON snapshots; later dialogue/reconnect/feedback never reload current overrides. See `docs/organization-overrides.md`.
 - **Comprehensive Persona Reflection**: AI conversations accurately reflect detailed persona definitions including MBTI traits, communication style, motivations, fears, and scenario-specific data.
+- **Persona image templates**: Language/region image sets and custom portraits can be configured at company scope and inherited by child organizations; organization-specific values take precedence.
 - **4-Level Difficulty System**: Influences AI responses across all conversation modes.
 - **Analytics and Reporting**: Comprehensive user conversation history analytics, including scores, category breakdowns, growth tracking, and pattern recognition, using a research-based 5-point scoring system.
 - **HR Analytics**: Aggregate workforce communication metrics, benchmark targets (`hr_benchmark_targets`), and group comparison reports at `/analytics/hr`.

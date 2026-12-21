@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  storage: {
+    getMbtiPersona: vi.fn(),
+    getOrganizationPersonaImageSettings: vi.fn(),
+    getCompanyPersonaImageSettings: vi.fn(),
+    getOrganization: vi.fn(),
+  },
+}));
+
+vi.mock("../../server/storage", () => ({ storage: state.storage }));
+
+import {
+  isConventionPersonaPortrait,
+  resolvePersonaForRuntime,
+} from "../../server/services/personaImageResolver";
+
+const images = {
+  base: "personas/estj/male/neutral.webp",
+  male: { expressions: { 중립: "personas/estj/male/neutral.webp" } },
+  variants: {
+    en: {
+      base: "personas/estj/templates/en/male/neutral.webp",
+      male: { expressions: { 중립: "personas/estj/templates/en/male/neutral.webp" } },
+    },
+    zh: {
+      base: "personas/estj/templates/zh/male/neutral.webp",
+      male: { expressions: { 중립: "personas/estj/templates/zh/male/neutral.webp" } },
+    },
+  },
+};
+
+describe("persona image runtime company inheritance", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.storage.getMbtiPersona.mockResolvedValue({ images });
+    state.storage.getOrganization.mockResolvedValue({ id: "org-1", companyId: "company-1" });
+    state.storage.getCompanyPersonaImageSettings.mockResolvedValue({
+      defaultTemplateKey: "en",
+      languageTemplateMap: {},
+      personaOverrides: {},
+    });
+    state.storage.getOrganizationPersonaImageSettings.mockResolvedValue(undefined);
+  });
+
+  it("uses the company template as the baseline for a child organization", async () => {
+    const resolved = await resolvePersonaForRuntime(
+      { mbti: "ESTJ", gender: "male", image: "personas/estj/male/neutral.webp" },
+      { organizationId: "org-1", language: "ko" },
+    );
+
+    expect(resolved.image).toBe("personas/estj/templates/en/male/neutral.webp");
+    expect(resolved.imageTemplateKey).toBe("en");
+    expect(state.storage.getCompanyPersonaImageSettings).toHaveBeenCalledWith("company-1");
+  });
+
+  it("lets organization settings override the inherited company template", async () => {
+    state.storage.getOrganizationPersonaImageSettings.mockResolvedValue({
+      defaultTemplateKey: "zh",
+      languageTemplateMap: {},
+      personaOverrides: {},
+    });
+
+    const resolved = await resolvePersonaForRuntime(
+      { mbti: "ESTJ", gender: "male", image: "personas/estj/male/neutral.webp" },
+      { organizationId: "org-1", language: "ko" },
+    );
+
+    expect(resolved.image).toBe("personas/estj/templates/zh/male/neutral.webp");
+    expect(resolved.imageTemplateKey).toBe("zh");
+  });
+
+  it("accepts company-scoped custom images as derived persona portraits", () => {
+    expect(isConventionPersonaPortrait("personas/estj/company/company-1/male/neutral.webp")).toBe(true);
+  });
+});

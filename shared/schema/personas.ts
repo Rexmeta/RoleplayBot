@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { PersonaAvatarMode, PersonaLiveAvatar } from "../avatar/personaAvatar";
 import type { PersonaSeedDraft } from "../avatar/personaSeedLive";
 import type { PersonaImagesConfig, OrgPersonaImageOverride } from "../personaImageTemplates";
-import { organizations, users } from "./users";
+import { companies, organizations, users } from "./users";
 
 /** The compact emotion axis used by the first commercial video-avatar release. */
 export type VideoAvatarEmotion = "positive" | "neutral" | "negative";
@@ -191,6 +191,27 @@ export const insertOrganizationPersonaImageSettingsSchema = createInsertSchema(o
 });
 export type InsertOrganizationPersonaImageSettings = z.infer<typeof insertOrganizationPersonaImageSettingsSchema>;
 export type OrganizationPersonaImageSettings = typeof organizationPersonaImageSettings.$inferSelect;
+
+export const companyPersonaImageSettings = pgTable("company_persona_image_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  defaultTemplateKey: varchar("default_template_key", { length: 32 }),
+  languageTemplateMap: jsonb("language_template_map").$type<Record<string, string>>().notNull().default({}),
+  personaOverrides: jsonb("persona_overrides").$type<Record<string, OrgPersonaImageOverride>>().notNull().default({}),
+  updatedBy: varchar("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  uniqueIndex("uniq_company_persona_image_settings_company_id").on(table.companyId),
+]);
+
+export const insertCompanyPersonaImageSettingsSchema = createInsertSchema(companyPersonaImageSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertCompanyPersonaImageSettings = z.infer<typeof insertCompanyPersonaImageSettingsSchema>;
+export type CompanyPersonaImageSettings = typeof companyPersonaImageSettings.$inferSelect;
 
 export const insertPersonaUserSceneSchema = createInsertSchema(personaUserScenes).omit({
   id: true,

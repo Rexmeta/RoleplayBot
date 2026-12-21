@@ -226,6 +226,74 @@ export type OrganizationPersonaImageSettingsData = {
   personaOverrides?: Record<string, OrgPersonaImageOverride> | null;
 };
 
+/**
+ * Company settings are the baseline for every child organization. Explicit
+ * organization values replace company values, while omitted fields continue
+ * to inherit. Persona-level image maps merge by gender and expression.
+ */
+export function mergeCompanyAndOrganizationPersonaImageSettings(
+  company?: OrganizationPersonaImageSettingsData | null,
+  organization?: OrganizationPersonaImageSettingsData | null,
+): OrganizationPersonaImageSettingsData | null {
+  if (!company) return organization ?? null;
+  if (!organization) return company;
+
+  const personaIds = Array.from(new Set([
+    ...Object.keys(company.personaOverrides ?? {}),
+    ...Object.keys(organization.personaOverrides ?? {}),
+  ]));
+  const personaOverrides: Record<string, OrgPersonaImageOverride> = {};
+
+  for (const personaId of personaIds) {
+    const companyOverride = company.personaOverrides?.[personaId];
+    const organizationOverride = organization.personaOverrides?.[personaId];
+    const companyImages = companyOverride?.customImages ?? undefined;
+    const organizationImages = organizationOverride?.customImages ?? undefined;
+    const mergeGenderImages = (
+      companyGender?: PersonaGenderedExpressions,
+      organizationGender?: PersonaGenderedExpressions,
+    ) => {
+      if (!companyGender && !organizationGender) return undefined;
+      return {
+        ...(companyGender ?? {}),
+        ...(organizationGender ?? {}),
+        expressions: {
+          ...(companyGender?.expressions ?? {}),
+          ...(organizationGender?.expressions ?? {}),
+        },
+      };
+    };
+    const customImages = companyImages || organizationImages
+      ? {
+          ...(companyImages ?? {}),
+          ...(organizationImages ?? {}),
+          male: mergeGenderImages(companyImages?.male, organizationImages?.male),
+          female: mergeGenderImages(companyImages?.female, organizationImages?.female),
+        }
+      : undefined;
+
+    personaOverrides[personaId] = {
+      ...(companyOverride ?? {}),
+      ...(organizationOverride ?? {}),
+      ...(organizationOverride?.templateKey
+        ? { templateKey: organizationOverride.templateKey }
+        : companyOverride?.templateKey
+          ? { templateKey: companyOverride.templateKey }
+          : {}),
+      ...(customImages ? { customImages } : {}),
+    };
+  }
+
+  return {
+    defaultTemplateKey: organization.defaultTemplateKey ?? company.defaultTemplateKey ?? null,
+    languageTemplateMap: {
+      ...(company.languageTemplateMap ?? {}),
+      ...(organization.languageTemplateMap ?? {}),
+    },
+    personaOverrides,
+  };
+}
+
 const safeStringRecordSchema = z.record(z.string(), z.string().max(1024));
 
 export const personaGenderedExpressionsSchema = z.object({

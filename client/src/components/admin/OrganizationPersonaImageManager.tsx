@@ -13,6 +13,7 @@ import {
   BUILTIN_PERSONA_IMAGE_TEMPLATES,
   PERSONA_EMOTION_KO_KEYS,
   resolvePersonaImages,
+  mergeCompanyAndOrganizationPersonaImageSettings,
   type OrgPersonaImageOverride,
   type PersonaImagesConfig,
 } from "@shared/personaImageTemplates";
@@ -21,7 +22,13 @@ interface OrganizationOption {
   id: string;
   name: string;
   code?: string | null;
-  companyName?: string;
+  company?: { id: string; name: string; code?: string | null } | null;
+}
+
+interface CompanyOption {
+  id: string;
+  name: string;
+  code?: string | null;
 }
 
 interface PersonaOption {
@@ -33,7 +40,8 @@ interface PersonaOption {
 
 interface OrgSettingsResponse {
   id: string | null;
-  organizationId: string;
+  organizationId?: string;
+  companyId?: string;
   defaultTemplateKey: string | null;
   languageTemplateMap: Record<string, string>;
   personaOverrides: Record<string, OrgPersonaImageOverride>;
@@ -49,6 +57,8 @@ const LANGUAGE_LABELS: Array<{ code: "ko" | "en" | "ja" | "zh"; label: string }>
 
 export function OrganizationPersonaImageManager() {
   const { toast } = useToast();
+  const [scope, setScope] = useState<"company" | "organization">("organization");
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [defaultTemplateKey, setDefaultTemplateKey] = useState<string>("__auto__");
   const [languageTemplateMap, setLanguageTemplateMap] = useState<Record<string, string>>({});
@@ -63,6 +73,10 @@ export function OrganizationPersonaImageManager() {
     queryKey: ["/api/admin/organizations"],
   });
 
+  const { data: companies = [], isLoading: isLoadingCompanies } = useQuery<CompanyOption[]>({
+    queryKey: ["/api/admin/persona-image-companies"],
+  });
+
   const { data: personas = [] } = useQuery<PersonaOption[]>({
     queryKey: ["/api/admin/personas"],
   });
@@ -73,28 +87,60 @@ export function OrganizationPersonaImageManager() {
     }
   }, [organizations, selectedOrgId]);
 
-  const { data: orgSettings, isLoading: isLoadingSettings } = useQuery<OrgSettingsResponse>({
-    queryKey: ["/api/admin/organizations", selectedOrgId, "persona-image-settings"],
+  useEffect(() => {
+    if (!selectedCompanyId && companies.length > 0) {
+      setSelectedCompanyId(companies[0].id);
+    }
+  }, [companies, selectedCompanyId]);
+
+  const selectedOrg = organizations.find((organization) => organization.id === selectedOrgId);
+  const selectedCompanyForOrgId = selectedOrg?.company?.id ?? "";
+  const selectedScopeId = scope === "company" ? selectedCompanyId : selectedOrgId;
+  const settingsQueryKey = scope === "company"
+    ? ["/api/admin/companies", selectedCompanyId, "persona-image-settings"]
+    : ["/api/admin/organizations", selectedOrgId, "persona-image-settings"];
+  const { data: activeSettings, isLoading: isLoadingSettings } = useQuery<OrgSettingsResponse>({
+    queryKey: settingsQueryKey,
+    queryFn: async () => {
+      const base = scope === "company" ? "/api/admin/companies" : "/api/admin/organizations";
+      const response = await apiRequest("GET", `${base}/${encodeURIComponent(selectedScopeId)}/persona-image-settings`);
+      return response.json();
+    },
+    enabled: Boolean(selectedScopeId),
+  });
+
+  const { data: inheritedCompanySettings } = useQuery<OrgSettingsResponse>({
+    queryKey: ["/api/admin/companies", selectedCompanyForOrgId, "persona-image-settings"],
     queryFn: async () => {
       const response = await apiRequest(
         "GET",
-        `/api/admin/organizations/${encodeURIComponent(selectedOrgId)}/persona-image-settings`,
+        `/api/admin/companies/${encodeURIComponent(selectedCompanyForOrgId)}/persona-image-settings`,
       );
       return response.json();
     },
-    enabled: Boolean(selectedOrgId),
+    enabled: scope === "organization" && Boolean(selectedCompanyForOrgId),
   });
 
   useEffect(() => {
-    if (!orgSettings) return;
-    setDefaultTemplateKey(orgSettings.defaultTemplateKey || "__auto__");
-    setLanguageTemplateMap(orgSettings.languageTemplateMap || {});
-    setPersonaOverrides(orgSettings.personaOverrides || {});
-  }, [orgSettings]);
+    if (!activeSettings) return;
+    setDefaultTemplateKey(
+      activeSettings.defaultTemplateKey ||
+      (scope === "organization" ? "__inherit_company__" : "__auto__"),
+    );
+    setLanguageTemplateMap(activeSettings.languageTemplateMap || {});
+    setPersonaOverrides(activeSettings.personaOverrides || {});
+  }, [activeSettings, scope]);
+
+  const previewCompanySettings = scope === "company" ? activeSettings : inheritedCompanySettings;
+  const previewOrganizationSettings = scope === "organization" ? activeSettings : null;
+  const effectivePreviewSettings = mergeCompanyAndOrganizationPersonaImageSettings(
+    previewCompanySettings ?? null,
+    previewOrganizationSettings ?? null,
+  );
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedOrgId) throw new Error("조직을 선택해 주세요.");
+      if (!selectedScopeId) throw new Error(scope === "company" ? "회사를 선택해 주세요." : "조직을 선택해 주세요.");
       const cleanedLanguageMap: Record<string, string> = {};
       for (const [lang, tpl] of Object.entries(languageTemplateMap)) {
         if (tpl && tpl !== "__default__") {
@@ -117,24 +163,26 @@ export function OrganizationPersonaImageManager() {
         }
       }
 
-      const response = await apiRequest(
-        "PUT",
-        `/api/admin/organizations/${encodeURIComponent(selectedOrgId)}/persona-image-settings`,
-        {
-          defaultTemplateKey: defaultTemplateKey === "__auto__" ? null : defaultTemplateKey,
+      const base = scope === "company" ? "/api/admin/companies" : "/api/admin/organizations";
+      const response = await apiRequest("PUT", `${base}/${encodeURIComponent(selectedScopeId)}/persona-image-settings`, {
+          defaultTemplateKey: defaultTemplateKey === "__auto__" || defaultTemplateKey === "__inherit_company__"
+            ? null
+            : defaultTemplateKey,
           languageTemplateMap: cleanedLanguageMap,
           personaOverrides: cleanedOverrides,
-        },
-      );
+        });
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["/api/admin/organizations", selectedOrgId, "persona-image-settings"],
+        queryKey: settingsQueryKey,
       });
+      if (scope === "company") {
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/companies", selectedCompanyId, "persona-image-settings"] });
+      }
       toast({
         title: "저장 완료",
-        description: "조직별 페르소나 템플릿 설정을 저장했습니다.",
+        description: `${scope === "company" ? "회사" : "조직"}별 페르소나 템플릿 설정을 저장했습니다.`,
       });
     },
     onError: (error: any) => {
@@ -148,22 +196,22 @@ export function OrganizationPersonaImageManager() {
 
   const resetOrgMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedOrgId) return;
-      await apiRequest(
-        "DELETE",
-        `/api/admin/organizations/${encodeURIComponent(selectedOrgId)}/persona-image-settings`,
-      );
+      if (!selectedScopeId) return;
+      const base = scope === "company" ? "/api/admin/companies" : "/api/admin/organizations";
+      await apiRequest("DELETE", `${base}/${encodeURIComponent(selectedScopeId)}/persona-image-settings`);
     },
     onSuccess: () => {
-      setDefaultTemplateKey("__auto__");
+      setDefaultTemplateKey(scope === "organization" ? "__inherit_company__" : "__auto__");
       setLanguageTemplateMap({});
       setPersonaOverrides({});
       queryClient.invalidateQueries({
-        queryKey: ["/api/admin/organizations", selectedOrgId, "persona-image-settings"],
+        queryKey: settingsQueryKey,
       });
       toast({
         title: "초기화 완료",
-        description: "페르소나 템플릿 설정을 기본값(사용자 언어별 자동 적용)으로 되돌렸습니다.",
+        description: scope === "company"
+          ? "회사 페르소나 템플릿 설정을 기본값(사용자 언어별 자동 적용)으로 되돌렸습니다."
+          : "조직 설정을 회사 페르소나 템플릿 또는 사용자 언어별 자동 적용으로 되돌렸습니다.",
       });
     },
   });
@@ -212,7 +260,7 @@ export function OrganizationPersonaImageManager() {
   const handleCustomImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || !selectedOrgId || !selectedPersona) return;
+    if (!file || !selectedScopeId || !selectedPersona) return;
     if (!file.type.startsWith("image/")) {
       toast({
         title: "잘못된 파일 형식",
@@ -231,16 +279,13 @@ export function OrganizationPersonaImageManager() {
         reader.readAsDataURL(file);
       });
 
-      const response = await apiRequest(
-        "POST",
-        `/api/admin/organizations/${encodeURIComponent(selectedOrgId)}/persona-image-settings/upload`,
-        {
+      const base = scope === "company" ? "/api/admin/companies" : "/api/admin/organizations";
+      const response = await apiRequest("POST", `${base}/${encodeURIComponent(selectedScopeId)}/persona-image-settings/upload`, {
           personaId: selectedPersona.id,
           gender: uploadGender,
           emotion: uploadEmotion,
           imageData: base64,
-        },
-      );
+        });
       const data = await response.json();
       const storagePath = data.storagePath;
 
@@ -286,10 +331,10 @@ export function OrganizationPersonaImageManager() {
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Globe2 className="h-5 w-5 text-blue-600" />
-              조직별 페르소나 템플릿 설정
+              {scope === "company" ? "회사 기본 페르소나 템플릿" : "조직별 페르소나 템플릿 설정"}
             </CardTitle>
             <CardDescription>
-              언어·지역별 페르소나 템플릿(한국어, 영어 다인종, 일본어, 중국어)을 조직 단위로 지정하고, 특정 페르소나는 원하는 이미지로 개별 교체할 수 있습니다.
+              회사 템플릿은 소속 조직의 기본값으로 적용되고, 조직별 설정은 회사 기본값보다 우선합니다. 언어·지역 템플릿과 페르소나별 이미지를 관리할 수 있습니다.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -297,7 +342,7 @@ export function OrganizationPersonaImageManager() {
               type="button"
               variant="outline"
               size="sm"
-              disabled={!selectedOrgId || resetOrgMutation.isPending}
+              disabled={!selectedScopeId || resetOrgMutation.isPending}
               onClick={() => resetOrgMutation.mutate()}
               data-testid="button-reset-org-image-settings"
             >
@@ -307,7 +352,7 @@ export function OrganizationPersonaImageManager() {
             <Button
               type="button"
               size="sm"
-              disabled={!selectedOrgId || saveMutation.isPending}
+              disabled={!selectedScopeId || saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
               data-testid="button-save-org-image-settings"
             >
@@ -318,38 +363,78 @@ export function OrganizationPersonaImageManager() {
         </CardHeader>
 
         <CardContent className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
-                <Building2 className="h-4 w-4 text-slate-500" />
-                대상 조직
-              </label>
-              <Select value={selectedOrgId} onValueChange={setSelectedOrgId} disabled={isLoadingOrgs}>
-                <SelectTrigger data-testid="select-org-image-organization">
-                  <SelectValue placeholder="조직을 선택하세요" />
+              <label className="text-sm font-medium text-slate-700">설정 단위</label>
+              <Select
+                value={scope}
+                onValueChange={(value: "company" | "organization") => setScope(value)}
+              >
+                <SelectTrigger data-testid="select-persona-image-scope">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {organizations.map((org) => (
-                    <SelectItem key={org.id} value={org.id}>
-                      {org.name} {org.code ? `(${org.code})` : ""}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="company" disabled={companies.length === 0}>상위 회사</SelectItem>
+                  <SelectItem value="organization">하위 조직</SelectItem>
                 </SelectContent>
               </Select>
+              {scope === "company" && companies.length === 0 && (
+                <p className="text-xs text-amber-700">회사 설정 권한이 있는 관리자 또는 운영자만 선택할 수 있습니다.</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-700">조직 기본 페르소나 템플릿</label>
+              <label className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                <Building2 className="h-4 w-4 text-slate-500" />
+                {scope === "company" ? "대상 회사" : "대상 조직"}
+              </label>
+              {scope === "company" ? (
+                <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId} disabled={isLoadingCompanies}>
+                  <SelectTrigger data-testid="select-persona-image-company">
+                    <SelectValue placeholder="회사를 선택하세요" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {companies.map((company) => (
+                      <SelectItem key={company.id} value={company.id}>
+                        {company.name} {company.code ? `(${company.code})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Select value={selectedOrgId} onValueChange={setSelectedOrgId} disabled={isLoadingOrgs}>
+                  <SelectTrigger data-testid="select-org-image-organization">
+                    <SelectValue placeholder="조직을 선택하세요" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {organizations.map((org) => (
+                      <SelectItem key={org.id} value={org.id}>
+                        {org.name} {org.company?.name ? `· ${org.company.name}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                {scope === "company" ? "회사 기본 템플릿" : "조직 기본 템플릿"}
+              </label>
               <Select
                 value={defaultTemplateKey}
                 onValueChange={setDefaultTemplateKey}
-                disabled={!selectedOrgId || isLoadingSettings}
+                disabled={!selectedScopeId || isLoadingSettings}
               >
                 <SelectTrigger data-testid="select-org-default-template">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__auto__">사용자 언어에 맞춰 자동 적용 (권장)</SelectItem>
+                  {scope === "company" ? (
+                    <SelectItem value="__auto__">사용자 언어에 맞춰 자동 적용 (권장)</SelectItem>
+                  ) : (
+                    <SelectItem value="__inherit_company__">회사 설정 따름 (없으면 언어별 자동 적용)</SelectItem>
+                  )}
                   {BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => (
                     <SelectItem key={tpl.key} value={tpl.key}>
                       {tpl.labelKo}
@@ -358,7 +443,9 @@ export function OrganizationPersonaImageManager() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-slate-500">
-                자동 적용을 선택하면 한국어는 한국인, 영어는 다양한 인종, 일본어·중국어는 각 지역 템플릿 이미지가 표시됩니다.
+                {scope === "company"
+                  ? "회사에 속한 조직에 기본 적용됩니다. 한국어는 한국인, 영어는 다양한 인종, 일본어·중국어는 각 지역 템플릿 이미지를 사용합니다."
+                  : "회사 템플릿을 기본으로 사용합니다. 조직별로 다른 템플릿을 선택하면 해당 값이 회사 설정을 덮어씁니다."}
               </p>
             </div>
           </div>
@@ -382,13 +469,15 @@ export function OrganizationPersonaImageManager() {
                         [lang.code]: value,
                       }))
                     }
-                    disabled={!selectedOrgId || isLoadingSettings}
+                      disabled={!selectedScopeId || isLoadingSettings}
                   >
                     <SelectTrigger data-testid={`select-lang-template-${lang.code}`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__default__">기본 규칙 따름</SelectItem>
+                      <SelectItem value="__default__">
+                        {scope === "company" ? "기본 규칙 따름" : "회사 규칙 따름"}
+                      </SelectItem>
                       {BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => (
                         <SelectItem key={tpl.key} value={tpl.key}>
                           {tpl.labelKo}
@@ -412,7 +501,7 @@ export function OrganizationPersonaImageManager() {
                 페르소나별 세부 이미지 커스터마이징
               </CardTitle>
               <CardDescription>
-                특정 페르소나만 다른 템플릿을 적용하거나 조직 전용 커스텀 이미지를 업로드해 교체합니다.
+                특정 페르소나만 다른 템플릿을 적용하거나 {scope === "company" ? "회사" : "조직"} 전용 커스텀 이미지를 업로드해 교체합니다.
               </CardDescription>
             </div>
             <Badge variant="secondary">개별 설정 {overrideCount}개</Badge>
@@ -471,7 +560,7 @@ export function OrganizationPersonaImageManager() {
                       {selectedPersona.mbti} · {selectedPersona.id}
                     </h4>
                     <p className="text-xs text-slate-500">
-                      우선순위: 커스텀 업로드 이미지 → 페르소나 지정 템플릿 → 조직 기본/언어 템플릿 → 기본(한국어)
+                      우선순위: {scope === "organization" ? "조직 커스텀 이미지 → 조직 템플릿 → 회사 템플릿 → " : "회사 커스텀 이미지 → 회사 템플릿 → "}페르소나 템플릿 → 기본(한국어)
                     </p>
                   </div>
                   {personaOverrides[selectedPersona.id] && (
@@ -499,7 +588,7 @@ export function OrganizationPersonaImageManager() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__inherit__">조직 기본 정책 따름</SelectItem>
+                        <SelectItem value="__inherit__">{scope === "company" ? "회사 기본 정책 따름" : "상위 설정 따름"}</SelectItem>
                         {BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => (
                           <SelectItem key={tpl.key} value={tpl.key}>
                             {tpl.labelKo}
@@ -518,11 +607,7 @@ export function OrganizationPersonaImageManager() {
                           images: selectedPersona.images ?? null,
                           gender: g,
                           language: "ko",
-                          orgSettings: {
-                            defaultTemplateKey: defaultTemplateKey === "__auto__" ? null : defaultTemplateKey,
-                            languageTemplateMap,
-                            personaOverrides,
-                          },
+                          orgSettings: effectivePreviewSettings,
                         });
                         return (
                           <div key={g} className="flex items-center gap-2 rounded-md border border-slate-200 p-1.5">
@@ -549,7 +634,9 @@ export function OrganizationPersonaImageManager() {
                 </div>
 
                 <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 space-y-3">
-                  <div className="text-xs font-semibold text-slate-700">조직 전용 커스텀 이미지 업로드</div>
+                  <div className="text-xs font-semibold text-slate-700">
+                    {scope === "company" ? "회사 전용 커스텀 이미지 업로드" : "조직 전용 커스텀 이미지 업로드"}
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Select value={uploadGender} onValueChange={(v: "male" | "female") => setUploadGender(v)}>
                       <SelectTrigger className="w-28" data-testid="select-org-upload-gender">
@@ -581,7 +668,7 @@ export function OrganizationPersonaImageManager() {
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        disabled={isUploading || !selectedOrgId}
+                        disabled={isUploading || !selectedScopeId}
                         onChange={handleCustomImageUpload}
                         data-testid="input-org-custom-image-file"
                       />

@@ -5,10 +5,13 @@ import {
   type InsertPersonaUserScene,
   type OrganizationPersonaImageSettings,
   type InsertOrganizationPersonaImageSettings,
+  type CompanyPersonaImageSettings,
+  type InsertCompanyPersonaImageSettings,
   userPersonas,
   userPersonaLikes,
   personaUserScenes,
   organizationPersonaImageSettings,
+  companyPersonaImageSettings,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, sql } from "drizzle-orm";
@@ -40,6 +43,12 @@ export interface IPersonasStorage {
     data: Omit<InsertOrganizationPersonaImageSettings, "organizationId">,
   ): Promise<OrganizationPersonaImageSettings>;
   deleteOrganizationPersonaImageSettings(organizationId: string): Promise<void>;
+  getCompanyPersonaImageSettings(companyId: string): Promise<CompanyPersonaImageSettings | undefined>;
+  upsertCompanyPersonaImageSettings(
+    companyId: string,
+    data: Omit<InsertCompanyPersonaImageSettings, "companyId">,
+  ): Promise<CompanyPersonaImageSettings>;
+  deleteCompanyPersonaImageSettings(companyId: string): Promise<void>;
 }
 
 type Constructor<T = {}> = new (...args: any[]) => T;
@@ -208,11 +217,55 @@ export function PersonasMixin<TBase extends Constructor>(Base: TBase) {
         .delete(organizationPersonaImageSettings)
         .where(eq(organizationPersonaImageSettings.organizationId, organizationId));
     }
+
+    async getCompanyPersonaImageSettings(companyId: string): Promise<CompanyPersonaImageSettings | undefined> {
+      const [row] = await db
+        .select()
+        .from(companyPersonaImageSettings)
+        .where(eq(companyPersonaImageSettings.companyId, companyId));
+      return row;
+    }
+
+    async upsertCompanyPersonaImageSettings(
+      companyId: string,
+      data: Omit<InsertCompanyPersonaImageSettings, "companyId">,
+    ): Promise<CompanyPersonaImageSettings> {
+      const now = new Date();
+      const [row] = await db
+        .insert(companyPersonaImageSettings)
+        .values({
+          companyId,
+          defaultTemplateKey: data.defaultTemplateKey ?? null,
+          languageTemplateMap: data.languageTemplateMap ?? {},
+          personaOverrides: data.personaOverrides ?? {},
+          updatedBy: data.updatedBy ?? null,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [companyPersonaImageSettings.companyId],
+          set: {
+            defaultTemplateKey: data.defaultTemplateKey ?? null,
+            languageTemplateMap: data.languageTemplateMap ?? {},
+            personaOverrides: data.personaOverrides ?? {},
+            updatedBy: data.updatedBy ?? null,
+            updatedAt: now,
+          },
+        })
+        .returning();
+      return row;
+    }
+
+    async deleteCompanyPersonaImageSettings(companyId: string): Promise<void> {
+      await db
+        .delete(companyPersonaImageSettings)
+        .where(eq(companyPersonaImageSettings.companyId, companyId));
+    }
   };
 }
 
 export class MemPersonasStorage implements IPersonasStorage {
   private orgImageSettings = new Map<string, OrganizationPersonaImageSettings>();
+  private companyImageSettings = new Map<string, CompanyPersonaImageSettings>();
   async createUserPersona(_: InsertUserPersona): Promise<UserPersona> { throw new Error("Not implemented"); }
   async getUserPersonaById(_: string): Promise<UserPersona | undefined> { return undefined; }
   async getUserPersonasByCreator(_: string, __?: boolean): Promise<UserPersona[]> { return []; }
@@ -257,5 +310,30 @@ export class MemPersonasStorage implements IPersonasStorage {
   }
   async deleteOrganizationPersonaImageSettings(organizationId: string): Promise<void> {
     this.orgImageSettings.delete(organizationId);
+  }
+  async getCompanyPersonaImageSettings(companyId: string): Promise<CompanyPersonaImageSettings | undefined> {
+    return this.companyImageSettings.get(companyId);
+  }
+  async upsertCompanyPersonaImageSettings(
+    companyId: string,
+    data: Omit<InsertCompanyPersonaImageSettings, "companyId">,
+  ): Promise<CompanyPersonaImageSettings> {
+    const existing = this.companyImageSettings.get(companyId);
+    const now = new Date();
+    const record: CompanyPersonaImageSettings = {
+      id: existing?.id ?? `company-img-${companyId}`,
+      companyId,
+      defaultTemplateKey: data.defaultTemplateKey ?? null,
+      languageTemplateMap: data.languageTemplateMap ?? {},
+      personaOverrides: data.personaOverrides ?? {},
+      updatedBy: data.updatedBy ?? null,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    this.companyImageSettings.set(companyId, record);
+    return record;
+  }
+  async deleteCompanyPersonaImageSettings(companyId: string): Promise<void> {
+    this.companyImageSettings.delete(companyId);
   }
 }

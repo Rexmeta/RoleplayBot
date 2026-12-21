@@ -386,4 +386,23 @@ describe("Schema-migration coverage", () => {
       ).toEqual([]);
     }
   );
+
+  it(
+    "startup migration creates company_persona_image_settings before runtime reads",
+    () => {
+      const table = "company_persona_image_settings";
+      expect(startupMigrationContent).toMatch(
+        /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+"?company_persona_image_settings"?\s*\(/i
+      );
+
+      const missingStartupColumns = (allSchemaColumns.get(table) ?? [])
+        .filter((column) => !startupCoverage.get(table)?.has(column));
+      expect(
+        missingStartupColumns,
+        `company persona image settings columns missing from startup migration:\n${missingStartupColumns
+          .map((column) => `  ✗ ${table}.${column}`)
+          .join("\n")}`
+      ).toEqual([]);
+    }
+  );
 });

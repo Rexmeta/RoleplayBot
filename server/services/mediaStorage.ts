@@ -221,11 +221,32 @@ export class MediaStorageService {
     emotion: string,
     gender: 'male' | 'female'
   ): Promise<{ imagePath: string; thumbnailPath: string }> {
+    return this.saveScopedPersonaImage(base64ImageUrl, "org", organizationId, personaId, emotion, gender);
+  }
+
+  async saveCompanyPersonaImage(
+    base64ImageUrl: string,
+    companyId: string,
+    personaId: string,
+    emotion: string,
+    gender: 'male' | 'female'
+  ): Promise<{ imagePath: string; thumbnailPath: string }> {
+    return this.saveScopedPersonaImage(base64ImageUrl, "company", companyId, personaId, emotion, gender);
+  }
+
+  private async saveScopedPersonaImage(
+    base64ImageUrl: string,
+    scope: "org" | "company",
+    scopeId: string,
+    personaId: string,
+    emotion: string,
+    gender: 'male' | 'female'
+  ): Promise<{ imagePath: string; thumbnailPath: string }> {
     if (
-      organizationId.includes('..') || organizationId.includes('/') || organizationId.includes('\\') ||
+      scopeId.includes('..') || scopeId.includes('/') || scopeId.includes('\\') ||
       personaId.includes('..') || personaId.includes('/') || personaId.includes('\\')
     ) {
-      throw new Error('Invalid organization or persona ID');
+      throw new Error('Invalid scope or persona ID');
     }
 
     const matches = base64ImageUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
@@ -264,7 +285,7 @@ export class MediaStorageService {
       .webp({ quality: IMAGE_CONFIG.persona.thumbnail.quality })
       .toBuffer();
 
-    const basePrefix = `personas/${personaId}/org/${organizationId}/${gender}`;
+    const basePrefix = `personas/${personaId}/${scope}/${scopeId}/${gender}`;
     const imagePath = await this.uploadToStorage(optimizedBuffer, `${basePrefix}/${emotionEn}.webp`, 'image/webp');
     const thumbnailPath = await this.uploadToStorage(thumbnailBuffer, `${basePrefix}/${emotionEn}-thumb.webp`, 'image/webp');
 

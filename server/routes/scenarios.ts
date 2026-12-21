@@ -33,6 +33,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
     res.set('Cache-Control', 'private, no-store');
     let userLanguage = 'ko';
     let userOrganizationId: string | null = null;
+    let userCompanyId: string | null = null;
     // 일반 사용자에게는 공개 시나리오만 노출
     let scenarios = allScenarios.filter((s: any) => s.isPublic === true);
     let filteredScenarios = scenarios;
@@ -46,6 +47,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
         if (user) {
           userLanguage = (user as any).preferredLanguage || 'ko';
           userOrganizationId = (user as any).organizationId || (user as any).assignedOrganizationId || null;
+          userCompanyId = (user as any).companyId || (user as any).assignedCompanyId || null;
 
           const isGuestAccount = user.email === 'guest@mothle.com';
           if (isGuestAccount) {
@@ -173,6 +175,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
       const imageResolvedScenarios = await resolveScenariosPersonasForRuntime(translatedScenarios, {
         language: userLanguage,
         organizationId: userOrganizationId,
+        companyId: userCompanyId,
       });
       const transformedScenarios = await transformScenariosMedia(imageResolvedScenarios);
       return res.json(transformedScenarios.filter((s: any) => !s.isDeleted).map(learnerScenario));
@@ -211,9 +214,11 @@ export default function createScenariosRouter(isAuthenticated: any) {
       ? req.query.lang
       : (user?.preferredLanguage || 'ko');
     const detailOrgId = user?.organizationId || user?.assignedOrganizationId || null;
+    const detailCompanyId = user?.companyId || user?.assignedCompanyId || null;
     const resolvedScenario = await resolveScenarioPersonasForRuntime(scenario, {
       language: detailLanguage,
       organizationId: detailOrgId,
+      companyId: detailCompanyId,
     });
 
     res.set('Cache-Control', 'private, no-store');

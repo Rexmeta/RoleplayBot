@@ -4,6 +4,7 @@ import {
   ENGLISH_DIVERSITY_PRESETS,
   countVariantExpressions,
   getDeterministicDiversityPreset,
+  mergeCompanyAndOrganizationPersonaImageSettings,
   normalizeTemplateKey,
   resolvePersonaImages,
   resolveTemplatePromptHint,
@@ -175,6 +176,51 @@ describe("personaImageTemplates", () => {
     expect(byCustom.baseImage).toBe("personas/estj/org/org-1/male/neutral.webp");
     // Un-uploaded 'joy' falls back to org persona template ('ja')
     expect(byCustom.expressions.joy).toBe("personas/estj/templates/ja/male/joy.webp");
+  });
+
+  it("inherits company template defaults and merges explicit organization overrides", () => {
+    const merged = mergeCompanyAndOrganizationPersonaImageSettings(
+      {
+        defaultTemplateKey: "en",
+        languageTemplateMap: { ja: "ja" },
+        personaOverrides: {
+          estj: {
+            templateKey: "en",
+            customImages: {
+              base: "personas/estj/company/company-1/male/neutral.webp",
+              male: { expressions: { 중립: "personas/estj/company/company-1/male/neutral.webp", 기쁨: "company-joy.webp" } },
+            },
+          },
+        },
+      },
+      {
+        defaultTemplateKey: "zh",
+        languageTemplateMap: { ko: "ko" },
+        personaOverrides: {
+          estj: {
+            templateKey: "ja",
+            customImages: {
+              female: { expressions: { 중립: "organization-female-neutral.webp" } },
+              male: { expressions: { 기쁨: "organization-joy.webp" } },
+            },
+          },
+        },
+      },
+    );
+
+    expect(merged?.defaultTemplateKey).toBe("zh");
+    expect(merged?.languageTemplateMap).toEqual({ ja: "ja", ko: "ko" });
+    expect(merged?.personaOverrides?.estj?.templateKey).toBe("ja");
+    expect(merged?.personaOverrides?.estj?.customImages?.base).toBe(
+      "personas/estj/company/company-1/male/neutral.webp",
+    );
+    expect(merged?.personaOverrides?.estj?.customImages?.male?.expressions).toEqual({
+      중립: "personas/estj/company/company-1/male/neutral.webp",
+      기쁨: "organization-joy.webp",
+    });
+    expect(merged?.personaOverrides?.estj?.customImages?.female?.expressions?.중립).toBe(
+      "organization-female-neutral.webp",
+    );
   });
 
   it("assigns diverse presets across personas for English template and honors explicit appearanceHint", () => {

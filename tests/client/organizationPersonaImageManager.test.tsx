@@ -29,7 +29,13 @@ vi.mock("@/lib/queryClient", () => ({
   apiRequest: apiMock,
   queryClient: { invalidateQueries: invalidateQueriesMock },
 }));
-const MOCK_ORGS = [{ id: "org-1", name: "글로벌 본부", code: "GLB" }];
+const MOCK_ORGS = [{
+  id: "org-1",
+  name: "글로벌 본부",
+  code: "GLB",
+  company: { id: "company-1", name: "글로벌 그룹", code: "GG" },
+}];
+const MOCK_COMPANIES = [{ id: "company-1", name: "글로벌 그룹", code: "GG" }];
 const MOCK_PERSONAS = [
   {
     id: "estj",
@@ -58,6 +64,9 @@ const MOCK_EMPTY: unknown[] = [];
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => {
+    if (queryKey[0] === "/api/admin/persona-image-companies") {
+      return { data: MOCK_COMPANIES, isLoading: false };
+    }
     if (queryKey[0] === "/api/admin/organizations" && queryKey.length === 1) {
       return { data: MOCK_ORGS, isLoading: false };
     }
@@ -101,6 +110,26 @@ describe("OrganizationPersonaImageManager", () => {
       expect(apiMock).toHaveBeenCalledWith(
         "PUT",
         "/api/admin/organizations/org-1/persona-image-settings",
+        expect.objectContaining({
+          defaultTemplateKey: "en",
+          languageTemplateMap: { ko: "ko" },
+        }),
+      );
+    });
+  });
+
+  it("lets administrators save a company-level persona template policy", async () => {
+    render(<OrganizationPersonaImageManager />);
+
+    fireEvent.click(screen.getByTestId("select-persona-image-scope"));
+    fireEvent.click(await screen.findByText("상위 회사"));
+    expect(await screen.findByText("회사 기본 페르소나 템플릿")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("button-save-org-image-settings"));
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledWith(
+        "PUT",
+        "/api/admin/companies/company-1/persona-image-settings",
         expect.objectContaining({
           defaultTemplateKey: "en",
           languageTemplateMap: { ko: "ko" },
