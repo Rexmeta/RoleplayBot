@@ -60,8 +60,8 @@ type Item = {
 type Pair = { pre: Item; post: Item };
 const tuple = (...values: unknown[]) => JSON.stringify(values);
 
-export function impact(p: Program, rows: Row[]): Impact {
-  const rules = targets.parse(p.targets);
+export function parseTargets(input: unknown) {
+  const rules = targets.parse(input);
   const names = new Map<string, string>(),
     goals = new Map<string, number>();
   for (const rule of rules) {
@@ -74,6 +74,11 @@ export function impact(p: Program, rows: Row[]): Impact {
     names.set(rule.key, rule.name);
     goals.set(key, rule.target);
   }
+  return { names, goals };
+}
+
+export function impact(p: Program, rows: Row[]): Impact {
+  const { names, goals } = parseTargets(p.targets);
   const attempts = new Map<string, { pre?: Item; post?: Item }>();
   const newer = (a: Item, b: Item) =>
     a.row.at > b.row.at || (+a.row.at === +b.row.at && a.row.id > b.row.id);

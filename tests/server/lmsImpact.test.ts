@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { impactSource } from "../../server/services/enterprise/review";
 import {
   lmsConfig,
+  checkLms,
   lmsImpact,
   type Assessment,
 } from "../../server/services/enterprise/lmsImpact";
@@ -174,4 +175,44 @@ it("never falls back to local data on an unavailable service or invalid settings
     status: 503,
   });
   expect(query).toHaveBeenCalledTimes(1);
+});
+
+it("checks configuration offline and only probes an explicitly selected mapping", async () => {
+  expect(await checkLms("A")).toEqual({ config: "ok", connector: "unchecked" });
+  await expect(checkLms("B", "course")).rejects.toMatchObject({ status: 503 });
+  await expect(checkLms("A", "wrong")).rejects.toMatchObject({ status: 503 });
+  expect(request).not.toHaveBeenCalled();
+  expect(await checkLms("A", "course")).toEqual({ config: "ok", connector: "ok" });
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(query).not.toHaveBeenCalled();
+});
+
+it("rejects conflicting targets before retrieving any learner information", async () => {
+  vi.stubEnv("HRD_LMS_CONFIG", JSON.stringify({
+    ...config, mappings: [{ ...mapping, targets: [...mapping.targets, ...mapping.targets] }],
+  }));
+  await expect(checkLms("A")).rejects.toMatchObject({ status: 503 });
+  await expect(lmsImpact(lmsConfig("A")!, new Set(["s"]), undefined, vi.fn()))
+    .rejects.toMatchObject({ status: 503 });
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("skips assessment reads below the reporting threshold", async () => {
+  request.mockResolvedValueOnce(Response.json({ ...snapshot, completions: completions.slice(1) }));
+  const read = vi.fn();
+  const result = await lmsImpact(lmsConfig("A")!, new Set(["s"]), undefined, read);
+  expect(result.report?.cells).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("rejects ambiguous identity links in both directions without returning identifiers", async () => {
+  const first = { objectId: completions[0].objectId, owner: "user" };
+  for (const second of [
+    { objectId: first.objectId.toUpperCase(), owner: "other" },
+    { objectId: completions[1].objectId, owner: first.owner },
+  ]) {
+    const read = async () => [first, second] as Assessment[];
+    await expect(lmsImpact(lmsConfig("A")!, new Set(["s"]), undefined, read))
+      .rejects.toMatchObject({ status: 503, message: "LMS analysis unavailable" });
+  }
 });

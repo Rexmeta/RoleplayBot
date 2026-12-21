@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { impact, type Program, type Row } from "./impact";
+import { impact, minimum, parseTargets, type Program, type Row } from "./impact";
 
 const label = z
   .string()
@@ -163,6 +163,22 @@ async function readSnapshot(c: Config & { token: string }, m: Mapping) {
   return { program, people };
 }
 
+// Server operator check. Never return the roster, credentials or upstream error.
+export async function checkLms(org: string, liveId?: string) {
+  const c = lmsConfig(org);
+  if (!c?.mappings.length) throw unavailable();
+  try {
+    for (const m of c.mappings) parseTargets(m.targets);
+    if (liveId === undefined) return { config: "ok", connector: "unchecked" };
+    const selected = c.mappings.find((m) => m.id === liveId);
+    if (!selected) throw Error();
+    await readSnapshot(c, selected);
+    return { config: "ok", connector: "ok" };
+  } catch {
+    throw unavailable();
+  }
+}
+
 // Call only after the server has scoped scenarios to the active reviewer.
 export async function lmsImpact(
   c: Config & { token: string },
@@ -182,11 +198,23 @@ export async function lmsImpact(
       : mappings.find((x) => x.id === selected);
   if (!m) return { source: "lms", choices, report: null };
   try {
+    parseTargets(m.targets);
     const { program, people } = await readSnapshot(c, m);
-    const rows = people.size ? await read(m.scenario, c.tenant, program) : [];
+    // A smaller roster can never produce a publishable cell.
+    const rows = people.size >= minimum ? await read(m.scenario, c.tenant, program) : [];
+    const owners = new Map<string, string>();
+    const objects = new Map<string, string>();
     const paired = rows.flatMap(({ objectId, ...row }) => {
-      const person = people.get(objectId.toLowerCase());
+      const id = objectId.toLowerCase();
+      const person = people.get(id);
       if (!person) return [];
+      // Multiple attempts are valid. Ambiguous links can inflate n or mix learners.
+      if (
+        (owners.has(id) && owners.get(id) !== row.owner) ||
+        (objects.has(row.owner) && objects.get(row.owner) !== id)
+      ) throw Error();
+      owners.set(id, row.owner);
+      objects.set(row.owner, id);
       const { department, grade, job } = person;
       return [{ ...row, department, grade, job }];
     });
