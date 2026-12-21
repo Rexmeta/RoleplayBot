@@ -283,7 +283,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       if (curr === 'completed') {
         toast({
           title: '일괄 이미지 생성 완료',
-          description: `${activeJob?.generatedImages ?? 0}장의 템플릿 이미지가 생성되어 저장되었습니다.`,
+          description: `${activeJob?.generatedImages ?? 0}장의 페르소나 템플릿 이미지가 생성되어 저장되었습니다.`,
         });
       } else if (curr === 'completed_with_errors') {
         toast({
@@ -427,7 +427,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Images className="h-5 w-5 text-blue-600" />
-              페르소나 언어·지역 템플릿 이미지 일괄 생성
+              페르소나 템플릿 이미지 일괄 생성
             </DialogTitle>
             <DialogDescription>
               선택한 템플릿과 성별 기준으로 아직 생성되지 않은 기본·10종 표정 이미지만 한 번에 생성합니다.

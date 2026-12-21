@@ -1383,7 +1383,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             data-testid="button-bulk-persona-images"
           >
             <Images className="h-4 w-4 mr-1.5" />
-            템플릿 일괄 생성
+            페르소나 템플릿 일괄 생성
           </Button>
           <Dialog open={isCreateOpen || !!editingPersona} onOpenChange={(open) => {
             if (!open) closeEditor();
@@ -1658,8 +1658,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                   return (
                     <>
                       <EditorGroup
-                        title="언어·지역 이미지 템플릿"
-                        description="언어·지역별로 페르소나 기본 이미지와 10종 감정 표정 세트를 따로 관리합니다. 별도 템플릿 이미지가 없으면 기본(한국어) 이미지로 자동 폴백됩니다."
+                        title="언어·지역 페르소나 템플릿"
+                        description="언어·지역별로 페르소나 기본 이미지와 10종 감정 표정을 따로 관리합니다. 별도 템플릿 이미지가 없으면 기본(한국어) 이미지로 자동 폴백됩니다."
                       >
                         <div className="flex flex-wrap gap-2" data-testid="persona-image-template-tabs">
                           {templateTabs.map((tab) => {

@@ -134,7 +134,7 @@ export function OrganizationPersonaImageManager() {
       });
       toast({
         title: "저장 완료",
-        description: "조직의 페르소나 이미지 템플릿 설정을 저장했습니다.",
+        description: "조직별 페르소나 템플릿 설정을 저장했습니다.",
       });
     },
     onError: (error: any) => {
@@ -163,7 +163,7 @@ export function OrganizationPersonaImageManager() {
       });
       toast({
         title: "초기화 완료",
-        description: "조직 이미지 템플릿 설정을 기본값(언어별 자동 적용)으로 되돌렸습니다.",
+        description: "페르소나 템플릿 설정을 기본값(사용자 언어별 자동 적용)으로 되돌렸습니다.",
       });
     },
   });
@@ -286,10 +286,10 @@ export function OrganizationPersonaImageManager() {
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Globe2 className="h-5 w-5 text-blue-600" />
-              조직별 페르소나 이미지 템플릿 정책
+              조직별 페르소나 템플릿 설정
             </CardTitle>
             <CardDescription>
-              언어·지역 템플릿(한국어, 영어 다인종, 일본어, 중국어)을 조직 단위로 지정하고, 특정 페르소나는 원하는 이미지로 개별 교체할 수 있습니다.
+              언어·지역별 페르소나 템플릿(한국어, 영어 다인종, 일본어, 중국어)을 조직 단위로 지정하고, 특정 페르소나는 원하는 이미지로 개별 교체할 수 있습니다.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -339,7 +339,7 @@ export function OrganizationPersonaImageManager() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-700">조직 기본 이미지 템플릿</label>
+              <label className="text-sm font-medium text-slate-700">조직 기본 페르소나 템플릿</label>
               <Select
                 value={defaultTemplateKey}
                 onValueChange={setDefaultTemplateKey}
