@@ -62,7 +62,7 @@ function create() {
 }
 function expand() {
   render(<EvaluationCriteriaManager />);
-  fireEvent.click(screen.getByRole("button", { name: "세부 정보 및 관리" }));
+  fireEvent.click(screen.getByTestId("open-criteria-criteria-review"));
 }
 
 it("creates through one shared editor and retains all section values in the existing payload", async () => {

@@ -153,12 +153,12 @@ describe("ScenarioOverrideManager", () => {
     await selectAt(user, 2, "회사 B / 조직 B");
     await waitFor(() => expect(finishB).toBeDefined(), { timeout: 2000 });
     finishA!(jsonResponse({ base: {}, override: {}, effective: {}, errors: [], organizationActive: true, dimensions: [{ key: "clarity", name: "명확성", baseWeight: 1, weight: 1, normalizedPercent: 100 }] }));
-    await waitFor(() => expect(screen.getAllByRole("combobox")[4].hasAttribute("disabled")).toBe(true));
+    await waitFor(() => expect(screen.getAllByRole("combobox")[5].hasAttribute("disabled")).toBe(true));
     finishB!(jsonResponse({ base: {}, override: {}, effective: {}, errors: [], organizationActive: true, dimensions: [{ key: "empathy", name: "공감", baseWeight: 1, weight: 1, normalizedPercent: 100 }] }));
     await waitFor(() => expect(finishRubricB).toBeDefined());
     finishRubricB!(jsonResponse({ id: "b", name: "B rubric", dimensions: [{ key: "empathy", name: "공감" }] }));
-    await waitFor(() => expect(screen.getAllByRole("combobox")[4].hasAttribute("disabled")).toBe(false));
-    await user.click((await screen.findAllByRole("combobox"))[4]);
+    await waitFor(() => expect(screen.getAllByRole("combobox")[5].hasAttribute("disabled")).toBe(false));
+    await user.click((await screen.findAllByRole("combobox"))[5]);
     expect(await screen.findByRole("option", { name: "공감" })).toBeTruthy();
   });
 
@@ -371,6 +371,60 @@ describe("ScenarioOverrideManager", () => {
     expect(await screen.findByRole("button", { name: "고객 지침 삭제" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "제품 지침 삭제" })).toBeTruthy();
     expect(screen.getByText("원래 규정이 그렇습니다")).toBeTruthy();
+  });
+
+  it.each([
+    {
+      title: "환불 문의 응대",
+      terminologyKey: "환불 요청",
+      terminologyValue: "환불 문의",
+      policy: "구매 내역과 적용되는 환불 조건을 확인하기 전에는 환불 가능 여부나 금액을 확답하지 않는다.",
+      forbidden: "무조건 환불됩니다",
+      incident: "고객이 환불을 강하게 요구하면 먼저 불편에 공감하고 주문 정보와 구매 경로를 확인해 담당 절차를 안내한다.",
+    },
+    {
+      title: "일정 변경 요청 응대",
+      terminologyKey: "일정",
+      terminologyValue: "미팅 일정",
+      policy: "참석자와 담당 팀의 가능 시간을 확인하기 전에는 변경 일정을 확정하거나 약속하지 않는다.",
+      forbidden: "무조건 가능합니다",
+      incident: "고객이 촉박한 변경을 요청하면 가능한 대안을 확인할 회신 시점을 먼저 안내하고, 확정된 일정은 다시 서면으로 공유한다.",
+    },
+    {
+      title: "제품 장애 문의 응대",
+      terminologyKey: "제품",
+      terminologyValue: "서비스",
+      policy: "장애 원인이나 복구 예상 시간을 확인하기 전에는 추측하거나 복구 시점을 확답하지 않는다.",
+      forbidden: "곧 복구됩니다",
+      incident: "여러 사용자가 영향을 받는 경우 영향 범위와 발생 시각을 확인하고, 검증된 우회 방법 및 다음 상태 안내 시점을 공유한다.",
+    },
+  ])("selects and applies the $title example with its situation-specific guidance", async ({ title, terminologyKey, terminologyValue, policy, forbidden, incident }) => {
+    const { user } = setup();
+    await chooseTarget(user);
+    await screen.findByText("약속한 일정 안내");
+
+    await user.click(screen.getByRole("combobox", { name: "업무 상황 템플릿" }));
+    await user.click(await screen.findByRole("option", { name: title }));
+
+    expect(screen.getByText("약속한 일정 안내")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "업무 상황 템플릿" }).textContent).toContain(title);
+    await user.click(screen.getByRole("button", { name: "예시 적용" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(policy)).toBeTruthy();
+    expect(screen.getByText("약속한 일정 안내")).toBeTruthy();
+    expect(window.confirm).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "템플릿 적용" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.queryByText("약속한 일정 안내")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "변경 사항 저장" }).hasAttribute("disabled")).toBe(false));
+    await user.click(screen.getByRole("button", { name: "변경 사항 저장" }));
+    await waitFor(() => expect(calls.some(call => call.method === "PUT")).toBe(true));
+    const applied = calls.find(call => call.method === "PUT")!.body;
+    expect(applied.terminology[terminologyKey]).toBe(terminologyValue);
+    expect(applied.policyConstraints).toContain(policy);
+    expect(applied.forbiddenPhrases).toContain(forbidden);
+    expect(applied.customIncidents).toContain(incident);
   });
 
   it("shows the complete example before replacing the draft and saves through the normal flow", async () => {
