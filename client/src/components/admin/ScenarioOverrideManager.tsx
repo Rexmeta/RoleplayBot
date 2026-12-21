@@ -118,6 +118,46 @@ function hierarchy(org: Organization) {
 function json(value: unknown) { return JSON.stringify(value ?? {}); }
 function readError(error: unknown) { return error instanceof Error ? error.message : "요청을 완료하지 못했습니다."; }
 
+type ExampleChange = { id: string; status: "추가" | "변경" | "제거"; label: string; before?: string; after?: string };
+function exampleChanges(current: ScenarioOverrideData, template: ScenarioOverrideData): ExampleChange[] {
+  const changes: ExampleChange[] = [];
+  const compareMap = (field: string, before: Record<string, unknown>, after: Record<string, unknown>, format: (key: string, value: unknown) => string) => {
+    for (const key of Array.from(new Set([...Object.keys(before), ...Object.keys(after)]))) {
+      const hasBefore = Object.prototype.hasOwnProperty.call(before, key);
+      const hasAfter = Object.prototype.hasOwnProperty.call(after, key);
+      if (hasBefore && hasAfter && json(before[key]) === json(after[key])) continue;
+      changes.push({
+        id: `${field}:${key}`,
+        status: !hasBefore ? "추가" : !hasAfter ? "제거" : "변경",
+        label: key,
+        ...(hasBefore ? { before: format(key, before[key]) } : {}),
+        ...(hasAfter ? { after: format(key, after[key]) } : {}),
+      });
+    }
+  };
+  compareMap("terminology", current.terminology ?? {}, template.terminology ?? {}, (key, value) => `${key} → ${String(value)}`);
+  compareMap("evaluationWeights", current.evaluationWeights ?? {}, template.evaluationWeights ?? {}, (key, value) => `${labels[key] ?? key}: ${String(value)}`);
+  for (const field of arrayFields) {
+    const before = current[field.key] ?? [];
+    const after = template[field.key] ?? [];
+    const beforeCounts = new Map<string, number>();
+    const afterCounts = new Map<string, number>();
+    before.forEach(value => beforeCounts.set(value, (beforeCounts.get(value) ?? 0) + 1));
+    after.forEach(value => afterCounts.set(value, (afterCounts.get(value) ?? 0) + 1));
+    for (const value of Array.from(new Set([...before, ...after]))) {
+      const beforeCount = beforeCounts.get(value) ?? 0;
+      const afterCount = afterCounts.get(value) ?? 0;
+      for (let index = 0; index < Math.max(beforeCount - afterCount, 0); index++) {
+        changes.push({ id: `${field.key}:removed:${value}:${index}`, status: "제거", label: field.label, before: value });
+      }
+      for (let index = 0; index < Math.max(afterCount - beforeCount, 0); index++) {
+        changes.push({ id: `${field.key}:added:${value}:${index}`, status: "추가", label: field.label, after: value });
+      }
+    }
+  }
+  return changes;
+}
+
 export function ScenarioOverrideManager() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -291,6 +331,12 @@ export function ScenarioOverrideManager() {
       return response.json();
     },
   });
+  const pendingExampleChanges = pendingExampleTemplate ? exampleChanges(draft, pendingExampleTemplate.data) : [];
+  const stagedExampleInputs = [
+    termKey.trim() || termValue.trim() ? `용어 지침: ${termKey.trim() || "(원래 용어 없음)"} → ${termValue.trim() || "(지침 없음)"}` : "",
+    ...arrayFields.map(field => listInputs[field.key]?.trim() ? `${field.label}: ${listInputs[field.key].trim()}` : ""),
+    weightKey || weightValue ? `평가 가중치: ${labels[weightKey] ?? (weightKey || "(항목 없음)")}${weightValue ? ` ${weightValue}` : ""}` : "",
+  ].filter(Boolean);
 
   const choose = (nextOrg: string, nextScenario: string) => {
     if (mutationsPending) return;
@@ -335,11 +381,7 @@ export function ScenarioOverrideManager() {
   };
   const applyExampleTemplate = (template: ExampleTemplate) => {
     if (!isAdmin || !validPair || key !== initializedKey || detailQuery.isLoading || detailQuery.isError || mutationsPending || conflict) return;
-    if (!empty(draft) || inputDirty) {
-      setPendingExampleTemplate(template);
-      return;
-    }
-    replaceDraftWithExample(template);
+    setPendingExampleTemplate(template);
   };
   const replaceDraftWithExample = (template: typeof exampleTemplates[number]) => {
     setDraft(template.data);
@@ -689,45 +731,56 @@ export function ScenarioOverrideManager() {
         {pendingExampleTemplate && (
           <AlertDialogContent className="max-h-[90vh] w-full max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
             <AlertDialogHeader>
-              <AlertDialogTitle>예시 템플릿 내용을 확인하세요</AlertDialogTitle>
+              <AlertDialogTitle>현재 초안과 템플릿 차이를 확인하세요</AlertDialogTitle>
               <AlertDialogDescription>
-                {pendingExampleTemplate.title}의 전체 내용을 확인한 뒤 적용하세요. 적용하면 현재 초안과 추가 전 입력이 모두 대체됩니다.
+                {pendingExampleTemplate.title}을 적용하면 현재 초안을 템플릿 값으로 교체합니다. 취소하면 초안과 추가 전 입력을 그대로 유지합니다.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="space-y-4 text-sm">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <section className="space-y-2 rounded-md border p-3" aria-label="현재 초안">
+                  <h3 className="font-medium">현재 초안</h3>
+                  {([
+                    { title: "용어 사용 지침", values: Object.entries(draft.terminology ?? {}).map(([term, guidance]) => `${term} → ${guidance}`) },
+                    ...arrayFields.map(field => ({ title: field.label, values: [...(draft[field.key] ?? [])] })),
+                    { title: "평가 가중치", values: Object.entries(draft.evaluationWeights ?? {}).map(([keyName, value]) => `${labels[keyName] ?? keyName}: ${value}`) },
+                  ]).map(section => (
+                    <div key={section.title}>
+                      <h4 className="text-xs font-medium text-muted-foreground">{section.title}</h4>
+                      {section.values.length ? <ul className="list-disc break-words pl-5 text-xs">{section.values.map((value, index) => <li key={`${section.title}-${index}`}>{value}</li>)}</ul> : <p className="text-xs text-muted-foreground">설정 없음</p>}
+                    </div>
+                  ))}
+                </section>
+                <section className="space-y-2 rounded-md border p-3" aria-label="선택한 템플릿">
+                  <h3 className="font-medium">선택한 템플릿</h3>
+                  {([
+                    { title: "용어 사용 지침", values: Object.entries(pendingExampleTemplate.data.terminology ?? {}).map(([term, guidance]) => `${term} → ${guidance}`) },
+                    ...arrayFields.map(field => ({ title: field.label, values: [...(pendingExampleTemplate.data[field.key] ?? [])] })),
+                    { title: "평가 가중치", values: Object.entries(pendingExampleTemplate.data.evaluationWeights ?? {}).map(([keyName, value]) => `${labels[keyName] ?? keyName}: ${value}`) },
+                  ]).map(section => (
+                    <div key={section.title}>
+                      <h4 className="text-xs font-medium text-muted-foreground">{section.title}</h4>
+                      {section.values.length ? <ul className="list-disc break-words pl-5 text-xs">{section.values.map((value, index) => <li key={`${section.title}-${index}`}>{value}</li>)}</ul> : <p className="text-xs text-muted-foreground">설정 없음</p>}
+                    </div>
+                  ))}
+                </section>
+              </div>
               <section className="space-y-2">
-                <h3 className="font-medium">용어 사용 지침</h3>
-                {Object.entries(pendingExampleTemplate.data.terminology ?? {}).length ? (
-                  <ul className="list-disc space-y-1 pl-5">
-                    {Object.entries(pendingExampleTemplate.data.terminology ?? {}).map(([term, guidance]) => (
-                      <li key={term}><span className="font-medium">{term}</span> → {guidance}</li>
-                    ))}
-                  </ul>
-                ) : <p className="text-muted-foreground">설정 없음</p>}
+                <h3 className="font-medium">적용 시 달라지는 항목</h3>
+                {pendingExampleChanges.length ? <ul className="space-y-2">
+                  {pendingExampleChanges.map(change => (
+                    <li key={change.id} className="flex flex-col gap-1 rounded-md border p-2">
+                      <div className="flex items-center gap-2"><Badge variant={change.status === "제거" ? "destructive" : "secondary"}>{change.status}</Badge><span className="text-xs font-medium">{change.label}</span></div>
+                      {change.before !== undefined && <p className="break-words text-xs"><span className="text-muted-foreground">현재: </span>{change.before}</p>}
+                      {change.after !== undefined && <p className="break-words text-xs"><span className="text-muted-foreground">템플릿: </span>{change.after}</p>}
+                    </li>
+                  ))}
+                </ul> : <p className="text-xs text-muted-foreground">현재 초안과 템플릿의 값이 같습니다.</p>}
               </section>
-              {arrayFields.map(field => {
-                const values = pendingExampleTemplate.data[field.key] ?? [];
-                return (
-                  <section key={field.key} className="space-y-2">
-                    <h3 className="font-medium">{field.label}</h3>
-                    {values.length ? (
-                      <ul className="list-disc space-y-1 pl-5">
-                        {values.map((value, index) => <li key={`${index}-${value}`}>{value}</li>)}
-                      </ul>
-                    ) : <p className="text-muted-foreground">설정 없음</p>}
-                  </section>
-                );
-              })}
-              <section className="space-y-2">
-                <h3 className="font-medium">평가 가중치</h3>
-                {Object.entries(pendingExampleTemplate.data.evaluationWeights ?? {}).length ? (
-                  <ul className="list-disc space-y-1 pl-5">
-                    {Object.entries(pendingExampleTemplate.data.evaluationWeights ?? {}).map(([weightKeyName, value]) => (
-                      <li key={weightKeyName}>{labels[weightKeyName] ?? weightKeyName}: {value}</li>
-                    ))}
-                  </ul>
-                ) : <p className="text-muted-foreground">설정 없음</p>}
-              </section>
+              {!!stagedExampleInputs.length && <section className="space-y-1 rounded-md border border-destructive/50 p-3">
+                <h3 className="font-medium">적용 시 함께 제거되는 추가 전 입력</h3>
+                <ul className="list-disc break-words pl-5 text-xs">{stagedExampleInputs.map((value, index) => <li key={`${index}-${value}`}>{value}</li>)}</ul>
+              </section>}
             </div>
             <AlertDialogFooter>
               <AlertDialogCancel>취소</AlertDialogCancel>

@@ -361,13 +361,21 @@ describe("ScenarioOverrideManager", () => {
     expect(screen.getByText("기본값과 조직 설정이 합쳐진 실제 적용 결과")).toBeTruthy();
   });
 
-  it("applies an example directly when there is no draft or staged input", async () => {
+  it("compares an example with the empty draft before applying it", async () => {
     stored = null;
     const { user } = setup();
     await chooseTarget(user);
     await user.click(await screen.findByRole("button", { name: "예시 적용" }));
 
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByRole("region", { name: "현재 초안" })).toBeTruthy();
+    expect(within(dialog).getByText("현재 초안")).toBeTruthy();
+    expect(within(dialog).getByText("선택한 템플릿")).toBeTruthy();
+    expect(within(dialog).getByText("적용 시 달라지는 항목")).toBeTruthy();
+    expect(within(dialog).getAllByText("추가").length).toBeGreaterThan(0);
+    expect(within(dialog).queryAllByText("제거")).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "템플릿 적용" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await screen.findByRole("button", { name: "고객 지침 삭제" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "제품 지침 삭제" })).toBeTruthy();
     expect(screen.getByText("원래 규정이 그렇습니다")).toBeTruthy();
@@ -411,8 +419,8 @@ describe("ScenarioOverrideManager", () => {
     await user.click(screen.getByRole("button", { name: "예시 적용" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(policy)).toBeTruthy();
-    expect(screen.getByText("약속한 일정 안내")).toBeTruthy();
+    expect(within(dialog).getAllByText(policy).length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole("region", { name: "현재 초안" }).textContent).toContain("약속한 일정 안내");
     expect(window.confirm).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "템플릿 적용" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -438,15 +446,25 @@ describe("ScenarioOverrideManager", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText((_, element) => element?.tagName === "LI" && element.textContent === "고객 → 고객사 담당자")).toBeTruthy();
     expect(within(dialog).getByText((_, element) => element?.tagName === "LI" && element.textContent === "제품 → 솔루션")).toBeTruthy();
-    expect(within(dialog).getByText("정책 제약")).toBeTruthy();
-    expect(within(dialog).getByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.")).toBeTruthy();
-    expect(within(dialog).getByText("금지 표현")).toBeTruthy();
-    expect(within(dialog).getByText("원래 규정이 그렇습니다")).toBeTruthy();
-    expect(within(dialog).getByText("저희 쪽 잘못은 아닙니다")).toBeTruthy();
-    expect(within(dialog).getByText("추가 상황 지침")).toBeTruthy();
-    expect(within(dialog).getByText("상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.")).toBeTruthy();
-    expect(within(dialog).getByText("평가 가중치")).toBeTruthy();
+    expect(within(dialog).getAllByText("정책 제약").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("금지 표현").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("원래 규정이 그렇습니다").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("저희 쪽 잘못은 아닙니다").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("추가 상황 지침").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("평가 가중치").length).toBeGreaterThan(0);
     expect(within(dialog).getByText("설정 없음")).toBeTruthy();
+    expect(within(dialog).getByRole("region", { name: "현재 초안" })).toBeTruthy();
+    expect(within(dialog).getByRole("region", { name: "선택한 템플릿" })).toBeTruthy();
+    expect(within(dialog).getByText("적용 시 달라지는 항목")).toBeTruthy();
+    expect(within(dialog).getAllByText("변경").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("제거").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("추가").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText("고객 → 고객님").length).toBeGreaterThan(0);
+    expect(within(dialog).getByText((_, element) => element?.textContent === "현재: 약속한 일정 안내")).toBeTruthy();
+    expect(within(dialog).getByText(/함께 제거되는 추가 전 입력/)).toBeTruthy();
+    expect(within(dialog).getByText("정책 제약: 추가 전 정책")).toBeTruthy();
     expect((screen.getByLabelText("원래 용어") as HTMLInputElement).value).toBe("아직 추가하지 않은 용어");
     expect(window.confirm).not.toHaveBeenCalled();
 
