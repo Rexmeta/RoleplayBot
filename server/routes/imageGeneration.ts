@@ -10,7 +10,15 @@ import { transformToSignedUrl } from '../services/gcsStorage';
 import { asyncHandler, createHttpError } from './routerHelpers';
 import { escapeHtml, assertSafePathSegment, assertSafeJoinedPath } from '../utils/htmlEscape';
 import { getModelForFeature } from '../services/aiServiceFactory';
-import { normalizeTemplateKey, resolveTemplatePromptHint } from '../../shared/personaImageTemplates';
+import {
+  normalizeTemplateKey,
+  resolveTemplatePromptHint,
+  bulkPersonaTemplatePlanRequestSchema,
+  bulkPersonaTemplateStartRequestSchema,
+} from '../../shared/personaImageTemplates';
+import { isAuthenticated } from '../auth';
+import { isOperatorOrAdmin } from '../middleware/authMiddleware';
+import { BulkPersonaImageJobManager, createDefaultBulkDeps } from '../services/bulkPersonaImageJob';
 
 const IMAGE_CONFIG = {
   scenario: {
@@ -961,7 +969,13 @@ router.post('/generate-persona-expressions', asyncHandler(async (req, res) => {
         trackImageUsage({
           model: imageModel,
           provider: 'gemini',
-          metadata: { type: 'persona-expression', personaId, emotion: emotion.english, gender }
+          metadata: {
+            type: 'persona-expression',
+            personaId,
+            emotion: emotion.english,
+            gender,
+            templateKey: normalizedTemplate || 'default',
+          }
         });
 
         console.log(`  ✅ ${emotion.korean} 이미지 생성 완료`);
@@ -1346,5 +1360,121 @@ router.post('/optimize-existing-images', asyncHandler(async (req, res) => {
   });
 }));
 
-export { saveImageToLocal, savePersonaImageToLocal, getThumbnailPath, generateImagePrompt };
+const bulkPersonaImageJobManager = new BulkPersonaImageJobManager(
+  createDefaultBulkDeps({
+    buildBasePrompt: generatePersonaImagePrompt,
+    buildExpressionPrompt: generateExpressionImagePrompt,
+  }),
+);
+
+router.post(
+  '/bulk-persona-templates/plan',
+  isAuthenticated,
+  isOperatorOrAdmin,
+  asyncHandler(async (req, res) => {
+    const parsed = bulkPersonaTemplatePlanRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw createHttpError(400, parsed.error.issues[0]?.message || '유효하지 않은 요청입니다.');
+    }
+
+    const plan = await bulkPersonaImageJobManager.buildPlan({
+      templateKey: parsed.data.templateKey,
+      gender: parsed.data.gender,
+      targets: parsed.data.targets,
+    });
+
+    res.json({
+      success: true,
+      plan,
+      activeJobId: bulkPersonaImageJobManager.getRunningJob()?.id ?? null,
+    });
+  }),
+);
+
+router.post(
+  '/bulk-persona-templates/start',
+  isAuthenticated,
+  isOperatorOrAdmin,
+  asyncHandler(async (req: any, res) => {
+    const parsed = bulkPersonaTemplateStartRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw createHttpError(400, parsed.error.issues[0]?.message || '유료 AI 이미지 생성 전 확인이 필요합니다.');
+    }
+
+    const result = await bulkPersonaImageJobManager.startJob({
+      templateKey: parsed.data.templateKey,
+      gender: parsed.data.gender,
+      targets: parsed.data.targets,
+      userId: req.user?.id,
+    });
+
+    if (result.alreadyRunningJobId) {
+      return res.status(409).json({
+        success: false,
+        error: '이미 진행 중인 일괄 생성 작업이 있습니다.',
+        activeJobId: result.alreadyRunningJobId,
+      });
+    }
+
+    if (!result.job) {
+      return res.json({
+        success: true,
+        nothingToGenerate: true,
+        plan: result.plan,
+      });
+    }
+
+    res.status(202).json({
+      success: true,
+      jobId: result.job.id,
+      job: result.job,
+    });
+  }),
+);
+
+router.get(
+  '/bulk-persona-templates/active',
+  isAuthenticated,
+  isOperatorOrAdmin,
+  asyncHandler(async (_req, res) => {
+    const job = bulkPersonaImageJobManager.getLatestJob();
+    res.json({ success: true, job });
+  }),
+);
+
+router.get(
+  '/bulk-persona-templates/:jobId',
+  isAuthenticated,
+  isOperatorOrAdmin,
+  asyncHandler(async (req, res) => {
+    const job = bulkPersonaImageJobManager.getJob(req.params.jobId);
+    if (!job) {
+      throw createHttpError(404, '일괄 생성 작업을 찾을 수 없습니다.');
+    }
+    res.json({ success: true, job });
+  }),
+);
+
+router.post(
+  '/bulk-persona-templates/:jobId/cancel',
+  isAuthenticated,
+  isOperatorOrAdmin,
+  asyncHandler(async (req, res) => {
+    const job = bulkPersonaImageJobManager.cancelJob(req.params.jobId);
+    if (!job) {
+      throw createHttpError(404, '일괄 생성 작업을 찾을 수 없습니다.');
+    }
+    res.json({ success: true, job });
+  }),
+);
+
+export {
+  saveImageToLocal,
+  savePersonaImageToLocal,
+  getThumbnailPath,
+  generateImagePrompt,
+  generatePersonaImagePrompt,
+  generateExpressionImagePrompt,
+  bulkPersonaImageJobManager,
+};
 export default router;

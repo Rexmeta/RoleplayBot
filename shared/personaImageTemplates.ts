@@ -482,3 +482,237 @@ export function countVariantExpressions(
   const { expressions } = extractGenderExpressionsEn(variant, gender);
   return PERSONA_EMOTION_EN_KEYS.filter((k) => Boolean(expressions[k])).length;
 }
+
+// ---------------------------------------------------------------------------
+// Bulk Persona Template Image Generation Helpers
+// ---------------------------------------------------------------------------
+
+export const BULK_IMAGE_TEMPLATE_KEYS = ["en", "ja", "zh"] as const;
+export type BulkImageTemplateKey = (typeof BULK_IMAGE_TEMPLATE_KEYS)[number];
+
+export const NON_NEUTRAL_PERSONA_EMOTIONS_KO: readonly string[] = PERSONA_EMOTION_KO_KEYS.filter(
+  (k) => k !== "중립",
+);
+
+export const PERSONA_BULK_GENDER_OPTIONS = ["male", "female", "both"] as const;
+export type PersonaBulkGenderOption = (typeof PERSONA_BULK_GENDER_OPTIONS)[number];
+
+/** Published Gemini 2.5 Flash Image per-image estimate (USD) */
+export const ESTIMATED_IMAGE_COST_USD = 0.039;
+
+export function expandBulkGenderOption(option: PersonaBulkGenderOption): Array<"male" | "female"> {
+  if (option === "both") return ["male", "female"];
+  return [option];
+}
+
+export function estimateBulkImageCostUsd(
+  imageCount: number,
+  unitCostUsd: number = ESTIMATED_IMAGE_COST_USD,
+): number {
+  if (!Number.isFinite(imageCount) || imageCount <= 0) return 0;
+  return Math.round(imageCount * unitCostUsd * 10000) / 10000;
+}
+
+export interface BulkPersonaTarget {
+  personaId: string;
+  gender: "male" | "female";
+}
+
+export interface PersonaTemplateMissingItem {
+  key: string;
+  personaId: string;
+  mbti: string;
+  gender: "male" | "female";
+  templateKey: BulkImageTemplateKey;
+  hasBase: boolean;
+  missingEmotionsKo: string[];
+  existingCount: number;
+  missingImageCount: number;
+  isComplete: boolean;
+  diversityPresetLabelKo?: string;
+}
+
+export interface BulkPersonaTemplatePlan {
+  templateKey: BulkImageTemplateKey;
+  genderOption: PersonaBulkGenderOption;
+  totalPersonaGenderPairs: number;
+  alreadyCompleteCount: number;
+  pendingItems: PersonaTemplateMissingItem[];
+  totalImagesToGenerate: number;
+  estimatedCostPerImageUsd: number;
+  totalEstimatedCostUsd: number;
+}
+
+export interface PersonaForBulkPlan {
+  id: string;
+  mbti?: string | null;
+  images?: PersonaImagesConfig | null;
+}
+
+/**
+ * Inspects a single persona + template + gender and returns what base/expression
+ * images are still missing out of the 10 standard slots.
+ */
+export function inspectPersonaTemplateMissing(params: {
+  personaId: string;
+  mbti?: string | null;
+  images?: PersonaImagesConfig | null;
+  templateKey: BulkImageTemplateKey;
+  gender: "male" | "female";
+}): PersonaTemplateMissingItem {
+  const variant = params.images?.variants?.[params.templateKey];
+  const { expressions } = extractGenderExpressionsEn(variant, params.gender);
+  const hasBase = Boolean(expressions.neutral);
+  const missingEmotionsKo = NON_NEUTRAL_PERSONA_EMOTIONS_KO.filter(
+    (ko) => !expressions[PERSONA_EMOTION_KO_TO_EN[ko]],
+  );
+  const existingCount = PERSONA_EMOTION_EN_KEYS.filter((en) => Boolean(expressions[en])).length;
+  const missingImageCount = (hasBase ? 0 : 1) + missingEmotionsKo.length;
+  const meta = getBuiltinTemplateMeta(params.templateKey);
+  const diversityPresetLabelKo = meta?.diverseEthnicities
+    ? getDeterministicDiversityPreset(params.personaId, params.gender).labelKo
+    : undefined;
+
+  return {
+    key: `${params.personaId}:${params.gender}`,
+    personaId: params.personaId,
+    mbti: (params.mbti || params.personaId).toUpperCase(),
+    gender: params.gender,
+    templateKey: params.templateKey,
+    hasBase,
+    missingEmotionsKo,
+    existingCount,
+    missingImageCount,
+    isComplete: missingImageCount === 0,
+    diversityPresetLabelKo,
+  };
+}
+
+/**
+ * Builds an ungenerated-only bulk image generation plan across personas.
+ * If `targets` is provided (e.g. when retrying failed items), only those persona+gender pairs are considered.
+ */
+export function buildBulkTemplatePlan(params: {
+  personas: readonly PersonaForBulkPlan[];
+  templateKey: BulkImageTemplateKey;
+  genderOption: PersonaBulkGenderOption;
+  targets?: readonly BulkPersonaTarget[] | null;
+  unitCostUsd?: number;
+}): BulkPersonaTemplatePlan {
+  const genders = expandBulkGenderOption(params.genderOption);
+  const targetSet = params.targets && params.targets.length > 0
+    ? new Set(params.targets.map((t) => `${t.personaId}:${t.gender}`))
+    : null;
+  const unitCostUsd = params.unitCostUsd ?? ESTIMATED_IMAGE_COST_USD;
+
+  let totalPersonaGenderPairs = 0;
+  let alreadyCompleteCount = 0;
+  const pendingItems: PersonaTemplateMissingItem[] = [];
+
+  for (const persona of params.personas) {
+    if (!persona?.id) continue;
+    for (const gender of genders) {
+      const pairKey = `${persona.id}:${gender}`;
+      if (targetSet && !targetSet.has(pairKey)) continue;
+      totalPersonaGenderPairs += 1;
+
+      const item = inspectPersonaTemplateMissing({
+        personaId: persona.id,
+        mbti: persona.mbti,
+        images: persona.images,
+        templateKey: params.templateKey,
+        gender,
+      });
+
+      if (item.isComplete) {
+        alreadyCompleteCount += 1;
+      } else {
+        pendingItems.push(item);
+      }
+    }
+  }
+
+  const totalImagesToGenerate = pendingItems.reduce((sum, item) => sum + item.missingImageCount, 0);
+
+  return {
+    templateKey: params.templateKey,
+    genderOption: params.genderOption,
+    totalPersonaGenderPairs,
+    alreadyCompleteCount,
+    pendingItems,
+    totalImagesToGenerate,
+    estimatedCostPerImageUsd: unitCostUsd,
+    totalEstimatedCostUsd: estimateBulkImageCostUsd(totalImagesToGenerate, unitCostUsd),
+  };
+}
+
+/**
+ * Immutably merges generated base/expression storage paths into `images.variants[templateKey][gender]`
+ * without modifying other genders, other templates, or default baseline images.
+ */
+export function mergePersonaVariantImages(
+  existingImages: PersonaImagesConfig | null | undefined,
+  templateKey: string,
+  gender: "male" | "female",
+  updates: {
+    base?: string;
+    expressions?: Record<string, string>;
+    appearanceHint?: string;
+  },
+): PersonaImagesConfig {
+  const baseConfig: PersonaImagesConfig = existingImages ? { ...existingImages } : {};
+  const existingVariants = baseConfig.variants ? { ...baseConfig.variants } : {};
+  const currentVariant: PersonaImageVariant = existingVariants[templateKey]
+    ? { ...existingVariants[templateKey] }
+    : {};
+  const currentGenderExpressions: Record<string, string> = {
+    ...(currentVariant[gender]?.expressions ?? {}),
+  };
+
+  if (updates.base) {
+    currentGenderExpressions["중립"] = updates.base;
+  }
+  if (updates.expressions) {
+    for (const [emotionKey, storagePath] of Object.entries(updates.expressions)) {
+      if (storagePath) {
+        currentGenderExpressions[emotionKey] = storagePath;
+      }
+    }
+  }
+
+  const nextVariant: PersonaImageVariant = {
+    ...currentVariant,
+    ...(updates.base ? { base: updates.base } : {}),
+    ...(updates.appearanceHint && !currentVariant.appearanceHint
+      ? { appearanceHint: updates.appearanceHint }
+      : {}),
+    [gender]: {
+      expressions: currentGenderExpressions,
+    },
+  };
+
+  return {
+    ...baseConfig,
+    variants: {
+      ...existingVariants,
+      [templateKey]: nextVariant,
+    },
+  };
+}
+
+export const bulkPersonaTargetSchema = z.object({
+  personaId: z.string().trim().min(1).max(128),
+  gender: z.enum(["male", "female"]),
+});
+
+export const bulkPersonaTemplatePlanRequestSchema = z.object({
+  templateKey: z.enum(BULK_IMAGE_TEMPLATE_KEYS),
+  gender: z.enum(PERSONA_BULK_GENDER_OPTIONS),
+  targets: z.array(bulkPersonaTargetSchema).max(128).optional(),
+});
+
+export const bulkPersonaTemplateStartRequestSchema = bulkPersonaTemplatePlanRequestSchema.extend({
+  confirmed: z.literal(true, {
+    message: "유료 AI 이미지 생성 전 확인이 필요합니다.",
+  }),
+});

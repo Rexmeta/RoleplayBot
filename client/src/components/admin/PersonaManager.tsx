@@ -12,8 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { MoreVertical, RefreshCw, Languages, Download, Upload, Wand2, Eye } from 'lucide-react';
+import { MoreVertical, RefreshCw, Languages, Download, Upload, Wand2, Eye, Images } from 'lucide-react';
 import { PersonaEditor, PersonaEditorRegion } from './personaEditor/PersonaEditor';
+import { BulkPersonaImageDialog } from './BulkPersonaImageDialog';
 import { AiGenerateButton, EditorGroup, Field, FieldGrid, ToggleRow } from './contentEditor/EditorPrimitives';
 import { AdminListFilterBar } from './contentEditor';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -416,6 +417,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
   const [deletingPersona, setDeletingPersona] = useState<MBTIPersona | null>(null);
   const [translatingPersona, setTranslatingPersona] = useState<MBTIPersona | null>(null);
   const [viewingPersonaDetails, setViewingPersonaDetails] = useState<MBTIPersona | null>(null);
+  const [isBulkImageOpen, setIsBulkImageOpen] = useState(false);
   
   // 이미지 생성 상태
   const [isGeneratingBase, setIsGeneratingBase] = useState(false);
@@ -1373,17 +1375,27 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
           <p className="text-slate-600 mt-1">{t('admin.personaManager.description')}</p>
         </div>
         
-        <Dialog open={isCreateOpen || !!editingPersona} onOpenChange={(open) => {
-          if (!open) closeEditor();
-        }}>
+        <div className="flex items-center gap-2">
           <Button
             type="button"
-            onClick={openCreate}
-            className="bg-corporate-600 hover:bg-corporate-700"
-            data-testid="button-create-persona"
+            variant="outline"
+            onClick={() => setIsBulkImageOpen(true)}
+            data-testid="button-bulk-persona-images"
           >
-            {t('admin.personaManager.createPersona')}
+            <Images className="h-4 w-4 mr-1.5" />
+            템플릿 일괄 생성
           </Button>
+          <Dialog open={isCreateOpen || !!editingPersona} onOpenChange={(open) => {
+            if (!open) closeEditor();
+          }}>
+            <Button
+              type="button"
+              onClick={openCreate}
+              className="bg-corporate-600 hover:bg-corporate-700"
+              data-testid="button-create-persona"
+            >
+              {t('admin.personaManager.createPersona')}
+            </Button>
           {(isCreateOpen || !!editingPersona) && (
             <PersonaEditor
               key={editorSession}
@@ -2189,7 +2201,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               </PersonaEditorRegion>
             </PersonaEditor>
           )}
-        </Dialog>
+          </Dialog>
+        </div>
       </div>
 
       <AdminListFilterBar
@@ -2556,6 +2569,11 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
           </Button>
         </div>
       )}
+
+      <BulkPersonaImageDialog
+        open={isBulkImageOpen}
+        onOpenChange={setIsBulkImageOpen}
+      />
 
       <PersonaDetailsDialog
         persona={viewingPersonaDetails}
