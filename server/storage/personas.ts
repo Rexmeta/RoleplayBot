@@ -1,4 +1,15 @@
-import { type UserPersona, type InsertUserPersona, type PersonaUserScene, type InsertPersonaUserScene, userPersonas, userPersonaLikes, personaUserScenes } from "@shared/schema";
+import {
+  type UserPersona,
+  type InsertUserPersona,
+  type PersonaUserScene,
+  type InsertPersonaUserScene,
+  type OrganizationPersonaImageSettings,
+  type InsertOrganizationPersonaImageSettings,
+  userPersonas,
+  userPersonaLikes,
+  personaUserScenes,
+  organizationPersonaImageSettings,
+} from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, sql } from "drizzle-orm";
 
@@ -21,6 +32,14 @@ export interface IPersonasStorage {
   updatePersonaUserScene(id: string, creatorId: string, data: Partial<InsertPersonaUserScene>): Promise<PersonaUserScene>;
   deletePersonaUserScene(id: string, creatorId: string): Promise<void>;
   incrementPersonaUserSceneUseCount(id: string): Promise<void>;
+
+  getOrganizationPersonaImageSettings(organizationId: string): Promise<OrganizationPersonaImageSettings | undefined>;
+  getAllOrganizationPersonaImageSettings(): Promise<OrganizationPersonaImageSettings[]>;
+  upsertOrganizationPersonaImageSettings(
+    organizationId: string,
+    data: Omit<InsertOrganizationPersonaImageSettings, "organizationId">,
+  ): Promise<OrganizationPersonaImageSettings>;
+  deleteOrganizationPersonaImageSettings(organizationId: string): Promise<void>;
 }
 
 type Constructor<T = {}> = new (...args: any[]) => T;
@@ -139,10 +158,61 @@ export function PersonasMixin<TBase extends Constructor>(Base: TBase) {
     async incrementPersonaUserSceneUseCount(id: string): Promise<void> {
       await db.update(personaUserScenes).set({ useCount: sql`use_count + 1` }).where(eq(personaUserScenes.id, id));
     }
+
+    async getOrganizationPersonaImageSettings(organizationId: string): Promise<OrganizationPersonaImageSettings | undefined> {
+      const [row] = await db
+        .select()
+        .from(organizationPersonaImageSettings)
+        .where(eq(organizationPersonaImageSettings.organizationId, organizationId));
+      return row;
+    }
+
+    async getAllOrganizationPersonaImageSettings(): Promise<OrganizationPersonaImageSettings[]> {
+      return await db
+        .select()
+        .from(organizationPersonaImageSettings)
+        .orderBy(desc(organizationPersonaImageSettings.updatedAt));
+    }
+
+    async upsertOrganizationPersonaImageSettings(
+      organizationId: string,
+      data: Omit<InsertOrganizationPersonaImageSettings, "organizationId">,
+    ): Promise<OrganizationPersonaImageSettings> {
+      const now = new Date();
+      const [row] = await db
+        .insert(organizationPersonaImageSettings)
+        .values({
+          organizationId,
+          defaultTemplateKey: data.defaultTemplateKey ?? null,
+          languageTemplateMap: data.languageTemplateMap ?? {},
+          personaOverrides: data.personaOverrides ?? {},
+          updatedBy: data.updatedBy ?? null,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [organizationPersonaImageSettings.organizationId],
+          set: {
+            defaultTemplateKey: data.defaultTemplateKey ?? null,
+            languageTemplateMap: data.languageTemplateMap ?? {},
+            personaOverrides: data.personaOverrides ?? {},
+            updatedBy: data.updatedBy ?? null,
+            updatedAt: now,
+          },
+        })
+        .returning();
+      return row;
+    }
+
+    async deleteOrganizationPersonaImageSettings(organizationId: string): Promise<void> {
+      await db
+        .delete(organizationPersonaImageSettings)
+        .where(eq(organizationPersonaImageSettings.organizationId, organizationId));
+    }
   };
 }
 
 export class MemPersonasStorage implements IPersonasStorage {
+  private orgImageSettings = new Map<string, OrganizationPersonaImageSettings>();
   async createUserPersona(_: InsertUserPersona): Promise<UserPersona> { throw new Error("Not implemented"); }
   async getUserPersonaById(_: string): Promise<UserPersona | undefined> { return undefined; }
   async getUserPersonasByCreator(_: string, __?: boolean): Promise<UserPersona[]> { return []; }
@@ -160,4 +230,32 @@ export class MemPersonasStorage implements IPersonasStorage {
   async updatePersonaUserScene(_: string, __: string, ___: Partial<InsertPersonaUserScene>): Promise<PersonaUserScene> { throw new Error("Not implemented"); }
   async deletePersonaUserScene(_: string, __: string): Promise<void> {}
   async incrementPersonaUserSceneUseCount(_: string): Promise<void> {}
+  async getOrganizationPersonaImageSettings(organizationId: string): Promise<OrganizationPersonaImageSettings | undefined> {
+    return this.orgImageSettings.get(organizationId);
+  }
+  async getAllOrganizationPersonaImageSettings(): Promise<OrganizationPersonaImageSettings[]> {
+    return Array.from(this.orgImageSettings.values());
+  }
+  async upsertOrganizationPersonaImageSettings(
+    organizationId: string,
+    data: Omit<InsertOrganizationPersonaImageSettings, "organizationId">,
+  ): Promise<OrganizationPersonaImageSettings> {
+    const existing = this.orgImageSettings.get(organizationId);
+    const now = new Date();
+    const record: OrganizationPersonaImageSettings = {
+      id: existing?.id ?? `org-img-${organizationId}`,
+      organizationId,
+      defaultTemplateKey: data.defaultTemplateKey ?? null,
+      languageTemplateMap: data.languageTemplateMap ?? {},
+      personaOverrides: data.personaOverrides ?? {},
+      updatedBy: data.updatedBy ?? null,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    this.orgImageSettings.set(organizationId, record);
+    return record;
+  }
+  async deleteOrganizationPersonaImageSettings(organizationId: string): Promise<void> {
+    this.orgImageSettings.delete(organizationId);
+  }
 }

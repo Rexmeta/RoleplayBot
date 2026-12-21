@@ -156,6 +156,20 @@ it('keeps persona cards compact and shows full details in the details dialog', a
   expect(screen.getByText('차분하고 명확한 어조')).toBeTruthy();
 });
 
+it('switches language/region image templates in the persona editor and edits diversity hints', async () => {
+  await openEditor();
+  const navButtons = Array.from(document.querySelectorAll('.scenario-editor-nav button'));
+  const imagesNav = navButtons.find((btn) => btn.textContent?.includes('이미지'));
+  if (imagesNav) fireEvent.click(imagesNav);
+
+  const enTab = await screen.findByTestId('button-image-template-en');
+  fireEvent.click(enTab);
+
+  const hintInput = await screen.findByTestId('input-images-appearance-hint') as HTMLInputElement;
+  fireEvent.change(hintInput, { target: { value: 'Black senior executive in New York' } });
+  expect(hintInput.value).toBe('Black senior executive in New York');
+});
+
 it('creates a persona using the same editor shell and the existing create endpoint', async () => {
   render(<PersonaManager />);
   fireEvent.click(screen.getByTestId('button-create-persona'));

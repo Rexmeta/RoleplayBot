@@ -5,6 +5,7 @@ import { ledgerRolloutEnabled, enrollNewWebRun } from "../services/conversationL
 import { usesLedger } from "../services/conversationLedger/transcript";
 import { ledgerRuntimeBinding } from "../services/conversationLedger/transcript";
 import { learnerPersona, learnerScenario, learnerRun } from '../services/learnerProjection';
+import { resolvePersonaForRuntime, resolveScenarioPersonasForRuntime } from '../services/personaImageResolver';
 import { isConversationLanguage, resolveConversationLanguage } from "../../shared/conversationLanguage";
 import { conversationActor } from "../../shared/conversationActor";
 import { beginLedgerTextTurn } from "../services/conversationLedger/textTurn";
@@ -323,6 +324,28 @@ export default function createConversationsRouter(isAuthenticated: any) {
       });
     }
 
+    const runtimeOrgId = (scenarioRun.scenarioSnapshot as any)?._organizationOverride?.organizationId
+      ?? user?.organizationId
+      ?? user?.assignedOrganizationId
+      ?? null;
+    const resolvedPersonaIndex = Array.isArray(scenarioObj.personas)
+      ? scenarioObj.personas.indexOf(scenarioPersona)
+      : 0;
+    const resolvedScenarioObj = await resolveScenarioPersonasForRuntime(scenarioObj, {
+      language: startLanguage,
+      organizationId: runtimeOrgId,
+    });
+    const resolvedPersonaSnapshot =
+      (Array.isArray(resolvedScenarioObj.personas) && resolvedPersonaIndex >= 0
+        ? resolvedScenarioObj.personas[resolvedPersonaIndex]
+        : null)
+      ?? (await resolvePersonaForRuntime(scenarioPersona, {
+        language: startLanguage,
+        organizationId: runtimeOrgId,
+      }));
+    scenarioObj = resolvedScenarioObj;
+    scenarioPersona = resolvedPersonaSnapshot;
+
     const personaRun = await storage.createPersonaRun({
       language: startLanguage,
       scenarioRunId: scenarioRun.id,
@@ -334,7 +357,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       mode: validatedData.mode,
       difficulty: validatedData.difficulty || 4,
       status: 'active',
-    }, scenarioObj.personas.indexOf(scenarioPersona));
+    }, resolvedPersonaIndex >= 0 ? resolvedPersonaIndex : 0);
     if (ledgerRolloutEnabled()) {
       const bound = await enrollNewWebRun(personaRun.id, personaId, scenarioObj, scenarioPersona,
         (scenarioRun as any).evaluationHarnessSnapshot ?? scenarioObj.evaluationHarness,

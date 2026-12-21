@@ -1240,6 +1240,26 @@ export async function runMigrations(): Promise<void> {
         console.warn('⚠️ Failed to create scenario_overrides table:', err);
       }
 
+      // organization_persona_image_settings table
+      try {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS "organization_persona_image_settings" (
+            "id" varchar PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+            "organization_id" varchar NOT NULL REFERENCES "organizations"("id") ON DELETE cascade,
+            "default_template_key" varchar(32),
+            "language_template_map" jsonb NOT NULL DEFAULT '{}'::jsonb,
+            "persona_overrides" jsonb NOT NULL DEFAULT '{}'::jsonb,
+            "updated_by" varchar REFERENCES "users"("id"),
+            "created_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            "updated_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS "uniq_org_persona_image_settings_org_id" ON "organization_persona_image_settings"("organization_id");
+        `);
+        console.log('✅ organization_persona_image_settings table created/verified');
+      } catch (err) {
+        console.warn('⚠️ Failed to create organization_persona_image_settings table:', err);
+      }
+
       // scenario_runs version columns
       try {
         await client.query(`

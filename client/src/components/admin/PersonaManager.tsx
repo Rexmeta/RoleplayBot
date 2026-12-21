@@ -23,6 +23,13 @@ import { PersonaAvatarSettings, type PersonaAvatarMode, type PersonaLiveAvatar }
 import { toMediaUrl } from '@/lib/mediaUrl';
 import { useAuth } from '@/hooks/useAuth';
 import { personaLiveAvatarSchema } from '@shared/avatar/personaAvatar';
+import {
+  BUILTIN_PERSONA_IMAGE_TEMPLATES,
+  ENGLISH_DIVERSITY_PRESETS,
+  countVariantExpressions,
+  getDeterministicDiversityPreset,
+  type PersonaImageVariant,
+} from '@shared/personaImageTemplates';
 import type { PersonaSeedDraft } from '@shared/avatar/personaSeedLive';
 
 /**
@@ -206,6 +213,7 @@ interface MBTIPersona {
       실망: string;
       당혹: string;
     };
+    variants?: Record<string, PersonaImageVariant>;
   };
   /**
    * Avatar video clips, keyed gender → `${behavior}_${emotion}` slot
@@ -307,6 +315,7 @@ interface MBTIPersonaFormData {
       실망: string;
       당혹: string;
     };
+    variants?: Record<string, PersonaImageVariant>;
   };
   freeChatAvailable: boolean;
   freeChatDescription: string;
@@ -349,7 +358,7 @@ function emptyPersonaForm(): MBTIPersonaFormData {
     freeChatAvailable: false, freeChatDescription: '',
     storeListed: false, storePriceUsd: null, storePackId: null,
     avatarMode: 'image', liveAvatar: null, liveAvatarSeed: null,
-    images: { base: '', style: '', male: { expressions: emptyExpressions() }, female: { expressions: emptyExpressions() } },
+    images: { base: '', style: '', male: { expressions: emptyExpressions() }, female: { expressions: emptyExpressions() }, variants: {} },
     videos: { enabled: false, avatarId: '', clips: { male: {}, female: {} } },
   };
 }
@@ -422,6 +431,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
   
   // 개별 표정 이미지 생성 상태
   const [generatingSingleEmotion, setGeneratingSingleEmotion] = useState<string | null>(null);
+  // 현재 편집 중인 언어·지역 이미지 템플릿 ('default' = 기본/한국어 레거시, 'ko' | 'en' | 'ja' | 'zh')
+  const [activeImageTemplate, setActiveImageTemplate] = useState<'default' | 'ko' | 'en' | 'ja' | 'zh'>('default');
   
   // 비디오 아바타 생성 상태 (여러 클립을 동시에 추적)
   const [generatingVideoClip, setGeneratingVideoClip] = useState<Set<string>>(new Set());
@@ -690,16 +701,62 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     }
   });
 
+  // 현재 선택된 언어·지역 이미지 템플릿의 버킷 조회/갱신 헬퍼
+  const getActiveImageBucket = (
+    images: MBTIPersonaFormData['images'] | undefined,
+    templateKey: 'default' | 'ko' | 'en' | 'ja' | 'zh' = activeImageTemplate,
+  ): PersonaImageVariant => {
+    if (!images) return {};
+    if (templateKey === 'default') return images;
+    return images.variants?.[templateKey] ?? {};
+  };
+
+  const updateActiveImageBucket = (
+    prev: MBTIPersonaFormData,
+    updater: (bucket: PersonaImageVariant) => PersonaImageVariant,
+    templateKey: 'default' | 'ko' | 'en' | 'ja' | 'zh' = activeImageTemplate,
+  ): MBTIPersonaFormData => {
+    if (templateKey === 'default') {
+      const nextBucket = updater(prev.images);
+      return {
+        ...prev,
+        images: {
+          ...prev.images,
+          base: nextBucket.base ?? prev.images.base,
+          style: nextBucket.style ?? prev.images.style,
+          male: (nextBucket.male ?? prev.images.male) as any,
+          female: (nextBucket.female ?? prev.images.female) as any,
+        },
+      };
+    }
+    const existingVariants = prev.images.variants ?? {};
+    const currentVariant = existingVariants[templateKey] ?? {};
+    const nextVariant = updater(currentVariant);
+    return {
+      ...prev,
+      images: {
+        ...prev.images,
+        variants: {
+          ...existingVariants,
+          [templateKey]: nextVariant,
+        },
+      },
+    };
+  };
+
   // 기본 이미지 생성 함수 (실제 생성)
   const generateBaseImage = async () => {
     setIsGeneratingBase(true);
     try {
+      const activeBucket = getActiveImageBucket(formData.images);
       const response = await apiRequest("POST", "/api/image/generate-persona-base", {
         personaId: formData.id,
         mbti: formData.mbti,
         gender: formData.gender,
         personalityTraits: formData.personality_traits,
-        imageStyle: formData.images.style
+        imageStyle: activeBucket.style || formData.images.style,
+        templateKey: activeImageTemplate === 'default' ? undefined : activeImageTemplate,
+        appearanceHint: activeBucket.appearanceHint || undefined,
       });
 
       const result = await response.json();
@@ -708,24 +765,26 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         const storagePath = result.storagePath || result.imageUrl;
         const currentGender = formData.gender;
         
-        const updatedFormData = { ...formData };
-        const updatedImages = { ...updatedFormData.images };
-        const maleExpressions = { ...((updatedImages.male?.expressions as Record<string, string>) || {}) };
-        const femaleExpressions = { ...((updatedImages.female?.expressions as Record<string, string>) || {}) };
-        
-        if (currentGender === 'male') {
-          maleExpressions['중립'] = storagePath;
-          updatedImages.male = { expressions: maleExpressions as any };
-        } else {
-          femaleExpressions['중립'] = storagePath;
-          updatedImages.female = { expressions: femaleExpressions as any };
-        }
-        updatedImages.base = storagePath;
-        updatedFormData.images = updatedImages as any;
+        const updatedFormData = updateActiveImageBucket(formData, (bucket) => {
+          const maleExpressions = { ...(bucket.male?.expressions || {}) };
+          const femaleExpressions = { ...(bucket.female?.expressions || {}) };
+          if (currentGender === 'male') {
+            maleExpressions['중립'] = storagePath;
+          } else {
+            femaleExpressions['중립'] = storagePath;
+          }
+          return {
+            ...bucket,
+            base: storagePath,
+            male: { expressions: maleExpressions },
+            female: { expressions: femaleExpressions },
+          };
+        });
         setFormData(updatedFormData);
         
         setFailedImages(prev => {
           const newSet = new Set(prev);
+          newSet.delete(`${activeImageTemplate}:중립`);
           newSet.delete('중립');
           return newSet;
         });
@@ -761,11 +820,12 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
       return;
     }
 
-    // 현재 성별의 기본 이미지(중립)가 있는지 확인
+    // 현재 성별·템플릿의 기본 이미지(중립)가 있는지 확인
     const currentGender = formData.gender;
+    const activeBucket = getActiveImageBucket(formData.images);
     const genderImages = currentGender === 'male' 
-      ? formData.images?.male?.expressions?.['중립']
-      : formData.images?.female?.expressions?.['중립'];
+      ? activeBucket.male?.expressions?.['중립']
+      : activeBucket.female?.expressions?.['중립'];
     
     if (genderImages) {
       setShowBaseImageConfirm(true);
@@ -790,22 +850,21 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     setGenerationProgress({ current: 0, total: 9 });
     
     try {
+      const activeBucket = getActiveImageBucket(formData.images);
       const response = await apiRequest("POST", "/api/image/generate-persona-expressions", {
         personaId: formData.id,
         mbti: formData.mbti,
         gender: formData.gender,
         personalityTraits: formData.personality_traits,
-        imageStyle: formData.images.style
+        imageStyle: activeBucket.style || formData.images.style,
+        templateKey: activeImageTemplate === 'default' ? undefined : activeImageTemplate,
       });
 
       const result = await response.json();
       
       if (result.success) {
         const currentGender = formData.gender;
-        
-        const updatedFormData = { ...formData };
-        const updatedImages = { ...updatedFormData.images };
-        const newExpressions: any = {};
+        const newExpressions: Record<string, string> = {};
         
         result.images.forEach((img: any) => {
           if (img.success && img.emotionKorean) {
@@ -813,18 +872,20 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
           }
         });
 
-        const maleExpressions = { ...((updatedImages.male?.expressions as Record<string, string>) || {}) };
-        const femaleExpressions = { ...((updatedImages.female?.expressions as Record<string, string>) || {}) };
-
-        if (currentGender === 'male') {
-          Object.assign(maleExpressions, newExpressions);
-          updatedImages.male = { expressions: maleExpressions as any };
-        } else {
-          Object.assign(femaleExpressions, newExpressions);
-          updatedImages.female = { expressions: femaleExpressions as any };
-        }
-
-        updatedFormData.images = updatedImages as any;
+        const updatedFormData = updateActiveImageBucket(formData, (bucket) => {
+          const maleExpressions = { ...(bucket.male?.expressions || {}) };
+          const femaleExpressions = { ...(bucket.female?.expressions || {}) };
+          if (currentGender === 'male') {
+            Object.assign(maleExpressions, newExpressions);
+          } else {
+            Object.assign(femaleExpressions, newExpressions);
+          }
+          return {
+            ...bucket,
+            male: { expressions: maleExpressions },
+            female: { expressions: femaleExpressions },
+          };
+        });
         setFormData(updatedFormData);
         
         // 모든 표정 이미지 생성 성공 시 실패 상태 초기화
@@ -865,13 +926,16 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     setGeneratingSingleEmotion(emotion);
     
     try {
+      const activeBucket = getActiveImageBucket(formData.images);
       const response = await apiRequest("POST", "/api/image/generate-persona-single-expression", {
         personaId: formData.id,
         mbti: formData.mbti,
         gender: formData.gender,
         personalityTraits: formData.personality_traits,
-        imageStyle: formData.images.style,
-        emotion
+        imageStyle: activeBucket.style || formData.images.style,
+        emotion,
+        templateKey: activeImageTemplate === 'default' ? undefined : activeImageTemplate,
+        appearanceHint: activeBucket.appearanceHint || undefined,
       });
 
       const result = await response.json();
@@ -880,28 +944,26 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         const storagePath = result.storagePath || result.imageUrl;
         const currentGender = formData.gender;
         
-        const updatedFormData = { ...formData };
-        const updatedImages = { ...updatedFormData.images };
-        
-        if (currentGender === 'male') {
-          const maleExpressions = { ...((updatedImages.male?.expressions as Record<string, string>) || {}) };
-          maleExpressions[emotion] = storagePath;
-          updatedImages.male = { expressions: maleExpressions as any };
-        } else {
-          const femaleExpressions = { ...((updatedImages.female?.expressions as Record<string, string>) || {}) };
-          femaleExpressions[emotion] = storagePath;
-          updatedImages.female = { expressions: femaleExpressions as any };
-        }
-        
-        if (emotion === '중립') {
-          updatedImages.base = storagePath;
-        }
-        
-        updatedFormData.images = updatedImages as any;
+        const updatedFormData = updateActiveImageBucket(formData, (bucket) => {
+          const maleExpressions = { ...(bucket.male?.expressions || {}) };
+          const femaleExpressions = { ...(bucket.female?.expressions || {}) };
+          if (currentGender === 'male') {
+            maleExpressions[emotion] = storagePath;
+          } else {
+            femaleExpressions[emotion] = storagePath;
+          }
+          return {
+            ...bucket,
+            ...(emotion === '중립' ? { base: storagePath } : {}),
+            male: { expressions: maleExpressions },
+            female: { expressions: femaleExpressions },
+          };
+        });
         setFormData(updatedFormData);
         
         setFailedImages(prev => {
           const newSet = new Set(prev);
+          newSet.delete(`${activeImageTemplate}:${emotion}`);
           newSet.delete(emotion);
           return newSet;
         });
@@ -1222,7 +1284,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             실망: persona.images?.female?.expressions?.실망 || '',
             당혹: persona.images?.female?.expressions?.당혹 || ''
           }
-        }
+        },
+        variants: persona.images?.variants ? structuredClone(persona.images.variants) : {},
       },
       freeChatAvailable: (persona as any).freeChatAvailable ?? false,
       freeChatDescription: (persona as any).freeChatDescription ?? '',
@@ -1566,126 +1629,238 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               </PersonaEditorRegion>
 
               <PersonaEditorRegion section="images">
-                <EditorGroup title={t('admin.personaManager.section.imageInfo')}>
-                  <FieldGrid>
-                    <Field label={t('admin.personaManager.form.baseImageUrl')} htmlFor="images_base">
-                      <Input
-                        id="images_base"
-                        value={formData.images?.base || ''}
-                        onChange={(e) => setFormData(prev => ({
-                          ...prev,
-                          images: { ...prev.images, base: e.target.value, style: prev.images.style || '', male: prev.images.male, female: prev.images.female }
-                        }))}
-                        placeholder={t('admin.personaManager.form.baseImageUrlPlaceholder')}
-                        data-testid="input-images-base"
-                      />
-                    </Field>
-                    <Field label={t('admin.personaManager.form.imageStyle')} htmlFor="images_style">
-                      <Input
-                        id="images_style"
-                        value={formData.images?.style || ''}
-                        onChange={(e) => setFormData(prev => ({
-                          ...prev,
-                          images: { ...prev.images, style: e.target.value, base: prev.images.base || '', male: prev.images.male, female: prev.images.female }
-                        }))}
-                        placeholder={t('admin.personaManager.form.imageStylePlaceholder')}
-                        data-testid="input-images-style"
-                      />
-                    </Field>
-                  </FieldGrid>
-                </EditorGroup>
-                <EditorGroup
-                  title={t('admin.personaManager.section.expressionImages')}
-                  description={<>{t('admin.personaManager.image.currentSelection')}: <span className="font-semibold">{formData.gender === 'male' ? t('admin.personaManager.image.maleExpressions') : t('admin.personaManager.image.femaleExpressions')}</span></>}
-                  actions={<>
-                    <AiGenerateButton
-                      onClick={handleGenerateBaseImage}
-                      loading={isGeneratingBase}
-                      disabled={isGeneratingBase || !editingPersona}
-                      blockedReason={!editingPersona ? t('admin.personaManager.image.saveFirstMessage') : undefined}
-                      label={t('admin.personaManager.image.generateBase')}
-                      loadingLabel={t('admin.personaManager.image.generating')}
-                      testId="button-generate-base-image"
-                    />
-                    <AiGenerateButton
-                      onClick={handleGenerateExpressions}
-                      loading={isGeneratingExpressions}
-                      disabled={isGeneratingExpressions || !editingPersona}
-                      blockedReason={!editingPersona ? t('admin.personaManager.image.saveFirstMessage') : undefined}
-                      label={t('admin.personaManager.image.generateAll')}
-                      loadingLabel={`${t('admin.personaManager.image.generating')} (${generationProgress.current}/${generationProgress.total})`}
-                      testId="button-generate-expressions"
-                    />
-                  </>}
-                >
-                  {!editingPersona && (
-                    <div className="se-alert is-warn">{t('admin.personaManager.image.saveFirstMessage')}</div>
-                  )}
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                  {['중립', '기쁨', '슬픔', '분노', '놀람', '호기심', '불안', '단호', '실망', '당혹'].map((emotion) => {
-                    const currentGender = formData.gender;
-                    let imageUrl = '';
-                    
-                    // 성별에 따라 이미지 경로 결정
-                    if (currentGender === 'male') {
-                      imageUrl = formData.images?.male?.expressions?.[emotion as keyof typeof formData.images.male.expressions] || '';
-                    } else if (currentGender === 'female') {
-                      imageUrl = formData.images?.female?.expressions?.[emotion as keyof typeof formData.images.female.expressions] || '';
-                    }
-                    
-                    const isGenerating = generatingSingleEmotion === emotion;
-                    
-                    return (
-                      <div key={emotion} className="flex flex-col items-center gap-1">
-                        <div 
-                          className={`w-20 h-20 rounded-lg border-2 border-slate-200 overflow-hidden bg-slate-50 flex items-center justify-center ${imageUrl && !failedImages.has(emotion) ? 'cursor-pointer hover:border-blue-400 transition-colors' : ''}`}
-                          onClick={() => {
-                            if (imageUrl && !failedImages.has(emotion)) {
-                              setViewingImage({ url: imageUrl, emotion });
-                            }
-                          }}
-                        >
-                          {isGenerating ? (
-                            <RefreshCw className="w-5 h-5 text-slate-400 animate-spin" />
-                          ) : imageUrl && !failedImages.has(emotion) ? (
-                            (() => {
-                              const mediaSrc = toMediaUrl(imageUrl);
-                              return <img 
-                                src={`${mediaSrc}${mediaSrc.includes('?') ? '&' : '?'}v=${imageCacheBuster}`} 
-                                alt={emotion} 
-                                className="w-full h-full object-cover"
-                                onError={() => {
-                                  setFailedImages(prev => new Set(prev).add(emotion));
+                {(() => {
+                  const activeBucket = getActiveImageBucket(formData.images);
+                  const activeMeta = BUILTIN_PERSONA_IMAGE_TEMPLATES.find((tpl) => tpl.key === activeImageTemplate);
+                  const autoDiversityPreset = activeImageTemplate === 'en'
+                    ? getDeterministicDiversityPreset(formData.id || formData.mbti || 'persona', formData.gender)
+                    : null;
+                  const templateTabs: Array<{ key: 'default' | 'ko' | 'en' | 'ja' | 'zh'; label: string }> = [
+                    { key: 'default', label: '기본 (한국어)' },
+                    ...BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => ({
+                      key: tpl.key,
+                      label: tpl.labelKo,
+                    })),
+                  ];
+
+                  return (
+                    <>
+                      <EditorGroup
+                        title="언어·지역 이미지 템플릿"
+                        description="언어·지역별로 페르소나 기본 이미지와 10종 감정 표정 세트를 따로 관리합니다. 별도 템플릿 이미지가 없으면 기본(한국어) 이미지로 자동 폴백됩니다."
+                      >
+                        <div className="flex flex-wrap gap-2" data-testid="persona-image-template-tabs">
+                          {templateTabs.map((tab) => {
+                            const count = countVariantExpressions(
+                              getActiveImageBucket(formData.images, tab.key),
+                              formData.gender,
+                            );
+                            const isActive = activeImageTemplate === tab.key;
+                            return (
+                              <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveImageTemplate(tab.key)}
+                                data-testid={`button-image-template-${tab.key}`}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                                  isActive
+                                    ? 'border-blue-600 bg-blue-50 text-blue-800'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                              >
+                                <span>{tab.label}</span>
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                    count === 10
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : count > 0
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-slate-100 text-slate-500'
+                                  }`}
+                                >
+                                  {count}/10
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {activeMeta && (
+                          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-2">
+                            <p className="font-medium text-slate-800">{activeMeta.descriptionKo}</p>
+                            {autoDiversityPreset && (
+                              <p>
+                                자동 다양성 프리셋: <span className="font-semibold text-slate-800">{autoDiversityPreset.labelKo}</span> ({autoDiversityPreset.labelEn})
+                              </p>
+                            )}
+                            <Field label="외모·지역 프롬프트 힌트 (선택)" htmlFor="images_appearance_hint">
+                              <Input
+                                id="images_appearance_hint"
+                                value={activeBucket.appearanceHint || ''}
+                                onChange={(e) => setFormData((prev) =>
+                                  updateActiveImageBucket(prev, (bucket) => ({
+                                    ...bucket,
+                                    appearanceHint: e.target.value,
+                                  }))
+                                )}
+                                placeholder={autoDiversityPreset ? autoDiversityPreset.promptHint : activeMeta.defaultPromptHint}
+                                data-testid="input-images-appearance-hint"
+                              />
+                            </Field>
+                            {activeImageTemplate === 'en' && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {ENGLISH_DIVERSITY_PRESETS.map((preset) => (
+                                  <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() => setFormData((prev) =>
+                                      updateActiveImageBucket(prev, (bucket) => ({
+                                        ...bucket,
+                                        appearanceHint: preset.promptHint,
+                                      }))
+                                    )}
+                                    className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:border-blue-400 hover:text-blue-700"
+                                  >
+                                    {preset.labelKo}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </EditorGroup>
+
+                      <EditorGroup title={t('admin.personaManager.section.imageInfo')}>
+                        <FieldGrid>
+                          <Field label={t('admin.personaManager.form.baseImageUrl')} htmlFor="images_base">
+                            <Input
+                              id="images_base"
+                              value={activeBucket.base || ''}
+                              onChange={(e) => setFormData((prev) =>
+                                updateActiveImageBucket(prev, (bucket) => ({
+                                  ...bucket,
+                                  base: e.target.value,
+                                }))
+                              )}
+                              placeholder={t('admin.personaManager.form.baseImageUrlPlaceholder')}
+                              data-testid="input-images-base"
+                            />
+                          </Field>
+                          <Field label={t('admin.personaManager.form.imageStyle')} htmlFor="images_style">
+                            <Input
+                              id="images_style"
+                              value={activeBucket.style || ''}
+                              onChange={(e) => setFormData((prev) =>
+                                updateActiveImageBucket(prev, (bucket) => ({
+                                  ...bucket,
+                                  style: e.target.value,
+                                }))
+                              )}
+                              placeholder={t('admin.personaManager.form.imageStylePlaceholder')}
+                              data-testid="input-images-style"
+                            />
+                          </Field>
+                        </FieldGrid>
+                      </EditorGroup>
+                      <EditorGroup
+                        title={t('admin.personaManager.section.expressionImages')}
+                        description={
+                          <>
+                            {t('admin.personaManager.image.currentSelection')}:{' '}
+                            <span className="font-semibold">
+                              {activeImageTemplate === 'default' ? '기본 (한국어)' : activeMeta?.labelKo || activeImageTemplate}
+                              {' · '}
+                              {formData.gender === 'male' ? t('admin.personaManager.image.maleExpressions') : t('admin.personaManager.image.femaleExpressions')}
+                            </span>
+                          </>
+                        }
+                        actions={<>
+                          <AiGenerateButton
+                            onClick={handleGenerateBaseImage}
+                            loading={isGeneratingBase}
+                            disabled={isGeneratingBase || !editingPersona}
+                            blockedReason={!editingPersona ? t('admin.personaManager.image.saveFirstMessage') : undefined}
+                            label={t('admin.personaManager.image.generateBase')}
+                            loadingLabel={t('admin.personaManager.image.generating')}
+                            testId="button-generate-base-image"
+                          />
+                          <AiGenerateButton
+                            onClick={handleGenerateExpressions}
+                            loading={isGeneratingExpressions}
+                            disabled={isGeneratingExpressions || !editingPersona}
+                            blockedReason={!editingPersona ? t('admin.personaManager.image.saveFirstMessage') : undefined}
+                            label={t('admin.personaManager.image.generateAll')}
+                            loadingLabel={`${t('admin.personaManager.image.generating')} (${generationProgress.current}/${generationProgress.total})`}
+                            testId="button-generate-expressions"
+                          />
+                        </>}
+                      >
+                        {!editingPersona && (
+                          <div className="se-alert is-warn">{t('admin.personaManager.image.saveFirstMessage')}</div>
+                        )}
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                        {['중립', '기쁨', '슬픔', '분노', '놀람', '호기심', '불안', '단호', '실망', '당혹'].map((emotion) => {
+                          const currentGender = formData.gender;
+                          const imageUrl = currentGender === 'male'
+                            ? activeBucket.male?.expressions?.[emotion] || ''
+                            : activeBucket.female?.expressions?.[emotion] || '';
+                          const failKey = `${activeImageTemplate}:${emotion}`;
+                          const isGenerating = generatingSingleEmotion === emotion;
+                          
+                          return (
+                            <div key={emotion} className="flex flex-col items-center gap-1">
+                              <div 
+                                className={`w-20 h-20 rounded-lg border-2 border-slate-200 overflow-hidden bg-slate-50 flex items-center justify-center ${imageUrl && !failedImages.has(failKey) ? 'cursor-pointer hover:border-blue-400 transition-colors' : ''}`}
+                                onClick={() => {
+                                  if (imageUrl && !failedImages.has(failKey)) {
+                                    setViewingImage({ url: imageUrl, emotion });
+                                  }
                                 }}
-                              />;
-                            })()
-                          ) : (
-                            <span className="text-xs text-slate-400 text-center px-1">{t('admin.personaManager.image.noImage')}</span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs text-slate-600 font-medium">{t(`admin.personaManager.emotions.${emotionKeyMap[emotion]}`)}</span>
-                          {editingPersona && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleGenerateSingleExpression(emotion);
-                              }}
-                              disabled={isGenerating || isGeneratingExpressions}
-                              className="p-0.5 rounded hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                              title={t('admin.personaManager.image.regenerateTooltip')}
-                              data-testid={`button-regenerate-${emotion}`}
-                            >
-                              <RefreshCw className={`w-3 h-3 text-slate-500 ${isGenerating ? 'animate-spin' : ''}`} />
-                            </button>
-                          )}
-                        </div>
+                              >
+                                {isGenerating ? (
+                                  <RefreshCw className="w-5 h-5 text-slate-400 animate-spin" />
+                                ) : imageUrl && !failedImages.has(failKey) ? (
+                                  (() => {
+                                    const mediaSrc = toMediaUrl(imageUrl);
+                                    return <img 
+                                      src={`${mediaSrc}${mediaSrc.includes('?') ? '&' : '?'}v=${imageCacheBuster}`} 
+                                      alt={emotion} 
+                                      className="w-full h-full object-cover"
+                                      onError={() => {
+                                        setFailedImages(prev => new Set(prev).add(failKey));
+                                      }}
+                                    />;
+                                  })()
+                                ) : (
+                                  <span className="text-xs text-slate-400 text-center px-1">{t('admin.personaManager.image.noImage')}</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-slate-600 font-medium">{t(`admin.personaManager.emotions.${emotionKeyMap[emotion]}`)}</span>
+                                {editingPersona && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleGenerateSingleExpression(emotion);
+                                    }}
+                                    disabled={isGenerating || isGeneratingExpressions}
+                                    className="p-0.5 rounded hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    title={t('admin.personaManager.image.regenerateTooltip')}
+                                    data-testid={`button-regenerate-${emotion}`}
+                                  >
+                                    <RefreshCw className={`w-3 h-3 text-slate-500 ${isGenerating ? 'animate-spin' : ''}`} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
-                </EditorGroup>
+                      </EditorGroup>
+                    </>
+                  );
+                })()}
               </PersonaEditorRegion>
 
               <PersonaEditorRegion section="avatar">

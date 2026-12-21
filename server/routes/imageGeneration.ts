@@ -10,6 +10,7 @@ import { transformToSignedUrl } from '../services/gcsStorage';
 import { asyncHandler, createHttpError } from './routerHelpers';
 import { escapeHtml, assertSafePathSegment, assertSafeJoinedPath } from '../utils/htmlEscape';
 import { getModelForFeature } from '../services/aiServiceFactory';
+import { normalizeTemplateKey, resolveTemplatePromptHint } from '../../shared/personaImageTemplates';
 
 const IMAGE_CONFIG = {
   scenario: {
@@ -513,11 +514,19 @@ router.post('/generate-preview', asyncHandler(async (req, res) => {
 }));
 
 router.post('/generate-persona-base', asyncHandler(async (req, res) => {
-  const { personaId, mbti, gender, personalityTraits, imageStyle } = req.body;
+  const { personaId, mbti, gender, personalityTraits, imageStyle, templateKey, appearanceHint } = req.body;
 
   if (!personaId || !mbti || !gender) {
     throw createHttpError(400, '페르소나 ID, MBTI, 성별이 필요합니다.');
   }
+
+  const normalizedTemplate = normalizeTemplateKey(templateKey);
+  const resolvedAppearanceHint = resolveTemplatePromptHint({
+    templateKey: normalizedTemplate,
+    personaId,
+    gender,
+    appearanceHint,
+  });
 
   const imageModel = await getModelForFeature('image');
 
@@ -525,10 +534,11 @@ router.post('/generate-persona-base', asyncHandler(async (req, res) => {
     mbti,
     gender,
     personalityTraits || [],
-    imageStyle || ''
+    imageStyle || '',
+    resolvedAppearanceHint
   );
 
-  console.log(`🎨 페르소나 기본 이미지 생성 요청: ${personaId} (${mbti}, ${gender})`);
+  console.log(`🎨 페르소나 기본 이미지 생성 요청: ${personaId} (${mbti}, ${gender}, template=${normalizedTemplate || 'default'})`);
   console.log(`프롬프트: ${imagePrompt}`);
 
   let result: any;
@@ -591,14 +601,20 @@ router.post('/generate-persona-base', asyncHandler(async (req, res) => {
     throw new Error('이미지가 생성되지 않았습니다. Gemini API가 이미지를 반환하지 않았습니다.');
   }
 
-  const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(imageUrl, personaId, 'neutral', gender);
+  const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(
+    imageUrl,
+    personaId,
+    'neutral',
+    gender,
+    normalizedTemplate,
+  );
 
   console.log(`✅ 페르소나 기본 이미지 생성 성공: ${localImagePath}`);
 
   trackImageUsage({
     model: imageModel,
     provider: 'gemini',
-    metadata: { type: 'persona-base', personaId, mbti, gender }
+    metadata: { type: 'persona-base', personaId, mbti, gender, templateKey: normalizedTemplate || 'default' }
   });
 
   const signedImageUrl = await transformToSignedUrl(localImagePath) || localImagePath;
@@ -607,6 +623,8 @@ router.post('/generate-persona-base', asyncHandler(async (req, res) => {
     success: true,
     imageUrl: signedImageUrl,
     storagePath: localImagePath,
+    templateKey: normalizedTemplate || 'default',
+    appearanceHint: resolvedAppearanceHint || undefined,
     originalImageUrl: imageUrl,
     prompt: imagePrompt,
     metadata: {
@@ -669,7 +687,8 @@ function generatePersonaImagePrompt(
   mbti: string,
   gender: string,
   personalityTraits: string[],
-  imageStyle: string
+  imageStyle: string,
+  appearanceHint?: string
 ): string {
   const genderEn = gender === 'male' ? 'man' : 'woman';
 
@@ -701,8 +720,11 @@ function generatePersonaImagePrompt(
   }
 
   const styleDesc = escapeHtml(imageStyle || 'professional business portrait photography');
+  const appearanceDesc = appearanceHint && appearanceHint.trim()
+    ? `${escapeHtml(appearanceHint.trim())}, `
+    : '';
 
-  let prompt = `Photorealistic professional portrait photograph of a ${genderEn}, ${visualTrait}${traitDescription}. `;
+  let prompt = `Photorealistic professional portrait photograph of a ${appearanceDesc}${genderEn}, ${visualTrait}${traitDescription}. `;
   prompt += `${styleDesc}. `;
   prompt += `Head and shoulders portrait in modern office or meeting room background, `;
   prompt += `professional corporate environment with neutral office setting, `;
@@ -795,23 +817,36 @@ async function savePersonaImageToLocal(
 }
 
 router.post('/generate-persona-expressions', asyncHandler(async (req, res) => {
-  const { personaId, mbti, gender, personalityTraits, imageStyle } = req.body;
+  const { personaId, mbti, gender, personalityTraits, imageStyle, templateKey } = req.body;
 
   if (!personaId || !mbti || !gender) {
     throw createHttpError(400, '페르소나 ID, MBTI, 성별이 필요합니다.');
   }
 
+  const normalizedTemplate = normalizeTemplateKey(templateKey);
   const imageModel = await getModelForFeature('image');
 
   assertSafePathSegment(personaId, 'persona ID');
   assertSafePathSegment(gender, 'gender');
+  if (normalizedTemplate) {
+    assertSafePathSegment(normalizedTemplate, 'template key');
+  }
 
-  console.log(`🎨 페르소나 표정 이미지 일괄 생성 시작: ${personaId} (${mbti}, ${gender})`);
+  console.log(`🎨 페르소나 표정 이미지 일괄 생성 시작: ${personaId} (${mbti}, ${gender}, template=${normalizedTemplate || 'default'})`);
 
-  const storageKey = `personas/${personaId}/${gender}/neutral.webp`;
+  const storageKey = normalizedTemplate
+    ? `personas/${personaId}/templates/${normalizedTemplate}/${gender}/neutral.webp`
+    : `personas/${personaId}/${gender}/neutral.webp`;
   console.log(`📷 기본 이미지 조회: ${storageKey}`);
 
   let batchBaseBuffer = await mediaStorage.readImageBuffer(storageKey);
+
+  if (!batchBaseBuffer && normalizedTemplate) {
+    throw Object.assign(createHttpError(400, '선택한 템플릿의 기본 이미지가 없습니다.'), {
+      error: '기본 이미지가 없습니다.',
+      details: `먼저 '${normalizedTemplate}' 템플릿의 ${gender} 기본(중립) 이미지를 생성해주세요.`
+    });
+  }
 
   if (!batchBaseBuffer) {
     const baseDir = path.join(process.cwd(), 'attached_assets', 'personas', personaId, gender);
@@ -905,7 +940,13 @@ router.post('/generate-persona-expressions', asyncHandler(async (req, res) => {
       }
 
       if (imageUrl) {
-        const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(imageUrl, personaId, emotion.korean, gender);
+        const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(
+          imageUrl,
+          personaId,
+          emotion.korean,
+          gender,
+          normalizedTemplate,
+        );
 
         const signedImageUrl = await transformToSignedUrl(localImagePath) || localImagePath;
 
@@ -970,18 +1011,29 @@ router.post('/generate-persona-expressions', asyncHandler(async (req, res) => {
 }));
 
 router.post('/generate-persona-single-expression', asyncHandler(async (req, res) => {
-  const { personaId, mbti, gender, personalityTraits, imageStyle, emotion } = req.body;
+  const { personaId, mbti, gender, personalityTraits, imageStyle, emotion, templateKey, appearanceHint } = req.body;
 
   if (!personaId || !mbti || !gender || !emotion) {
     throw createHttpError(400, '페르소나 ID, MBTI, 성별, 표정이 필요합니다.');
   }
 
+  const normalizedTemplate = normalizeTemplateKey(templateKey);
+  const resolvedAppearanceHint = resolveTemplatePromptHint({
+    templateKey: normalizedTemplate,
+    personaId,
+    gender,
+    appearanceHint,
+  });
+
   const imageModel = await getModelForFeature('image');
 
   assertSafePathSegment(personaId, 'persona ID');
   assertSafePathSegment(gender, 'gender');
+  if (normalizedTemplate) {
+    assertSafePathSegment(normalizedTemplate, 'template key');
+  }
 
-  console.log(`🎨 페르소나 단일 표정 이미지 생성: ${personaId} - ${emotion} (${gender})`);
+  console.log(`🎨 페르소나 단일 표정 이미지 생성: ${personaId} - ${emotion} (${gender}, template=${normalizedTemplate || 'default'})`);
 
   const emotionMap: Record<string, { english: string; description: string }> = {
     '중립': { english: 'neutral', description: 'neutral, calm, composed' },
@@ -1009,7 +1061,8 @@ router.post('/generate-persona-single-expression', asyncHandler(async (req, res)
       mbti,
       gender,
       personalityTraits || [],
-      imageStyle || ''
+      imageStyle || '',
+      resolvedAppearanceHint
     );
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY });
@@ -1032,12 +1085,18 @@ router.post('/generate-persona-single-expression', asyncHandler(async (req, res)
       throw new Error('이미지가 생성되지 않았습니다.');
     }
 
-    const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(imageUrl, personaId, emotion, gender);
+    const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(
+      imageUrl,
+      personaId,
+      emotion,
+      gender,
+      normalizedTemplate,
+    );
 
     trackImageUsage({
       model: imageModel,
       provider: 'gemini',
-      metadata: { type: 'persona-single-expression', personaId, emotion, gender }
+      metadata: { type: 'persona-single-expression', personaId, emotion, gender, templateKey: normalizedTemplate || 'default' }
     });
 
     const signedImageUrl = await transformToSignedUrl(localImagePath) || localImagePath;
@@ -1048,11 +1107,14 @@ router.post('/generate-persona-single-expression', asyncHandler(async (req, res)
       emotionEnglish: emotionInfo.english,
       imageUrl: signedImageUrl,
       storagePath: localImagePath,
+      templateKey: normalizedTemplate || 'default',
       metadata: { personaId, mbti, gender, model: imageModel }
     });
   }
 
-  const singleStorageKey = `personas/${personaId}/${gender}/neutral.webp`;
+  const singleStorageKey = normalizedTemplate
+    ? `personas/${personaId}/templates/${normalizedTemplate}/${gender}/neutral.webp`
+    : `personas/${personaId}/${gender}/neutral.webp`;
   console.log(`📷 단일 표정 생성 - 기본 이미지 조회: ${singleStorageKey}`);
 
   let baseImageBase64 = '';
@@ -1061,6 +1123,11 @@ router.post('/generate-persona-single-expression', asyncHandler(async (req, res)
   if (singleBaseBuffer) {
     baseImageBase64 = singleBaseBuffer.toString('base64');
     console.log(`📷 Object Storage 기본 이미지 로드 성공: ${singleStorageKey}`);
+  } else if (normalizedTemplate) {
+    throw Object.assign(createHttpError(400, '선택한 템플릿의 기본 이미지가 없습니다.'), {
+      error: '기본 이미지가 없습니다.',
+      details: `먼저 '${normalizedTemplate}' 템플릿의 ${gender} 기본(중립) 이미지를 생성해주세요.`
+    });
   } else {
     const baseDir = path.join(process.cwd(), 'attached_assets', 'personas', personaId, gender);
     const fallbackDir = path.join(process.cwd(), 'attached_assets', 'personas', personaId);
@@ -1121,12 +1188,18 @@ router.post('/generate-persona-single-expression', asyncHandler(async (req, res)
     throw new Error('이미지가 생성되지 않았습니다.');
   }
 
-  const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(imageUrl, personaId, emotion, gender);
+  const { imagePath: localImagePath } = await mediaStorage.savePersonaImage(
+    imageUrl,
+    personaId,
+    emotion,
+    gender,
+    normalizedTemplate,
+  );
 
   trackImageUsage({
     model: imageModel,
     provider: 'gemini',
-    metadata: { type: 'persona-single-expression', personaId, emotion, gender }
+    metadata: { type: 'persona-single-expression', personaId, emotion, gender, templateKey: normalizedTemplate || 'default' }
   });
 
   console.log(`✅ ${emotion} 표정 이미지 Object Storage 저장 완료: ${localImagePath}`);
@@ -1139,6 +1212,7 @@ router.post('/generate-persona-single-expression', asyncHandler(async (req, res)
     emotionEnglish: emotionInfo.english,
     imageUrl: signedImageUrl,
     storagePath: localImagePath,
+    templateKey: normalizedTemplate || 'default',
     metadata: { personaId, mbti, gender, model: imageModel }
   });
 }));

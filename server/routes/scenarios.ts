@@ -8,6 +8,7 @@ import { transformScenariosMedia } from "../services/gcsStorage";
 import { getMemberAccessibleCategoryIds } from "../services/scenarioAccess";
 import { isApprovedIntegrationMember } from "../services/externalScenarios";
 import { getOperatorAccessibleCategoryIds, asyncHandler, createHttpError } from "./routerHelpers";
+import { resolveScenarioPersonasForRuntime, resolveScenariosPersonasForRuntime } from "../services/personaImageResolver";
 
 export default function createScenariosRouter(isAuthenticated: any) {
   const router = Router();
@@ -31,6 +32,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
 
     res.set('Cache-Control', 'private, no-store');
     let userLanguage = 'ko';
+    let userOrganizationId: string | null = null;
     // 일반 사용자에게는 공개 시나리오만 노출
     let scenarios = allScenarios.filter((s: any) => s.isPublic === true);
     let filteredScenarios = scenarios;
@@ -43,6 +45,7 @@ export default function createScenariosRouter(isAuthenticated: any) {
 
         if (user) {
           userLanguage = (user as any).preferredLanguage || 'ko';
+          userOrganizationId = (user as any).organizationId || (user as any).assignedOrganizationId || null;
 
           const isGuestAccount = user.email === 'guest@mothle.com';
           if (isGuestAccount) {
@@ -167,7 +170,11 @@ export default function createScenariosRouter(isAuthenticated: any) {
           }
         })
       );
-      const transformedScenarios = await transformScenariosMedia(translatedScenarios);
+      const imageResolvedScenarios = await resolveScenariosPersonasForRuntime(translatedScenarios, {
+        language: userLanguage,
+        organizationId: userOrganizationId,
+      });
+      const transformedScenarios = await transformScenariosMedia(imageResolvedScenarios);
       return res.json(transformedScenarios.filter((s: any) => !s.isDeleted).map(learnerScenario));
     }
 
@@ -200,8 +207,17 @@ export default function createScenariosRouter(isAuthenticated: any) {
       }
     }
 
+    const detailLanguage = isConversationLanguage(req.query.lang)
+      ? req.query.lang
+      : (user?.preferredLanguage || 'ko');
+    const detailOrgId = user?.organizationId || user?.assignedOrganizationId || null;
+    const resolvedScenario = await resolveScenarioPersonasForRuntime(scenario, {
+      language: detailLanguage,
+      organizationId: detailOrgId,
+    });
+
     res.set('Cache-Control', 'private, no-store');
-    res.json(learnerScenario(scenario));
+    res.json(learnerScenario(resolvedScenario));
   }));
 
   return router;

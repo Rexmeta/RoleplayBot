@@ -11,8 +11,20 @@ function pick(source: Row | null | undefined, fields: string[]) {
 }
 export function learnerPersona(p: Row | null | undefined) {
   if (!p) return null;
-  return pick(p, ['id','personaId','name','displayName','department','position','role','experience',
-    'gender','mbti','isPrimary','image','imageUrl','profileImage','avatarUrl','thumbnail','avatarMode','videoUrl']);
+  const base = pick(p, ['id','personaId','name','displayName','department','position','role','experience',
+    'gender','mbti','isPrimary','image','imageUrl','profileImage','avatarUrl','thumbnail','avatarMode','videoUrl','imageTemplateKey']);
+  if (p.expressions && typeof p.expressions === 'object' && !Array.isArray(p.expressions)) {
+    const cleanExpressions: Record<string, string> = {};
+    for (const [key, value] of Object.entries(p.expressions)) {
+      if (typeof value === 'string' && value.trim()) {
+        cleanExpressions[key] = value;
+      }
+    }
+    if (Object.keys(cleanExpressions).length > 0) {
+      base.expressions = cleanExpressions;
+    }
+  }
+  return base;
 }
 export function learnerScenario(s: Row) {
   const context = s.context;

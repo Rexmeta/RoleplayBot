@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearch } from "wouter";
-import { Building2, ClipboardCheck, FileText, Gauge, Globe2, SlidersHorizontal, UserRound } from "lucide-react";
+import { Building2, ClipboardCheck, FileText, Gauge, Globe2, Image as ImageIcon, SlidersHorizontal, UserRound } from "lucide-react";
 import { AdminWorkspace, WorkspacePanel, type WorkspaceSectionDef } from "@/components/admin/contentEditor";
 import { OrganizationCategoryTree } from "@/components/admin/OrganizationCategoryTree";
 import { ScenarioManager } from "@/components/admin/ScenarioManager";
@@ -10,6 +10,7 @@ import { PersonaManager } from "@/components/admin/PersonaManager";
 import { DifficultySettingsTab } from "@/components/admin/DifficultySettingsTab";
 import { EvaluationCriteriaManager } from "@/components/admin/EvaluationCriteriaManager";
 import { ScenarioOverrideManager } from "@/components/admin/ScenarioOverrideManager";
+import { OrganizationPersonaImageManager } from "@/components/admin/OrganizationPersonaImageManager";
 import { AppHeader } from "@/components/AppHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
@@ -102,6 +103,7 @@ export default function AdminManagement() {
     { id: "difficulty-settings", label: "대화 난이도", description: "레벨별 AI 응답 지침을 편집합니다. 레벨마다 편집 화면에서 저장합니다.", group: "평가와 난이도", icon: Gauge, count: difficultyCount },
     { id: "manage-structure", label: "조직/카테고리", description: "조직과 카테고리 구조를 관리합니다.", group: "조직 운영", icon: Building2, count: Array.isArray(organizationsData) ? organizationsData.length : undefined },
     { id: "scenario-overrides", label: "조직 Override", description: "기본 시나리오를 수정하지 않고 조직별 용어·응대 지침·평가 비중을 맞춤 설정합니다. 변경 후 저장 버튼을 눌러 반영합니다.", group: "조직 운영", icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
+    { id: "persona-image-settings", label: "조직 이미지 템플릿", description: "언어·지역별 페르소나 이미지 템플릿 정책과 페르소나별 커스텀 이미지를 조직 단위로 관리합니다.", group: "조직 운영", icon: ImageIcon },
   ];
   const overrideGuardActive = activeTab === "scenario-overrides" && overrideDirty;
 
@@ -158,6 +160,11 @@ export default function AdminManagement() {
 
         <WorkspacePanel id="scenario-overrides">
           {(isAdmin || currentUser?.role === "operator") && <ScenarioOverrideManager />}
+          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">관리자 또는 권한이 위임된 운영자만 접근할 수 있습니다.</p>}
+        </WorkspacePanel>
+
+        <WorkspacePanel id="persona-image-settings">
+          {(isAdmin || currentUser?.role === "operator") && <OrganizationPersonaImageManager />}
           {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">관리자 또는 권한이 위임된 운영자만 접근할 수 있습니다.</p>}
         </WorkspacePanel>
       </AdminWorkspace>

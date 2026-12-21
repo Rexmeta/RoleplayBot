@@ -137,10 +137,18 @@ export class MediaStorageService {
     base64ImageUrl: string,
     personaId: string,
     emotion: string,
-    gender: 'male' | 'female'
+    gender: 'male' | 'female',
+    templateKey?: string | null
   ): Promise<{ imagePath: string; thumbnailPath: string }> {
     if (personaId.includes('..') || personaId.includes('/') || personaId.includes('\\')) {
       throw new Error('Invalid persona ID');
+    }
+
+    const normalizedTemplate = templateKey && templateKey.trim().toLowerCase() !== 'default'
+      ? templateKey.trim().toLowerCase()
+      : null;
+    if (normalizedTemplate && !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(normalizedTemplate)) {
+      throw new Error('Invalid template key');
     }
 
     const matches = base64ImageUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
@@ -182,22 +190,83 @@ export class MediaStorageService {
       .webp({ quality: IMAGE_CONFIG.persona.thumbnail.quality })
       .toBuffer();
 
+    const basePrefix = normalizedTemplate
+      ? `personas/${personaId}/templates/${normalizedTemplate}/${gender}`
+      : `personas/${personaId}/${gender}`;
+
     const imagePath = await this.uploadToStorage(
       optimizedBuffer,
-      `personas/${personaId}/${gender}/${emotionEn}.webp`,
+      `${basePrefix}/${emotionEn}.webp`,
       'image/webp'
     );
 
     const thumbnailPath = await this.uploadToStorage(
       thumbnailBuffer,
-      `personas/${personaId}/${gender}/${emotionEn}-thumb.webp`,
+      `${basePrefix}/${emotionEn}-thumb.webp`,
       'image/webp'
     );
 
     const originalSize = buffer.length;
     const optimizedSize = optimizedBuffer.length;
-    console.log(`📁 페르소나 이미지 저장 (${getStorageType().toUpperCase()}): ${emotionEn}`);
+    console.log(`📁 페르소나 이미지 저장 (${getStorageType().toUpperCase()}): ${basePrefix}/${emotionEn}`);
     console.log(`   원본: ${(originalSize / 1024).toFixed(0)}KB → 최적화: ${(optimizedSize / 1024).toFixed(0)}KB`);
+
+    return { imagePath, thumbnailPath };
+  }
+
+  async saveOrganizationPersonaImage(
+    base64ImageUrl: string,
+    organizationId: string,
+    personaId: string,
+    emotion: string,
+    gender: 'male' | 'female'
+  ): Promise<{ imagePath: string; thumbnailPath: string }> {
+    if (
+      organizationId.includes('..') || organizationId.includes('/') || organizationId.includes('\\') ||
+      personaId.includes('..') || personaId.includes('/') || personaId.includes('\\')
+    ) {
+      throw new Error('Invalid organization or persona ID');
+    }
+
+    const matches = base64ImageUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    if (!matches) {
+      throw new Error('Invalid base64 image format');
+    }
+
+    const buffer = Buffer.from(matches[2], 'base64');
+    const emotionEnglishMap: Record<string, string> = {
+      '중립': 'neutral',
+      '기쁨': 'joy',
+      '슬픔': 'sad',
+      '분노': 'angry',
+      '놀람': 'surprise',
+      '호기심': 'curious',
+      '불안': 'anxious',
+      '단호': 'determined',
+      '실망': 'disappointed',
+      '당혹': 'confused'
+    };
+    const emotionEn = emotionEnglishMap[emotion] || emotion;
+
+    const optimizedBuffer = await sharp(buffer)
+      .resize(IMAGE_CONFIG.persona.original.width, IMAGE_CONFIG.persona.original.height, {
+        fit: 'cover',
+        position: 'center'
+      })
+      .webp({ quality: IMAGE_CONFIG.persona.original.quality })
+      .toBuffer();
+
+    const thumbnailBuffer = await sharp(buffer)
+      .resize(IMAGE_CONFIG.persona.thumbnail.width, IMAGE_CONFIG.persona.thumbnail.height, {
+        fit: 'cover',
+        position: 'center'
+      })
+      .webp({ quality: IMAGE_CONFIG.persona.thumbnail.quality })
+      .toBuffer();
+
+    const basePrefix = `personas/${personaId}/org/${organizationId}/${gender}`;
+    const imagePath = await this.uploadToStorage(optimizedBuffer, `${basePrefix}/${emotionEn}.webp`, 'image/webp');
+    const thumbnailPath = await this.uploadToStorage(thumbnailBuffer, `${basePrefix}/${emotionEn}-thumb.webp`, 'image/webp');
 
     return { imagePath, thumbnailPath };
   }
