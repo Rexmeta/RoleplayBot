@@ -4,7 +4,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { samplePersona } from '../fixtures/personaEditorReviewData';
 
-const controls = vi.hoisted(() => ({ role: 'admin', videoAllowed: false, pending: false, failSave: false, mode: 'image' }));
+const controls = vi.hoisted(() => ({
+  role: 'admin',
+  videoAllowed: false,
+  pending: false,
+  failSave: false,
+  mode: 'image',
+  personalityTraits: null as string[] | null,
+}));
 const api = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ json: async () => ({}) })));
 const saveMocks = vi.hoisted(() => ({ invalidateQueries: vi.fn(async () => {}) }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'editor-admin', role: controls.role } }) }));
@@ -12,7 +19,11 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/lib/queryClient', () => ({ apiRequest: api, queryClient: saveMocks }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
-    data: queryKey[0] === '/api/admin/personas' ? [{ ...samplePersona, avatarMode: controls.mode }] :
+    data: queryKey[0] === '/api/admin/personas' ? [{
+      ...samplePersona,
+      personality_traits: controls.personalityTraits ?? samplePersona.personality_traits,
+      avatarMode: controls.mode,
+    }] :
       queryKey[0] === '/api/settings/video-avatar-access' ? { operatorEnabled: controls.videoAllowed } : [],
     isLoading: false, refetch: vi.fn(),
   }),
@@ -39,6 +50,7 @@ import { PersonaManager } from '@/components/admin/PersonaManager';
 beforeEach(() => {
   vi.clearAllMocks();
   controls.role = 'admin'; controls.videoAllowed = false; controls.pending = false; controls.failSave = false; controls.mode = 'image';
+  controls.personalityTraits = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1; });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
@@ -118,6 +130,30 @@ it('labels a saved live mode without an avatar as unassigned in the persona list
   render(<PersonaManager />);
   expect(screen.getByText('라이브 아바타 미연결')).toBeTruthy();
   expect(screen.queryByText('라이브 아바타 지정됨')).toBeNull();
+});
+
+it('keeps persona cards compact and shows full details in the details dialog', async () => {
+  controls.personalityTraits = [...samplePersona.personality_traits, '추가 특성 하나', '추가 특성 둘'];
+  render(<PersonaManager />);
+
+  expect(screen.getByText('체계적')).toBeTruthy();
+  expect(screen.getByText('책임감이 강함')).toBeTruthy();
+  expect(screen.getByText('명확한 의사 표현')).toBeTruthy();
+  expect(screen.queryByText('추가 특성 하나')).toBeNull();
+  expect(screen.queryByText('불명확한 일정')).toBeNull();
+  expect(screen.queryByText('현재 상황과 우선순위를 먼저 확인합니다.')).toBeNull();
+  expect(screen.queryByText('차분하고 명확한 어조')).toBeNull();
+
+  fireEvent.pointerDown(screen.getByTestId('button-persona-menu-persona-review'), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByTestId('button-details-persona-persona-review'));
+
+  await screen.findByRole('dialog');
+  expect(screen.getByText('추가 특성 하나')).toBeTruthy();
+  expect(screen.getByText('불명확한 일정')).toBeTruthy();
+  expect(screen.getByText('신뢰')).toBeTruthy();
+  expect(screen.getByText('현재 상황과 우선순위를 먼저 확인합니다.')).toBeTruthy();
+  expect(screen.getByText('근거를 확인하고 실행 가능성을 검토합니다.')).toBeTruthy();
+  expect(screen.getByText('차분하고 명확한 어조')).toBeTruthy();
 });
 
 it('creates a persona using the same editor shell and the existing create endpoint', async () => {

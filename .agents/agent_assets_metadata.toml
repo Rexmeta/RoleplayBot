@@ -155,3 +155,17 @@ mtime_ms = 1790949410370
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:543bcf34-dde8-497f-8837-398b7f6da8ad/090a6ebb-24a8-4bf8-aff9-8244ad02eb5a/9ce47bab-0602-478e-95f6-b063d0e75af6"
 storage_version_token = "1790949422595449"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "rwMId8eF_8ohJ8t7eIbKm"
+uri = "file://generated-artifacts/persona-default-review.jpg"
+type = "image"
+title = "페르소나 기본 이미지 12장"
+description = "누락된 남녀 기본 이미지를 미리 볼 수 있는 검토용 모음입니다."
+logical_id = "6c347e0b-f666-40ac-863d-a12849083019"
+content_hash = "sha256:ebc5066927df8a8f448018ca1e3bea9513583234e9578b3dcc730f0ef085275d"
+size = 201812
+mtime_ms = 1797826867936
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:543bcf34-dde8-497f-8837-398b7f6da8ad/6c347e0b-f666-40ac-863d-a12849083019/f07f7b49-a6d2-43bc-a79b-a63bc7143000"
+storage_version_token = "1797826982257996"
+content_type = "image/jpeg"

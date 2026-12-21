@@ -798,6 +798,8 @@
       "usedInScenarios": "在{{count}}个场景中使用",
       "moreScenarios": "+{{count}}个场景",
       "translationManage": "翻译管理 - {{mbti}}",
+      "viewDetails": "查看详情",
+      "detailTitle": "{{mbti}} · {{id}} 详情",
       "section": {
         "basicInfo": "基本信息",
         "personalityTraits": "性格特征",
@@ -903,6 +905,7 @@
         "socialTraits": "社交特征",
         "communicationPatterns": "沟通模式",
         "openingStyle": "开场风格",
+        "responsesToArguments": "对不同观点的回应",
         "keyPhrases": "关键短语",
         "more": "+{{count}}个",
         "winConditions": "胜利条件",

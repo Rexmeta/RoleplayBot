@@ -808,6 +808,8 @@
       "usedInScenarios": "Used in {{count}} scenarios",
       "moreScenarios": "+{{count}} more scenarios",
       "translationManage": "Translation Management - {{mbti}}",
+      "viewDetails": "View details",
+      "detailTitle": "{{mbti}} · {{id}} details",
       "section": {
         "basicInfo": "Basic Information",
         "personalityTraits": "Personality Traits",
@@ -913,6 +915,7 @@
         "socialTraits": "Social Traits",
         "communicationPatterns": "Communication Patterns",
         "openingStyle": "Opening Style",
+        "responsesToArguments": "Responses to Arguments",
         "keyPhrases": "Key Phrases",
         "more": "+{{count}} more",
         "winConditions": "Win Conditions",

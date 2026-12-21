@@ -843,6 +843,8 @@
       "usedInScenarios": "{{count}}개 시나리오에서 사용",
       "moreScenarios": "+{{count}}개 시나리오 더",
       "translationManage": "번역 관리 - {{mbti}}",
+      "viewDetails": "상세 보기",
+      "detailTitle": "{{mbti}} · {{id}} 상세 정보",
       "section": {
         "basicInfo": "기본 정보",
         "personalityTraits": "성격 특성",
@@ -948,6 +950,7 @@
         "socialTraits": "사회적 특성",
         "communicationPatterns": "의사소통 패턴",
         "openingStyle": "대화 시작 스타일",
+        "responsesToArguments": "주장에 대한 응답",
         "keyPhrases": "주요 표현",
         "more": "+{{count}}개 더",
         "winConditions": "승리 조건",

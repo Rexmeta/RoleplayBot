@@ -12,12 +12,13 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { MoreVertical, RefreshCw, Languages, Download, Upload, Wand2 } from 'lucide-react';
+import { MoreVertical, RefreshCw, Languages, Download, Upload, Wand2, Eye } from 'lucide-react';
 import { PersonaEditor, PersonaEditorRegion } from './personaEditor/PersonaEditor';
 import { AiGenerateButton, EditorGroup, Field, FieldGrid, ToggleRow } from './contentEditor/EditorPrimitives';
 import { AdminListFilterBar } from './contentEditor';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PersonaTranslationEditor } from './PersonaTranslationEditor';
+import { PersonaDetailsDialog } from './PersonaDetailsDialog';
 import { PersonaAvatarSettings, type PersonaAvatarMode, type PersonaLiveAvatar } from './PersonaAvatarSettings';
 import { toMediaUrl } from '@/lib/mediaUrl';
 import { useAuth } from '@/hooks/useAuth';
@@ -405,6 +406,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
   const [editingPersona, setEditingPersona] = useState<MBTIPersona | null>(null);
   const [deletingPersona, setDeletingPersona] = useState<MBTIPersona | null>(null);
   const [translatingPersona, setTranslatingPersona] = useState<MBTIPersona | null>(null);
+  const [viewingPersonaDetails, setViewingPersonaDetails] = useState<MBTIPersona | null>(null);
   
   // 이미지 생성 상태
   const [isGeneratingBase, setIsGeneratingBase] = useState(false);
@@ -2243,6 +2245,13 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
+                        onClick={() => setViewingPersonaDetails(persona)}
+                        data-testid={`button-details-persona-${persona.id}`}
+                      >
+                        <Eye className="mr-2 h-4 w-4" />
+                        {t('admin.personaManager.viewDetails')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         onClick={() => handleEdit(persona)}
                         data-testid={`button-edit-persona-${persona.id}`}
                       >
@@ -2299,7 +2308,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                   <div>
                     <h4 className="font-medium text-slate-700 mb-1">{t('admin.personaManager.card.personalityTraits')}</h4>
                     <div className="flex flex-wrap gap-1">
-                      {(persona.personality_traits || []).map((trait, index) => (
+                      {(persona.personality_traits || []).slice(0, 3).map((trait, index) => (
                         <Badge key={index} variant="secondary" className="text-xs">
                           {trait}
                         </Badge>
@@ -2311,116 +2320,6 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                     <h4 className="font-medium text-slate-700 mb-1">{t('admin.personaManager.card.motivation')}</h4>
                     <p className="text-sm text-slate-600">{persona.motivation}</p>
                   </div>
-
-                  {persona.fears && persona.fears.length > 0 && (
-                    <div>
-                      <h4 className="font-medium text-slate-700 mb-1">{t('admin.personaManager.card.fears')}</h4>
-                      <div className="flex flex-wrap gap-1">
-                        {persona.fears.map((fear, index) => (
-                          <Badge key={index} variant="outline" className="text-xs bg-red-50 text-red-700">
-                            {fear}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {persona.background && (
-                    <div>
-                      <h4 className="font-medium text-slate-700 mb-1">{t('admin.personaManager.card.background')}</h4>
-                      {persona.background.personal_values && persona.background.personal_values.length > 0 && (
-                        <div className="mb-2">
-                          <p className="text-xs text-slate-500 mb-1">{t('admin.personaManager.card.values')}:</p>
-                          <div className="flex flex-wrap gap-1">
-                            {persona.background.personal_values.map((value, index) => (
-                              <Badge key={index} variant="outline" className="text-xs bg-blue-50 text-blue-700">
-                                {value}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {persona.background.hobbies && persona.background.hobbies.length > 0 && (
-                        <div className="mb-2">
-                          <p className="text-xs text-slate-500 mb-1">{t('admin.personaManager.card.hobbies')}:</p>
-                          <div className="flex flex-wrap gap-1">
-                            {persona.background.hobbies.map((hobby, index) => (
-                              <Badge key={index} variant="outline" className="text-xs bg-green-50 text-green-700">
-                                {hobby}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {persona.background.social && (
-                        <div>
-                          <p className="text-xs text-slate-500 mb-1">{t('admin.personaManager.card.socialTraits')}:</p>
-                          <p className="text-xs text-slate-600">{persona.background.social.preference} - {persona.background.social.behavior}</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {persona.communication_patterns && (
-                    <div>
-                      <h4 className="font-medium text-slate-700 mb-1">{t('admin.personaManager.card.communicationPatterns')}</h4>
-                      {persona.communication_patterns.opening_style && (
-                        <div className="mb-2">
-                          <p className="text-xs text-slate-500">{t('admin.personaManager.card.openingStyle')}:</p>
-                          <p className="text-xs text-slate-600">{persona.communication_patterns.opening_style}</p>
-                        </div>
-                      )}
-                      {persona.communication_patterns.key_phrases && persona.communication_patterns.key_phrases.length > 0 && (
-                        <div className="mb-2">
-                          <p className="text-xs text-slate-500 mb-1">{t('admin.personaManager.card.keyPhrases')}:</p>
-                          <div className="flex flex-wrap gap-1">
-                            {persona.communication_patterns.key_phrases.slice(0, 2).map((phrase, index) => (
-                              <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                                "{phrase}"
-                              </Badge>
-                            ))}
-                            {persona.communication_patterns.key_phrases.length > 2 && (
-                              <Badge variant="outline" className="text-xs">
-                                {t('admin.personaManager.card.more', { count: persona.communication_patterns.key_phrases.length - 2 })}
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                      {persona.communication_patterns.win_conditions && persona.communication_patterns.win_conditions.length > 0 && (
-                        <div>
-                          <p className="text-xs text-slate-500 mb-1">{t('admin.personaManager.card.winConditions')}:</p>
-                          <div className="flex flex-wrap gap-1">
-                            {persona.communication_patterns.win_conditions.map((condition, index) => (
-                              <Badge key={index} variant="outline" className="text-xs bg-yellow-50 text-yellow-700">
-                                {condition}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {persona.voice && (
-                    <div>
-                      <h4 className="font-medium text-slate-700 mb-1">{t('admin.personaManager.card.voiceTraits')}</h4>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {persona.voice.tone && (
-                          <div>
-                            <p className="text-xs text-slate-500">{t('admin.personaManager.card.tone')}:</p>
-                            <p className="text-xs text-slate-600">{persona.voice.tone}</p>
-                          </div>
-                        )}
-                        {persona.voice.pace && (
-                          <div>
-                            <p className="text-xs text-slate-500">{t('admin.personaManager.card.pace')}:</p>
-                            <p className="text-xs text-slate-600">{persona.voice.pace}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
 
                   {scenarioUsage.length > 0 && (
                     <div>
@@ -2483,9 +2382,16 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         </div>
       )}
 
+      <PersonaDetailsDialog
+        persona={viewingPersonaDetails}
+        onOpenChange={(open) => {
+          if (!open) setViewingPersonaDetails(null);
+        }}
+      />
+
       {/* 이미지 원본 보기 모달 */}
       {viewingImage && (
-        <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
+      <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
           <DialogContent className="max-w-4xl">
             <DialogHeader>
               <DialogTitle>{t(`admin.personaManager.emotions.${emotionKeyMap[viewingImage.emotion] || viewingImage.emotion}`)} {t('admin.personaManager.image.expressionTitle')}</DialogTitle>

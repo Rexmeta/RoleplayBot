@@ -798,6 +798,8 @@
       "usedInScenarios": "{{count}}個のシナリオで使用中",
       "moreScenarios": "+{{count}}個のシナリオ",
       "translationManage": "翻訳管理 - {{mbti}}",
+      "viewDetails": "詳細を見る",
+      "detailTitle": "{{mbti}} · {{id}} 詳細",
       "section": {
         "basicInfo": "基本情報",
         "personalityTraits": "性格特性",
@@ -903,6 +905,7 @@
         "socialTraits": "社会的特性",
         "communicationPatterns": "コミュニケーションパターン",
         "openingStyle": "会話の始め方",
+        "responsesToArguments": "意見への応答",
         "keyPhrases": "主要フレーズ",
         "more": "+{{count}}個",
         "winConditions": "勝利条件",
