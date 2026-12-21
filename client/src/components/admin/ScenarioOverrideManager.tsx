@@ -37,13 +37,46 @@ const exampleTemplates: ExampleTemplate[] = [
   {
     id: "b2b-delivery-delay",
     title: "B2B 납기 지연 응대",
-    description: "납기 지연 문의에 공감하고 확인된 일정과 후속 안내를 약속합니다.",
+    description: "영업·고객지원 조직에서 납기 지연 문의에 응대하는 예시입니다.",
     data: {
       terminology: { 고객: "고객사 담당자", 제품: "솔루션" },
-      policyConstraints: ["구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다."],
+      policyConstraints: ["확인되지 않은 출고일이나 보상 금액을 약속하지 않는다. 담당 팀에 확인한 뒤 회신 시점과 함께 안내한다."],
       forbiddenPhrases: ["원래 규정이 그렇습니다", "저희 쪽 잘못은 아닙니다"],
-      customIncidents: ["상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다."],
-    } satisfies ScenarioOverrideData,
+      customIncidents: ["상대방이 계약 해지를 언급하면 먼저 불편에 공감하고, 확인된 대안 일정과 다음 안내 시점을 제시한다."],
+    },
+  },
+  {
+    id: "customer-product-inquiry",
+    title: "제품·서비스 문의 응대",
+    description: "고객의 기능, 이용 방법, 도입 가능 여부를 안내하는 예시입니다.",
+    data: {
+      terminology: { 사용자: "고객", 기능: "제공 기능", "무료 체험": "체험 이용" },
+      policyConstraints: ["현재 공개된 안내 자료나 확인된 제품 정보만 설명한다. 미확정 기능, 출시 일정, 가격은 확정된 사실처럼 답하지 않고 담당자 확인을 안내한다."],
+      forbiddenPhrases: ["당연히 됩니다", "아마 곧 나올 거예요"],
+      customIncidents: ["문의 내용이 모호하면 사용 목적과 현재 겪는 문제를 먼저 한 가지씩 확인한 뒤 관련 안내만 제공한다."],
+    },
+  },
+  {
+    id: "service-outage",
+    title: "서비스 장애 안내",
+    description: "접속 오류나 기능 장애를 겪는 고객에게 상황과 다음 안내를 전하는 예시입니다.",
+    data: {
+      terminology: { 장애: "서비스 이용 문제", 복구: "정상화" },
+      policyConstraints: ["장애 원인, 영향 범위, 복구 완료 시각은 확인된 내용만 안내한다. 확인되지 않은 정보는 추측하지 않고 다음 공지 예정 시점을 알린다."],
+      forbiddenPhrases: ["금방 해결됩니다", "고객님 환경 문제입니다"],
+      customIncidents: ["여러 고객에게 영향이 있는 것으로 보이면 개인 기기 설정 안내부터 반복하지 말고, 공지된 장애 상태와 공식 안내 경로를 먼저 공유한다."],
+    },
+  },
+  {
+    id: "refund-complaint",
+    title: "환불·불만 접수 응대",
+    description: "환불 요청이나 강한 불만을 차분히 접수하고 검토 절차를 안내하는 예시입니다.",
+    data: {
+      terminology: { 환불: "환불 검토", 민원: "고객 의견" },
+      policyConstraints: ["환불 가능 여부와 처리 기한은 적용 정책과 담당자 확인 후 안내한다. 접수만으로 승인이나 처리 완료를 약속하지 않는다."],
+      forbiddenPhrases: ["환불은 절대 안 됩니다", "그건 고객님 책임입니다"],
+      customIncidents: ["고객이 화가 난 경우 먼저 불편을 인정하고 요청 사항을 요약해 확인한 뒤, 필요한 정보와 검토 후 회신 절차를 안내한다."],
+    },
   },
   {
     id: "refund-inquiry",
@@ -509,7 +542,7 @@ export function ScenarioOverrideManager() {
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">정책 제약</dt>
-                  <dd>구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.</dd>
+                  <dd>확인되지 않은 출고일이나 보상 금액을 약속하지 않는다. 담당 팀에 확인한 뒤 회신 시점과 함께 안내한다.</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">금지 표현</dt>
@@ -517,7 +550,7 @@ export function ScenarioOverrideManager() {
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">추가 상황 지침</dt>
-                  <dd>상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.</dd>
+                  <dd>상대방이 계약 해지를 언급하면 먼저 불편에 공감하고, 확인된 대안 일정과 다음 안내 시점을 제시한다.</dd>
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="font-medium text-foreground">평가 가중치</dt>
@@ -649,9 +682,9 @@ export function ScenarioOverrideManager() {
               {org && (!org.isActive || !companyActive) && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>조직 또는 소속 회사가 비활성 상태입니다. 기존 설정은 조회할 수 있지만 신규 적용·저장은 차단됩니다.</AlertDescription></Alert>}
               {record && empty(record.override) && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>과거의 빈 설정입니다. 항목을 추가하거나 명시적으로 삭제하세요.</AlertDescription></Alert>}
               <Card>
-                <CardHeader className="space-y-1">
+              <CardHeader className="space-y-1">
                   <CardTitle className="text-sm">예시 템플릿으로 시작하기</CardTitle>
-                  <p className="text-xs text-muted-foreground">템플릿을 적용하면 현재 초안과 추가 전 입력을 대체합니다. 평가 가중치는 시나리오별 루브릭을 확인한 뒤 따로 설정하세요.</p>
+                  <p className="text-xs text-muted-foreground">업무 상황에 맞는 예시를 골라 전체 내용을 먼저 확인하세요. 적용을 확정하면 현재 초안과 추가 전 입력을 대체합니다. 평가 가중치는 시나리오별 루브릭을 확인한 뒤 따로 설정하세요.</p>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
@@ -666,10 +699,11 @@ export function ScenarioOverrideManager() {
                     <Button
                       type="button"
                       variant="outline"
+                      aria-label={`${selectedTemplate.title} 내용 미리보기`}
                       disabled={!isAdmin || !validPair || key !== initializedKey || detailQuery.isLoading || detailQuery.isError || mutationsPending || conflict}
                       onClick={() => applyExampleTemplate(selectedTemplate)}
                     >
-                      예시 적용
+                      내용 미리보기
                     </Button>
                   </div>
                   <div className="rounded-md border p-3">
