@@ -6,3 +6,4 @@ vite.config.ts.*
 *.tar.gz
 coverage/
 /generated-artifacts/
+/attached_assets/generated_images/scenario-covers/
