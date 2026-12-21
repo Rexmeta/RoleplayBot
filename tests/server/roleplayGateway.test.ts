@@ -180,3 +180,18 @@ it("blocks legacy dispatch and closes voice before a provider session opens, inc
   expect(blockExternalVoice(socket)).toBe(false);
   expect(rejectLegacyRoleplay).not.toThrow();
 });
+
+it("replays only the same masked request for the same org and destination", async () => {
+  respond(JSON.stringify(report));
+  const { hash } = await gatewayFeedback("p", turns, dims, "ko");
+  const expected = { org: "org", hash };
+  respond(JSON.stringify(report));
+  await gatewayFeedback("p", turns, dims, "ko", expected);
+  expect(m.network.mock.calls[1][1].body).toBe(m.network.mock.calls[0][1].body);
+  await expect(gatewayFeedback("p", turns, dims, "en", expected)).rejects.toMatchObject({ status: 403 });
+  await expect(gatewayFeedback("p", turns, dims, "ko", {org:"other", hash})).rejects.toMatchObject({ status: 403 });
+  vi.stubEnv("COACH_GATEWAY_CONFIG", config().replaceAll("service.invalid", "different.invalid"));
+  await expect(gatewayFeedback("p", turns, dims, "ko", expected)).rejects.toMatchObject({ status: 403 });
+  expect(m.network).toHaveBeenCalledTimes(2);
+  expect(m.insert).toHaveBeenCalledTimes(2);
+});

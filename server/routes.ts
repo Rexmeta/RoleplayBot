@@ -1,3 +1,4 @@
+import calibrationRouter from "./routes/calibration";
 import privacyRouter from "./routes/privacy";
 import { startRetention } from "./services/enterprise/retention";
 import { enterpriseDirectory } from "./routes/enterpriseDirectory";
@@ -67,6 +68,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use("/api/enterprise", enterpriseIdentity);
   app.get("/api/enterprise/directory", isAuthenticated, enterpriseDirectory);
   setupAuth(app);
+  app.use("/api/calibration", isAuthenticated, calibrationRouter);
   app.use("/api/privacy", isAuthenticated, privacyRouter);
   startRetention();
   if (!protectedRoleplay()) app.use(createGuestDemoRouter());

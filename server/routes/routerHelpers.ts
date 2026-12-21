@@ -410,6 +410,13 @@ export async function generateAndSaveFeedback(
     feedbackData = report.data;
     modelSnapshot.model = report.model;
     modelSnapshot.provider = "enterprise-gateway";
+    modelSnapshot.inputHash = report.hash;
+    modelSnapshot.language = userLanguage;
+    if (evaluationPromptSnapshot) {
+      evaluationPromptSnapshot.dimensions = activeDimensions.map((d: any) => ({
+        key: d.key, description: d.description ?? null, evaluationPrompt: d.evaluationPrompt ?? null,
+      }));
+    }
   } else if (quick) {
     // 외부 연결: 전체 리포트 대신 종합 점수와 종합 코멘트만 한 번의 호출로 생성한다.
     const { generateQuickFeedback } = await import('../services/quickFeedback');

@@ -1,3 +1,4 @@
+import { Calibration } from "@/components/admin/Calibration";
 import { PrivacyPanel } from "@/components/PrivacyPanel";
 import { EnterpriseDirectory } from "@/components/admin/EnterpriseDirectory";
 import { CoachGatewayUsage } from "@/components/admin/CoachGatewayUsage";
@@ -301,6 +302,7 @@ export default function AdminDashboard() {
           </WorkspacePanel>
 
           <WorkspacePanel id="performance">
+            {activeTab === "performance" && user?.id && (user.role === "admin" || user.role === "operator") && <Calibration key={user.id} reviewer={user.id} />}
             <PerformanceTab
               performance={performance}
               trends={trends}

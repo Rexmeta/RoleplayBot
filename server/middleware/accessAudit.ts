@@ -8,7 +8,7 @@ export function fingerprint(id: unknown) {
 }
 // Use the route template, never the URL, body, transcript or query string.
 export function accessAudit(
-  area: "privacy" | "identity" | "competency" | "analytics" | "hr" | "conversation" | "coach" | "ledger",
+  area: "calibration" | "privacy" | "identity" | "competency" | "analytics" | "hr" | "conversation" | "coach" | "ledger",
 ): RequestHandler {
   return (req, res, next) => {
     const eventId = randomUUID();

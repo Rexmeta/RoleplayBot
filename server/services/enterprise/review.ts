@@ -198,3 +198,23 @@ export async function reviewerRows(id: string, member?: string) {
     allFeedbacks: rows.flatMap((r) => (r.report ? [r.report] : [])),
   };
 }
+
+// Reuse the live scenario assignment and privacy exclusions on every read.
+export function calibrationSources(org:string, reviewer:string, category:string|null, id?:string) {
+  return db.select({
+    id: reports.id, run: personas.id, scenario:runs.scenarioId,title:runs.scenarioName,
+    version:runs.scenarioVersionId, rubric:reports.rubricSnapshot, model:reports.modelSnapshot,
+    prompt:reports.evaluationPromptSnapshot, turns:reports.conversationSnapshot, scores:reports.scores,
+    details:sql<unknown>`${reports.detailedFeedback}->'scores'`,
+  }).from(reports)
+    .innerJoin(personas,eq(personas.id,reports.personaRunId))
+    .innerJoin(runs,eq(runs.id,personas.scenarioRunId))
+    .innerJoin(users,eq(users.id,runs.userId))
+    .innerJoin(organizations,eq(organizations.id,users.organizationId))
+    .innerJoin(scenarios,eq(scenarios.id,runs.scenarioId))
+    .innerJoin(grants,eq(grants.scenario,scenarios.id))
+    .where(and(scope(org,reviewer,category),eq(runs.gatewayOrgId,org),isNull(runs.competencyBinding),
+      sql`${runs.userId} <> ${reviewer}`,eq(reports.reportStatus,"valid"),eq(personas.feedbackStatus,"completed"),
+      id ? eq(reports.id,id):undefined))
+    .orderBy(sql`${reports.createdAt} desc`,reports.id).limit(id?1:100);
+}
