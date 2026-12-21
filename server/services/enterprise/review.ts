@@ -218,3 +218,86 @@ export function calibrationSources(org:string, reviewer:string, category:string|
       id ? eq(reports.id,id):undefined))
     .orderBy(sql`${reports.createdAt} desc`,reports.id).limit(id?1:100);
 }
+
+// The HR view cannot read transcripts, private practice, calibration notes or personal plans.
+export async function impactSource(
+  org: string,
+  reviewer: string,
+  selected?: string,
+) {
+  const { programs: q, completions: t } = await import("./impactTables");
+  const { impact } = await import("./impact");
+  const eligible = and(
+    scope(org, reviewer),
+    eq(runs.gatewayOrgId, org),
+    isNull(runs.competencyBinding),
+    eq(reports.reportStatus, "valid"),
+    eq(personas.feedbackStatus, "completed"),
+    eq(q.org, org),
+    eq(q.enabled, true),
+    sql`${reports.modelSnapshot}->>'provider' = 'enterprise-gateway'`,
+    sql`${reports.modelSnapshot}->>'language' = ${personas.language}`,
+    sql`${reports.rubricSnapshot}->>'version' = ${reports.criteriaSetVersion}::text`,
+    eq(t.org, org),
+    sql`${t.completed} >= ${q.start} and ${t.completed} < ${q.end}`,
+    sql`${personas.startedAt} at time zone 'UTC' >= ${q.beforeFrom} and ${personas.completedAt} at time zone 'UTC' < ${q.afterUntil}`,
+  );
+  const joined = db
+    .selectDistinct({ id: q.id, title: q.title, start: q.start })
+    .from(q)
+    .innerJoin(runs, eq(runs.scenarioId, q.scenario))
+    .innerJoin(t, and(eq(t.program, q.id), eq(t.learner, runs.userId)))
+    .innerJoin(personas, eq(personas.scenarioRunId, runs.id))
+    .innerJoin(reports, eq(reports.personaRunId, personas.id))
+    .innerJoin(users, eq(users.id, runs.userId))
+    .innerJoin(organizations, eq(organizations.id, users.organizationId))
+    .innerJoin(scenarios, eq(scenarios.id, runs.scenarioId))
+    .innerJoin(grants, eq(grants.scenario, scenarios.id))
+    .where(eligible)
+    .orderBy(sql`${q.start} desc`, q.id);
+  const choices = await joined;
+  const id = selected ?? choices[0]?.id;
+  if (!id || !choices.some((c) => c.id === id))
+    return { choices, report: null };
+  const [program] = await db
+    .select()
+    .from(q)
+    .where(and(eq(q.id, id), eq(q.org, org), eq(q.enabled, true)));
+  if (!program) return { choices, report: null };
+  const rows = await db
+    .select({
+      id: reports.id,
+      owner: users.id,
+      department: t.department,
+      grade: t.grade,
+      job: t.job,
+      at: personas.completedAt,
+      started: personas.startedAt,
+      scenarioVersion: runs.scenarioVersionId,
+      persona: personas.personaId,
+      difficulty: personas.difficulty,
+      mode: personas.mode,
+      language: personas.language,
+      model: sql<string | null>`${reports.modelSnapshot}->>'model'`,
+      rubric: sql<string | null>`${reports.rubricSnapshot}->>'id'`,
+      version: reports.criteriaSetVersion,
+      scores: reports.scores,
+    })
+    .from(q)
+    .innerJoin(runs, eq(runs.scenarioId, q.scenario))
+    .innerJoin(t, and(eq(t.program, q.id), eq(t.learner, runs.userId)))
+    .innerJoin(personas, eq(personas.scenarioRunId, runs.id))
+    .innerJoin(reports, eq(reports.personaRunId, personas.id))
+    .innerJoin(users, eq(users.id, runs.userId))
+    .innerJoin(organizations, eq(organizations.id, users.organizationId))
+    .innerJoin(scenarios, eq(scenarios.id, runs.scenarioId))
+    .innerJoin(grants, eq(grants.scenario, scenarios.id))
+    .where(and(eligible, eq(q.id, id)));
+  return {
+    choices,
+    report: impact(
+      program,
+      rows.flatMap((r) => (r.at ? [{ ...r, at: r.at }] : [])),
+    ),
+  };
+}

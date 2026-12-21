@@ -1,3 +1,4 @@
+import { ImpactPanel } from "@/components/admin/ImpactPanel";
 import { Calibration } from "@/components/admin/Calibration";
 import { PrivacyPanel } from "@/components/PrivacyPanel";
 import { EnterpriseDirectory } from "@/components/admin/EnterpriseDirectory";
@@ -302,6 +303,7 @@ export default function AdminDashboard() {
           </WorkspacePanel>
 
           <WorkspacePanel id="performance">
+            {activeTab === "performance" && user?.id && !user.assignedCategoryId && (user.role === "admin" || user.role === "operator") && <ImpactPanel key={user.id} reviewer={user.id} />}
             {activeTab === "performance" && user?.id && (user.role === "admin" || user.role === "operator") && <Calibration key={user.id} reviewer={user.id} />}
             <PerformanceTab
               performance={performance}

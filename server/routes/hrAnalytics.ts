@@ -1,6 +1,6 @@
 import { accessAudit } from "../middleware/accessAudit";
 import { hrOrg } from "../services/enterprise/policy";
-import { scopedReports } from "../services/enterprise/review";
+import { scopedReports, impactSource } from "../services/enterprise/review";
 import { Router } from "express";
 import { storage } from "../storage";
 import { db } from "../storage/db";
@@ -77,6 +77,17 @@ export default function createHrAnalyticsRouter(isAuthenticated: any) {
   });
 
   const hrRoleGate = [isAuthenticated, isOperatorOrAdmin, planGate];
+
+  router.get("/api/analytics/hr/impact", ...hrRoleGate, asyncHandler(async (req: any, res) => {
+    if (process.env.HRD_IMPACT_ENABLED !== "true") return res.sendStatus(404);
+    const { program } = req.query;
+    if (req.playBinding || Object.keys(req.query).some(k => k !== "program") ||
+        (program !== undefined && (typeof program !== "string" || !program || program.length > 150)))
+      return res.sendStatus(400);
+    res.set("Cache-Control", "private, no-store");
+    const data = await impactSource(res.locals.reviewOrg, req.user.id, program);
+    res.json(data);
+  }));
 
   router.get("/api/analytics/hr/plan-status", isAuthenticated, asyncHandler(async (req: any, res) => {
     const user = req.user;

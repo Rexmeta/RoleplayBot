@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getOrganization: vi.fn(),
   scopedReports: vi.fn(),
+  impactSource: vi.fn(),
 }));
 vi.mock("../../server/storage", () => ({ storage: mocks }));
 vi.mock("../../server/storage/db", () => ({ db: {} }));
 vi.mock("@shared/schema", () => ({ hrBenchmarkTargets: {}, users: {} }));
 vi.mock("../../server/services/enterprise/review", () => ({
   scopedReports: mocks.scopedReports,
+  impactSource: mocks.impactSource,
 }));
 vi.mock("../../server/routes/routerHelpers", () => ({
   asyncHandler: (fn: any) => (req: any, res: any, next: any) =>
@@ -100,4 +102,25 @@ it("projects approved reports without including the raw conversation", async () 
     .expect(200);
   expect(r.body.sessions[0].overallScore).toBe(80);
   expect(r.text).not.toContain("private");
+});
+
+it("limits impact to the active reviewer and one program filter", async () => {
+  const url = "/api/analytics/hr/impact";
+  try {
+    vi.stubEnv("HRD_IMPACT_ENABLED", "false");
+    await request(app).get(url).expect(404);
+    vi.stubEnv("HRD_IMPACT_ENABLED", "true");
+    await request(app).get(url + "?orgId=B").expect(403);
+    await request(app).get(url + "?learner=a").expect(400);
+    await request(app).get(url + "?program=a&program=b").expect(400);
+    mocks.getUser.mockResolvedValueOnce({ ...actor, isActive: false });
+    await request(app).get(url).expect(403);
+    expect(mocks.impactSource).not.toHaveBeenCalled();
+    mocks.impactSource.mockResolvedValue({ choices: [], report: null });
+    await request(app).get(url + "?program=P").expect(200)
+      .expect("Cache-Control", "private, no-store");
+    expect(mocks.impactSource).toHaveBeenCalledWith("A", "r", "P");
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

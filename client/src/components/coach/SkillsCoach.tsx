@@ -1,3 +1,4 @@
+import { developmentSteps } from "@shared/hrdImpact";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -29,6 +30,7 @@ const label = "text-xs font-semibold tracking-widest text-teal-700";
 export function MySkills({ owner }: { owner: string }) {
   const { data } = useCoach<SkillHistory[]>("me", owner);
   if (!data?.length) return null;
+  const steps = developmentSteps(data);
   return (
     <section className={card} id="my-skills">
       <p className={label}>MY SKILLS</p>
@@ -37,6 +39,16 @@ export function MySkills({ owner }: { owner: string }) {
         최근 유효 평가 100건 내에서 시나리오와 평가 기준별로 표시합니다. 코칭
         연습은 제외됩니다.
       </p>
+      {steps.length > 0 && <div className="my-4 space-y-3 rounded-xl bg-teal-50 p-4">
+        <h3 className="font-semibold">나의 7일 육성계획</h3>
+        <p className="text-sm">최근 점수와 목표의 차이, 역량 가중치를 기준으로 정한 연습 순서입니다. 3일 후 실무에서 시도하고 7일 후 같은 상황을 다시 연습하세요.</p>
+        {steps.map((s,i)=><div key={i} className="rounded-lg bg-white p-3 text-sm">
+          <p className="font-semibold">{i+1}. {s.name} · 목표 {s.target}%까지 {s.gap}%p</p>
+          <p className="my-1">{s.goal}</p>
+          <p className="mb-2 text-slate-600">연습 문장 “{s.example}”</p>
+          <Link className="text-teal-800 underline" href={"/feedback/"+encodeURIComponent(s.runId)}>{s.title} 피드백에서 연습하기</Link>
+        </div>)}
+      </div>}
       {data.map(({ name, goal, target, observations, title, version,job,grade,frameworkVersion }, i) => {
         const last = observations[0];
         return (
