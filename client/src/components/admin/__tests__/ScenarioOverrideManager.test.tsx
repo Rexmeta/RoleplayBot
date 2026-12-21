@@ -321,4 +321,39 @@ describe("ScenarioOverrideManager", () => {
     await waitFor(() => expect(calls.filter(c => c.method === write.method)).toHaveLength(2));
     expect(calls.filter(c => c.method === write.method)[1].body.expectedOverrideId).toBe("replacement-id");
   });
+
+  it("displays the collapsible beginner guide and toggles its visibility", async () => {
+    const { user } = setup();
+    const toggle = await screen.findByTestId("override-guide-toggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("조직 Override란?")).toBeTruthy();
+    expect(screen.getByText("4단계 설정 순서")).toBeTruthy();
+    expect(screen.getByText(/실제 설정 종합 예시/)).toBeTruthy();
+    expect(screen.getByText("핵심 주의사항")).toBeTruthy();
+    expect(screen.getAllByText(/새로 시작하는 실행부터/).length).toBeGreaterThanOrEqual(1);
+
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("조직 Override란?")).toBeNull();
+
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("조직 Override란?")).toBeTruthy();
+  });
+
+  it("shows beginner-friendly empty state, field examples, weight calculation example, and preview guidance", async () => {
+    const { user } = setup();
+    expect(await screen.findByText("아직 등록된 조직 Override가 없습니다.")).toBeTruthy();
+    expect(screen.getByText(/아래 ‘대상 선택’에서 회사\/조직과 시나리오를 고른 뒤/)).toBeTruthy();
+
+    await chooseTarget(user);
+    expect(await screen.findByPlaceholderText("원래 용어 (예: 고객, 제품)")).toBeTruthy();
+    expect(screen.getByPlaceholderText("조직 권장 용어 (예: 고객사 담당자, 솔루션)")).toBeTruthy();
+    expect(screen.getByPlaceholderText("예: 원래 규정이 그렇습니다")).toBeTruthy();
+    expect(screen.getByPlaceholderText("예: 4 (0~10)")).toBeTruthy();
+    expect(screen.getByText(/계산 예시: 평가 항목 3개의 상대값이 명확성 2, 공감 4, 실행 계획 4라면/)).toBeTruthy();
+    expect(await screen.findByText("시나리오에 기본으로 설정된 값")).toBeTruthy();
+    expect(screen.getByText("이 조직에 추가로 입력한 초안")).toBeTruthy();
+    expect(screen.getByText("기본값과 조직 설정이 합쳐진 실제 적용 결과")).toBeTruthy();
+  });
 });

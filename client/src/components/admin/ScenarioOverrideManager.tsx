@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Plus, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
+import { AlertTriangle, BarChart3, BookOpen, ChevronDown, ChevronUp, Plus, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
 import { scenarioOverrideDataSchema, type ScenarioOverrideData } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
@@ -23,9 +23,27 @@ type Options = { organizations: Organization[]; scenarios: Scenario[] };
 const blank: ScenarioOverrideData = {};
 const labels: Record<string, string> = { clarity: "명확성", empathy: "공감", logic: "논리", ownership: "책임감", actionPlan: "실행 계획" };
 const arrayFields = [
-  { key: "policyConstraints", label: "정책 제약", note: "응답 작성 지침입니다. 자동 감점이나 법적 준수 보장을 의미하지 않으며, 안전 우선 규칙을 낮출 수 없습니다." },
-  { key: "forbiddenPhrases", label: "금지 표현", note: "응답 지침으로만 사용됩니다. 학습자 발화를 자동 감점하거나 차단하지 않습니다." },
-  { key: "customIncidents", label: "추가 상황 지침", note: "기존 문자열 배열과 호환되는 상황 안내입니다. 사건을 자동으로 트리거하지 않습니다." },
+  {
+    key: "policyConstraints",
+    label: "정책 제약",
+    note: "AI가 대화 중 반드시 지켜야 할 조직의 응대 원칙이나 안내 절차를 적습니다. AI 응답 참고 지침이며, 자동 감점이나 법적 준수를 보장하지 않고 기본 안전 규칙보다 우선할 수 없습니다.",
+    example: "예: 보상 금액이나 할인율을 즉석에서 약속하지 말고 담당자 확인 후 안내한다.",
+    placeholder: "예: 구체적인 보상 금액은 담당자 확인 후 회신하겠다고 안내한다.",
+  },
+  {
+    key: "forbiddenPhrases",
+    label: "금지 표현",
+    note: "조직 문화나 브랜드 톤에 맞지 않아 AI 응답에서 피해야 할 말투·표현을 적습니다. AI 응답 작성 참고용이며, 학습자의 발화를 자동 감점하거나 차단하지 않습니다.",
+    example: "예: “원래 규정이 그렇습니다”, “저희 쪽 잘못은 아닙니다”",
+    placeholder: "예: 원래 규정이 그렇습니다",
+  },
+  {
+    key: "customIncidents",
+    label: "추가 상황 지침",
+    note: "특정 민원·돌발 상황이나 조직 특유의 맥락이 나올 때 AI가 참고할 대응 안내를 적습니다. 대화 흐름에 참고할 배경 지침이며, 특정 사건을 자동으로 발생시키지는 않습니다.",
+    example: "예: 상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.",
+    placeholder: "예: 상대방이 계약 해지를 언급하면 먼저 공감한 뒤 대안 일정을 제시한다.",
+  },
 ] as const;
 
 function normalizeRecord(value: any): OverrideRecord | null {
@@ -66,6 +84,7 @@ export function ScenarioOverrideManager() {
   const [filterOrg, setFilterOrg] = useState("");
   const [filterScenario, setFilterScenario] = useState("");
   const [filterSearch, setFilterSearch] = useState("");
+  const [guideOpen, setGuideOpen] = useState(true);
 
   const optionsQuery = useQuery<Options>({ queryKey: ["/api/admin/scenario-overrides/options"] });
   const orgs = optionsQuery.data?.organizations ?? [];
@@ -310,8 +329,98 @@ export function ScenarioOverrideManager() {
     <div className="space-y-6">
       <header className="space-y-1">
         <h2 className="text-xl font-semibold">조직별 시나리오 Override</h2>
-        <p className="text-sm text-muted-foreground">기본 시나리오를 보존하면서 조직별 응답 지침과 평가 비중을 설정합니다.</p>
+        <p className="text-sm text-muted-foreground">기본 시나리오를 복제하거나 수정하지 않고, 조직별 맞춤 용어·응대 지침·평가 비중을 덧씌워 설정합니다.</p>
       </header>
+      <Card className="border-primary/20 bg-muted/30">
+        <CardHeader className="py-3">
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <BookOpen className="h-4 w-4 text-primary" aria-hidden="true" />
+              처음 사용하시나요? 조직 Override 사용 가이드
+            </CardTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={guideOpen}
+              aria-controls="override-beginner-guide"
+              data-testid="override-guide-toggle"
+              onClick={() => setGuideOpen(prev => !prev)}
+            >
+              {guideOpen ? (
+                <>접기<ChevronUp className="ml-1 h-4 w-4" aria-hidden="true" /></>
+              ) : (
+                <>펼치기<ChevronDown className="ml-1 h-4 w-4" aria-hidden="true" /></>
+              )}
+            </Button>
+          </div>
+        </CardHeader>
+        {guideOpen && (
+          <CardContent id="override-beginner-guide" className="space-y-4 pt-0 text-xs leading-relaxed text-muted-foreground">
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">조직 Override란?</p>
+              <p>
+                기본 시나리오를 복제하거나 원본을 바꾸지 않고, 선택한 조직에만 적용되는 맞춤 설정 레이어를 얹는 기능입니다.
+                필요한 항목만 입력하면 나머지 항목은 시나리오의 공통 기본값을 그대로 유지합니다.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-medium text-foreground">4단계 설정 순서</p>
+              <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <li className="rounded-md border bg-background p-2.5">
+                  <span className="font-medium text-foreground">1. 대상 선택</span>
+                  <p className="mt-1">설정을 적용할 회사/조직과 시나리오를 고릅니다.</p>
+                </li>
+                <li className="rounded-md border bg-background p-2.5">
+                  <span className="font-medium text-foreground">2. 항목 추가</span>
+                  <p className="mt-1">원하는 항목을 입력하고 각 카드의 추가 버튼으로 초안에 반영합니다.</p>
+                </li>
+                <li className="rounded-md border bg-background p-2.5">
+                  <span className="font-medium text-foreground">3. 미리보기 확인</span>
+                  <p className="mt-1">최종 적용 내용과 정규화된 평가 비중(%)을 확인합니다.</p>
+                </li>
+                <li className="rounded-md border bg-background p-2.5">
+                  <span className="font-medium text-foreground">4. 저장</span>
+                  <p className="mt-1">저장하면 선택한 조직의 새로 시작하는 실행부터 반영됩니다.</p>
+                </li>
+              </ol>
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-medium text-foreground">실제 설정 종합 예시 (B2B 납기 지연 응대 · 영업1팀)</p>
+              <dl className="grid gap-2 rounded-md border bg-background p-3 sm:grid-cols-2">
+                <div>
+                  <dt className="font-medium text-foreground">용어 사용 지침</dt>
+                  <dd>고객 → 고객사 담당자 / 제품 → 솔루션</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">정책 제약</dt>
+                  <dd>구체적인 보상 금액을 먼저 제안하지 말고, 담당 팀 확인 후 회신하겠다고 안내한다.</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">금지 표현</dt>
+                  <dd>“원래 규정이 그렇습니다”, “저희 쪽 잘못은 아닙니다”</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">추가 상황 지침</dt>
+                  <dd>상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="font-medium text-foreground">평가 가중치</dt>
+                  <dd>공감 4, 실행 계획 4 (입력하지 않은 항목은 기본 상대값 유지 · 합계 기준으로 최종 100% 자동 환산)</dd>
+                </div>
+              </dl>
+            </div>
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">핵심 주의사항</p>
+              <ul className="list-disc space-y-1 pl-4">
+                <li>저장하거나 삭제한 설정은 <strong className="font-medium text-foreground">새로 시작하는 실행부터</strong> 적용되며, 이미 진행 중이거나 완료된 실행 기록은 변경되지 않습니다.</li>
+                <li>용어·정책 제약·금지 표현·추가 상황 지침은 AI 응답 작성 시 참고하는 안내 지침입니다. 자동 치환·자동 감점·차단 기능이 아니며 기본 안전 규칙보다 우선할 수 없습니다.</li>
+                <li>평가 가중치는 백분율(%)이 아니라 <strong className="font-medium text-foreground">0~10 상대값</strong>으로 입력하며, 전체 항목 합계를 기준으로 최종 비중(%)이 자동 계산됩니다.</li>
+              </ul>
+            </div>
+          </CardContent>
+        )}
+      </Card>
       {!isAdmin && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>운영자 읽기 전용입니다. 위임 조직의 기존 설정만 확인할 수 있으며 변경·저장·삭제할 수 없습니다.</AlertDescription></Alert>}
       {optionsQuery.isError && <Alert variant="destructive"><AlertDescription>조직 및 시나리오 목록을 불러오지 못했습니다. {readError(optionsQuery.error)} <Button variant="outline" size="sm" onClick={() => optionsQuery.refetch()}>다시 시도</Button></AlertDescription></Alert>}
       {optionsQuery.isLoading && <div className="space-y-3"><div className="h-10 animate-pulse rounded bg-muted" /><div className="h-24 animate-pulse rounded bg-muted" /></div>}
@@ -365,8 +474,14 @@ export function ScenarioOverrideManager() {
               {reportQuery.isLoading ? <div className="h-20 animate-pulse rounded bg-muted" /> :
                 reportQuery.isError ? <Alert variant="destructive"><AlertDescription>현황을 불러오지 못했습니다. {readError(reportQuery.error)} <Button size="sm" variant="outline" onClick={() => reportQuery.refetch()}>다시 시도</Button></AlertDescription></Alert> :
                 filteredReportRows.length === 0 ? <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                  {filterOrg || filterScenario || filterSearch ? "선택한 조건에 해당하는 설정이 없습니다." : "등록된 조직 Override가 없습니다."}
-                  {!filterOrg && !filterScenario && !filterSearch && <p className="mt-2 text-xs">과거에 저장된 빈 설정은 기존 목록 조회가 호환되는지 확인이 필요합니다.</p>}
+                  {filterOrg || filterScenario || filterSearch ? (
+                    "선택한 조건에 해당하는 설정이 없습니다."
+                  ) : (
+                    <>
+                      <p className="font-medium text-foreground">아직 등록된 조직 Override가 없습니다.</p>
+                      <p className="mt-1 text-xs">아래 ‘대상 선택’에서 회사/조직과 시나리오를 고른 뒤 원하는 항목을 추가해 첫 설정을 시작해 보세요.</p>
+                    </>
+                  )}
                 </div> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>회사 / 조직</TableHead><TableHead>시나리오</TableHead><TableHead>설정 수</TableHead><TableHead>최종 수정</TableHead></TableRow></TableHeader><TableBody>
                   {filteredReportRows.map(row => {
                     const data = row.override ?? blank;
@@ -391,10 +506,16 @@ export function ScenarioOverrideManager() {
             </CardContent>
           </Card>
           <div id="override-editor-section">
-            <Card><CardHeader><CardTitle className="text-base">대상 선택</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
-              <label className="text-sm font-medium">회사 / 조직<Select value={orgId} onValueChange={chooseOrg} disabled={mutationsPending}><SelectTrigger><SelectValue placeholder="조직 선택" /></SelectTrigger><SelectContent>{orgs.map(item => <SelectItem key={item.id} value={item.id}>{hierarchy(item)}</SelectItem>)}</SelectContent></Select></label>
-              <label className="text-sm font-medium">시나리오<Select value={scenarioId} onValueChange={chooseScenario} disabled={mutationsPending}><SelectTrigger><SelectValue placeholder="시나리오 선택" /></SelectTrigger><SelectContent>{eligibleScenarios.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select></label>
-            </CardContent></Card>
+            <Card>
+              <CardHeader className="space-y-1">
+                <CardTitle className="text-base">대상 선택</CardTitle>
+                <p className="text-xs text-muted-foreground">맞춤 설정을 적용할 회사/조직과 시나리오를 선택하세요. 저장된 설정이 있으면 자동으로 불러와 편집할 수 있고, 없으면 새 설정을 작성합니다.</p>
+              </CardHeader>
+              <CardContent className="grid gap-4 md:grid-cols-2">
+                <label className="text-sm font-medium">회사 / 조직<Select value={orgId} onValueChange={chooseOrg} disabled={mutationsPending}><SelectTrigger><SelectValue placeholder="조직 선택" /></SelectTrigger><SelectContent>{orgs.map(item => <SelectItem key={item.id} value={item.id}>{hierarchy(item)}</SelectItem>)}</SelectContent></Select></label>
+                <label className="text-sm font-medium">시나리오<Select value={scenarioId} onValueChange={chooseScenario} disabled={mutationsPending}><SelectTrigger><SelectValue placeholder="시나리오 선택" /></SelectTrigger><SelectContent>{eligibleScenarios.map(item => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select></label>
+              </CardContent>
+            </Card>
           </div>
           {orgId && <ScenarioOverrideHistory key={`${orgId}:${scenarioId}`} organizationId={orgId} scenarioId={scenarioId} />}
           {validPair && <div className="space-y-4">
@@ -413,23 +534,28 @@ export function ScenarioOverrideManager() {
               {org && (!org.isActive || !companyActive) && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>조직 또는 소속 회사가 비활성 상태입니다. 기존 설정은 조회할 수 있지만 신규 적용·저장은 차단됩니다.</AlertDescription></Alert>}
               {record && empty(record.override) && <Alert><AlertTriangle className="h-4 w-4" /><AlertDescription>과거의 빈 설정입니다. 항목을 추가하거나 명시적으로 삭제하세요.</AlertDescription></Alert>}
               <Card><CardHeader><CardTitle className="text-sm">용어 사용 지침</CardTitle></CardHeader><CardContent className="space-y-3">
-                <p className="text-xs text-muted-foreground">AI 응답 작성 시 용어 선택을 안내합니다. 콘텐츠 원문이나 학습자의 발화를 문자열로 치환하지 않습니다.</p>
+                <p className="text-xs text-muted-foreground">조직에서 쓰는 공식 명칭이나 호칭을 AI가 응답할 때 우선 사용하도록 안내합니다. 원본 시나리오나 학습자가 말한 내용을 강제로 바꾸지는 않습니다.</p>
+                <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">예시: 원래 용어 “고객” → 권장 용어 “고객사 담당자” / “제품” → “솔루션”</p>
                 <div className="flex flex-wrap gap-2">{Object.entries(draft.terminology ?? {}).map(([from, to]) => <Badge key={from} variant="secondary" className="gap-2 py-1">{from}<span aria-hidden="true">→</span>{to}<button type="button" aria-label={`${from} 지침 삭제`} disabled={!isAdmin || mutationsPending} onClick={() => setDraft(prev => { const next = { ...(prev.terminology ?? {}) }; delete next[from]; return { ...prev, terminology: next }; })}><X className="h-3 w-3" /></button></Badge>)}</div>
-                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><Input aria-label="원래 용어" placeholder="원래 용어" value={termKey} onChange={event => setTermKey(event.target.value)} disabled={!isAdmin || mutationsPending} /><Input aria-label="조직 용어 지침" placeholder="조직에서 권장하는 용어" value={termValue} onChange={event => setTermValue(event.target.value)} disabled={!isAdmin || mutationsPending} /><Button type="button" variant="outline" onClick={addTerm} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />추가 / 교체</Button></div>
+                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><Input aria-label="원래 용어" placeholder="원래 용어 (예: 고객, 제품)" value={termKey} onChange={event => setTermKey(event.target.value)} disabled={!isAdmin || mutationsPending} /><Input aria-label="조직 용어 지침" placeholder="조직 권장 용어 (예: 고객사 담당자, 솔루션)" value={termValue} onChange={event => setTermValue(event.target.value)} disabled={!isAdmin || mutationsPending} /><Button type="button" variant="outline" onClick={addTerm} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />추가 / 교체</Button></div>
               </CardContent></Card>
               {arrayFields.map(field => <Card key={field.key}><CardHeader><CardTitle className="text-sm">{field.label}</CardTitle></CardHeader><CardContent className="space-y-3">
                 <p className="text-xs text-muted-foreground">{field.note}</p>
+                <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{field.example}</p>
                 <ul className="space-y-2">{(draft[field.key] ?? []).map((value, index) => <li key={`${value}-${index}`} className="flex items-start gap-2 rounded bg-muted/40 px-3 py-2 text-sm"><span className="flex-1">{value}</span><button type="button" aria-label={`${field.label} 항목 삭제`} disabled={!isAdmin || mutationsPending} onClick={() => setDraft(prev => ({ ...prev, [field.key]: (prev[field.key] ?? []).filter((_, i) => i !== index) }))}><X className="h-4 w-4" /></button></li>)}</ul>
-                <div className="flex gap-2"><Input placeholder={`${field.label} 추가`} value={listInputs[field.key] ?? ""} onChange={event => setListInputs(prev => ({ ...prev, [field.key]: event.target.value }))} disabled={!isAdmin || mutationsPending} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addList(field.key); } }} /><Button type="button" variant="outline" onClick={() => addList(field.key)} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />추가</Button></div>
+                <div className="flex gap-2"><Input placeholder={field.placeholder} value={listInputs[field.key] ?? ""} onChange={event => setListInputs(prev => ({ ...prev, [field.key]: event.target.value }))} disabled={!isAdmin || mutationsPending} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addList(field.key); } }} /><Button type="button" variant="outline" onClick={() => addList(field.key)} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />추가</Button></div>
               </CardContent></Card>)}
               <Card><CardHeader><CardTitle className="text-sm">평가 가중치</CardTitle></CardHeader><CardContent className="space-y-3">
                 <p className="text-sm font-medium">선택 시나리오 루브릭: {rubricQuery.data?.name ?? "불러오는 중…"}{rubricQuery.data?.version != null ? ` · v${rubricQuery.data.version}` : ""}</p>
                 {rubricQuery.isError && <Alert variant="destructive"><AlertDescription>평가 루브릭을 불러오지 못했습니다. {readError(rubricQuery.error)} <Button size="sm" variant="outline" onClick={() => rubricQuery.refetch()}>다시 시도</Button></AlertDescription></Alert>}
-                <p className="text-xs text-muted-foreground">값은 상대 가중치(0~10)입니다. 입력하지 않은 항목은 기본 상대값을 유지합니다. 최종 비중은 정규화 기준이며 합계 0이나 실제 평가에 없는 항목은 저장할 수 없습니다.</p>
+                <p className="text-xs text-muted-foreground">조직에서 중요하게 평가하고 싶은 항목의 비중을 조절합니다. 백분율(%)이 아니라 0~10 사이의 상대값으로 입력하며, 입력하지 않은 항목은 기본 상대값을 유지합니다. 모든 항목의 합계가 0이거나 이 시나리오의 실제 평가 항목에 없는 항목은 저장할 수 없습니다.</p>
+                <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                  계산 예시: 평가 항목 3개의 상대값이 명확성 2, 공감 4, 실행 계획 4라면 합계는 10이며, 최종 비중은 명확성 20%(2÷10), 공감 40%(4÷10), 실행 계획 40%(4÷10)로 자동 환산됩니다. 특정 항목을 0으로 두면 해당 항목 비중은 0%가 됩니다.
+                </p>
                 <div className="flex flex-wrap gap-2">{Object.entries(draft.evaluationWeights ?? {}).map(([keyName, value]) => <Badge key={keyName} variant="outline" className="gap-2">{labels[keyName] ?? keyName}: {value}<button type="button" aria-label={`${labels[keyName] ?? keyName} 가중치 삭제`} disabled={!isAdmin || mutationsPending} onClick={() => setDraft(prev => { const next = { ...(prev.evaluationWeights ?? {}) }; delete next[keyName]; return { ...prev, evaluationWeights: next }; })}><X className="h-3 w-3" /></button></Badge>)}</div>
                 <div className="grid gap-2 sm:grid-cols-[1fr_140px_auto]">
                   <Select value={weightKey} onValueChange={setWeightKey} disabled={!isAdmin || mutationsPending || !rubricQuery.data?.dimensions.length}><SelectTrigger aria-label="시나리오 루브릭 평가 항목"><SelectValue placeholder="시나리오 루브릭 항목 선택" /></SelectTrigger><SelectContent>{(rubricQuery.data?.dimensions ?? []).map(item => <SelectItem key={item.key} value={item.key}>{item.name || item.key}</SelectItem>)}</SelectContent></Select>
-                  <Input type="number" min="0" max="10" step="0.1" value={weightValue} onChange={event => setWeightValue(event.target.value)} placeholder="0–10" disabled={!isAdmin || mutationsPending} />
+                  <Input type="number" min="0" max="10" step="0.1" value={weightValue} onChange={event => setWeightValue(event.target.value)} placeholder="예: 4 (0~10)" disabled={!isAdmin || mutationsPending} />
                   <Button type="button" variant="outline" onClick={addWeight} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />추가 / 교체</Button>
                 </div>
                 {previewMutation.isPending ? <div className="h-10 animate-pulse rounded bg-muted" /> : previewMutation.isError && !preview ? <Alert variant="destructive"><AlertDescription>적용 미리보기를 불러오지 못했습니다. {readError(previewMutation.error)} <Button size="sm" variant="outline" onClick={() => previewMutation.mutate({ pairKey: key, orgId, scenarioId, draft })}>다시 시도</Button></AlertDescription></Alert> : preview ? <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>평가 항목</TableHead><TableHead>기본 상대값</TableHead><TableHead>최종 상대값</TableHead><TableHead>최종 비중</TableHead></TableRow></TableHeader><TableBody>{preview.dimensions.map(item => <TableRow key={item.key}><TableCell>{item.name || labels[item.key] || item.key}</TableCell><TableCell>{item.baseWeight}</TableCell><TableCell>{item.weight}</TableCell><TableCell>{Number.isFinite(item.normalizedPercent) ? `${item.normalizedPercent.toFixed(1)}%` : "적용 불가"}</TableCell></TableRow>)}</TableBody></Table><p className="mt-2 text-xs text-muted-foreground">기본 상대 가중치 합계 {baseSum.toFixed(2)} · 최종 비중은 전체 상대값을 기준으로 정규화됩니다.</p></div> : <p className="text-sm text-muted-foreground">현재 초안의 평가 미리보기를 준비 중입니다.</p>}
@@ -437,8 +563,12 @@ export function ScenarioOverrideManager() {
               {previewMutation.isError && <Alert variant="destructive"><AlertDescription>최종 적용 내용을 확인할 수 없어 저장할 수 없습니다.</AlertDescription></Alert>}
               {preview?.errors?.length ? <Alert variant="destructive"><AlertDescription>{preview.errors.join(" ")}</AlertDescription></Alert> : null}
               {preview && <Card><CardHeader><CardTitle className="text-sm">최종 적용 내용 미리보기</CardTitle></CardHeader><CardContent className="space-y-3">
-                <p className="text-xs text-muted-foreground">미지정 항목은 기본값을 유지합니다. 설정을 삭제하면 다음 실행부터 기본값으로 돌아가며, 기존 실행에는 영향이 없습니다. 지침의 실제 모델 준수를 보장하지 않습니다.</p>
-                <div className="grid gap-3 lg:grid-cols-3">{([{ title: "공통 기본값", data: preview.base }, { title: "조직 설정", data: preview.override }, { title: "최종 적용", data: preview.effective }] as const).map(panel => <section key={panel.title} className="min-w-0 rounded-md border p-3"><h4 className="mb-2 font-medium">{panel.title}</h4><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(panel.data, null, 2)}</pre></section>)}</div>
+                <p className="text-xs text-muted-foreground">저장하기 전에 실제로 적용될 설정을 비교해 보세요. 입력하지 않은 항목은 공통 기본값이 유지되며, 저장·삭제 내용은 새로 시작하는 실행부터 반영됩니다. 기존 실행에는 영향이 없고, 지침은 AI 응답 참고용으로 실제 모델의 완전한 준수를 보장하지 않습니다.</p>
+                <div className="grid gap-3 lg:grid-cols-3">{([
+                  { title: "공통 기본값", subtitle: "시나리오에 기본으로 설정된 값", data: preview.base },
+                  { title: "조직 설정", subtitle: "이 조직에 추가로 입력한 초안", data: preview.override },
+                  { title: "최종 적용", subtitle: "기본값과 조직 설정이 합쳐진 실제 적용 결과", data: preview.effective },
+                ] as const).map(panel => <section key={panel.title} className="min-w-0 rounded-md border p-3"><h4 className="font-medium">{panel.title}</h4><p className="mb-2 text-[11px] text-muted-foreground">{panel.subtitle}</p><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(panel.data, null, 2)}</pre></section>)}</div>
                 {!preview.organizationActive && <p className="text-sm text-destructive">비활성 조직에는 신규 적용할 수 없습니다.</p>}
               </CardContent></Card>}
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

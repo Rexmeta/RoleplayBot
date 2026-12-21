@@ -101,7 +101,7 @@ export default function AdminManagement() {
     { id: "evaluation-criteria", label: "평가기준", description: "대화 평가에 쓰이는 루브릭과 기준을 관리합니다.", group: "평가와 난이도", icon: ClipboardCheck, count: Array.isArray(criteriaSetsData) ? criteriaSetsData.length : undefined },
     { id: "difficulty-settings", label: "대화 난이도", description: "레벨별 AI 응답 지침을 편집합니다. 레벨마다 편집 화면에서 저장합니다.", group: "평가와 난이도", icon: Gauge, count: difficultyCount },
     { id: "manage-structure", label: "조직/카테고리", description: "조직과 카테고리 구조를 관리합니다.", group: "조직 운영", icon: Building2, count: Array.isArray(organizationsData) ? organizationsData.length : undefined },
-    { id: "scenario-overrides", label: "조직 Override", description: "조직별로 시나리오 설정을 덮어씁니다. 변경 내용은 이 화면의 저장 버튼으로 저장합니다.", group: "조직 운영", icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
+    { id: "scenario-overrides", label: "조직 Override", description: "기본 시나리오를 수정하지 않고 조직별 용어·응대 지침·평가 비중을 맞춤 설정합니다. 변경 후 저장 버튼을 눌러 반영합니다.", group: "조직 운영", icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
   ];
   const overrideGuardActive = activeTab === "scenario-overrides" && overrideDirty;
 
