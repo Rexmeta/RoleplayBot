@@ -10,7 +10,15 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import { Building2, Globe2, Image as ImageIcon, RotateCcw, Save, Search, Upload } from "lucide-react";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   BUILTIN_PERSONA_IMAGE_TEMPLATES,
+  PERSONA_EMOTION_KO_TO_EN,
   PERSONA_EMOTION_KO_KEYS,
   resolvePersonaImages,
   mergeCompanyAndOrganizationPersonaImageSettings,
@@ -68,6 +76,7 @@ export function OrganizationPersonaImageManager() {
   const [uploadGender, setUploadGender] = useState<"male" | "female">("male");
   const [uploadEmotion, setUploadEmotion] = useState<string>("중립");
   const [isUploading, setIsUploading] = useState(false);
+  const [detailLanguage, setDetailLanguage] = useState<string | null>(null);
 
   const { data: organizations = [], isLoading: isLoadingOrgs } = useQuery<OrganizationOption[]>({
     queryKey: ["/api/admin/organizations"],
@@ -131,8 +140,21 @@ export function OrganizationPersonaImageManager() {
     setPersonaOverrides(activeSettings.personaOverrides || {});
   }, [activeSettings, scope]);
 
-  const previewCompanySettings = scope === "company" ? activeSettings : inheritedCompanySettings;
-  const previewOrganizationSettings = scope === "organization" ? activeSettings : null;
+  const draftSettings = useMemo(() => {
+    const cleanedLanguageMap: Record<string, string> = {};
+    for (const [language, templateKey] of Object.entries(languageTemplateMap)) {
+      if (templateKey && templateKey !== "__default__") cleanedLanguageMap[language] = templateKey;
+    }
+    return {
+      defaultTemplateKey: defaultTemplateKey === "__auto__" || defaultTemplateKey === "__inherit_company__"
+        ? null
+        : defaultTemplateKey,
+      languageTemplateMap: cleanedLanguageMap,
+      personaOverrides,
+    };
+  }, [defaultTemplateKey, languageTemplateMap, personaOverrides]);
+  const previewCompanySettings = scope === "company" ? draftSettings : inheritedCompanySettings;
+  const previewOrganizationSettings = scope === "organization" ? draftSettings : null;
   const effectivePreviewSettings = mergeCompanyAndOrganizationPersonaImageSettings(
     previewCompanySettings ?? null,
     previewOrganizationSettings ?? null,
@@ -228,6 +250,31 @@ export function OrganizationPersonaImageManager() {
     () => personas.find((p) => p.id === selectedPersonaId) ?? filteredPersonas[0] ?? null,
     [personas, filteredPersonas, selectedPersonaId],
   );
+  const languagePersonaDetails = useMemo(() => {
+    if (!detailLanguage) return [];
+    return personas.map((persona) => ({
+      persona,
+      genders: (["male", "female"] as const).map((gender) => {
+        const resolved = resolvePersonaImages({
+          personaId: persona.id,
+          images: persona.images ?? null,
+          gender,
+          language: detailLanguage,
+          orgSettings: effectivePreviewSettings,
+        });
+        const emotionImages = Object.entries(PERSONA_EMOTION_KO_TO_EN)
+          .map(([label, key]) => ({ label, src: resolved.expressions[key] }))
+          .filter((item): item is { label: string; src: string } => Boolean(item.src));
+        return {
+          gender,
+          label: gender === "male" ? "남성" : "여성",
+          baseImage: resolved.baseImage,
+          templateKey: resolved.resolvedTemplateKey,
+          emotionImages,
+        };
+      }),
+    }));
+  }, [detailLanguage, effectivePreviewSettings, personas]);
 
   useEffect(() => {
     if (!selectedPersonaId && personas.length > 0) {
@@ -488,6 +535,78 @@ export function OrganizationPersonaImageManager() {
                 </div>
               ))}
             </div>
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-1">
+                <h5 className="text-xs font-semibold text-slate-700">언어별 적용 이미지 미리보기</h5>
+                <span className="text-[11px] text-slate-500">
+                  저장 전 변경 사항도 반영됩니다 · 언어별 최대 {Math.min(personas.length, 4)}명 미리보기
+                </span>
+              </div>
+              {personas.length > 0 ? (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {LANGUAGE_LABELS.map((lang) => {
+                    const personaPreviews = personas.slice(0, 4).map((persona) => ({
+                      persona,
+                      genders: (["male", "female"] as const).map((gender) => ({
+                        gender,
+                        resolved: resolvePersonaImages({
+                          personaId: persona.id,
+                          images: persona.images ?? null,
+                          gender,
+                          language: lang.code,
+                          orgSettings: effectivePreviewSettings,
+                        }),
+                      })),
+                    }));
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        onClick={() => setDetailLanguage(lang.code)}
+                        aria-label={`${lang.label} 전체 페르소나 이미지 상세 보기`}
+                        data-testid={`button-preview-language-${lang.code}`}
+                        className="group min-w-0 rounded-md border border-slate-200 bg-white p-2.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                      >
+                        <span className="mb-2 flex items-center justify-between gap-1">
+                          <span className="truncate text-xs font-semibold text-slate-800">{lang.label}</span>
+                          <span className="shrink-0 text-[10px] font-medium text-blue-700 group-hover:underline">전체 보기</span>
+                        </span>
+                        <span className="grid grid-cols-2 gap-1.5">
+                          {personaPreviews.map(({ persona, genders }) => (
+                            <span key={persona.id} className="flex min-w-0 items-center gap-1.5 rounded bg-slate-50 p-1">
+                              <span className="flex shrink-0 -space-x-1.5">
+                                {genders.map(({ gender, resolved }) => (
+                                  <span
+                                    key={gender}
+                                    className="flex h-7 w-7 items-center justify-center overflow-hidden rounded border border-white bg-slate-200 text-[8px] text-slate-500 shadow-sm"
+                                  >
+                                    {resolved.baseImage ? (
+                                      <img
+                                        src={toMediaUrl(resolved.baseImage)}
+                                        alt={`${persona.mbti} ${gender === "male" ? "남성" : "여성"} 대표 이미지`}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : "없음"}
+                                  </span>
+                                ))}
+                              </span>
+                              <span className="truncate text-[9px] font-medium text-slate-600">{persona.mbti}</span>
+                            </span>
+                          ))}
+                        </span>
+                        <span className="mt-1.5 block truncate text-[10px] text-slate-500">
+                          {personaPreviews.length}명 미리보기 · 남성 / 여성
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="rounded-md border border-dashed border-slate-300 bg-white px-3 py-5 text-center text-xs text-slate-500">
+                  미리 볼 페르소나가 없습니다.
+                </p>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -684,6 +803,125 @@ export function OrganizationPersonaImageManager() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(detailLanguage)}
+        onOpenChange={(open) => {
+          if (!open) setDetailLanguage(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {LANGUAGE_LABELS.find((language) => language.code === detailLanguage)?.label ?? "언어"} 이미지 상세
+            </DialogTitle>
+            <DialogDescription>
+              전체 페르소나에 현재 적용되는 남성·여성 대표 이미지입니다. 이미지를 선택하면 새 탭에서 원본을 열 수 있습니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <section className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-800">전체 페르소나 대표 이미지</h3>
+                <span className="text-[11px] text-slate-500">{languagePersonaDetails.length}명</span>
+              </div>
+              {languagePersonaDetails.length > 0 ? (
+                <div className="max-h-[46dvh] space-y-2 overflow-y-auto pr-1">
+                  {languagePersonaDetails.map(({ persona, genders }) => (
+                    <article key={persona.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-slate-800">{persona.mbti} · {persona.id}</h4>
+                        {selectedPersona?.id === persona.id && <Badge variant="secondary" className="text-[10px]">표정 상세 대상</Badge>}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {genders.map((genderDetail) => (
+                          <div key={genderDetail.gender} className="flex min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-white p-2">
+                            {genderDetail.baseImage ? (
+                              <a
+                                href={toMediaUrl(genderDetail.baseImage)}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`${persona.mbti} ${genderDetail.label} 대표 이미지 원본 열기`}
+                                className="h-16 w-16 shrink-0 overflow-hidden rounded border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                              >
+                                <img
+                                  src={toMediaUrl(genderDetail.baseImage)}
+                                  alt={`${persona.mbti} ${genderDetail.label} 대표 이미지`}
+                                  className="h-full w-full object-cover"
+                                />
+                              </a>
+                            ) : (
+                              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-400">
+                                이미지 없음
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-slate-700">{genderDetail.label}</p>
+                              <p className="truncate font-mono text-[10px] text-slate-500">{genderDetail.templateKey}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-md border border-dashed border-slate-300 px-3 py-8 text-center text-xs text-slate-500">
+                  표시할 페르소나가 없습니다.
+                </p>
+              )}
+            </section>
+
+            {selectedPersona && (
+              <section className="space-y-2 border-t border-slate-200 pt-3">
+                <h3 className="text-sm font-semibold text-slate-800">
+                  {selectedPersona.mbti} 표정 이미지 상세
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(languagePersonaDetails.find(({ persona }) => persona.id === selectedPersona.id)?.genders ?? []).map((genderDetail) => {
+                    const emotionImages = genderDetail.emotionImages.filter((image) => image.label !== "중립");
+                    return (
+                      <section key={`expressions-${genderDetail.gender}`} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-semibold text-slate-700">{genderDetail.label}</h4>
+                          <Badge variant="outline" className="font-mono text-[10px]">{genderDetail.templateKey}</Badge>
+                        </div>
+                        {emotionImages.length > 0 ? (
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                            {emotionImages.map((image) => (
+                              <a
+                                key={`${genderDetail.gender}-${image.label}-${image.src}`}
+                                href={toMediaUrl(image.src)}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`${genderDetail.label} ${image.label} 원본 이미지 열기`}
+                                className="group overflow-hidden rounded-md border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                              >
+                                <div className="aspect-square overflow-hidden bg-slate-100">
+                                  <img
+                                    src={toMediaUrl(image.src)}
+                                    alt={`${genderDetail.label} ${image.label}`}
+                                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                                  />
+                                </div>
+                                <span className="block truncate px-1.5 py-1 text-[10px] text-slate-600">{image.label}</span>
+                              </a>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="rounded-md border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500">
+                            등록된 표정 이미지가 없습니다.
+                          </p>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
