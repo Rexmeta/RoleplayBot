@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +14,6 @@ import { Switch } from "@/components/ui/switch";
 import { Loader2, CreditCard, Users, Zap, DollarSign, RefreshCw, Pencil, CheckCircle, Building2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
 
 interface Plan {
   id: string;
@@ -48,6 +49,7 @@ function formatTokens(n: number): string {
 }
 
 function PlanCard({ plan, onEdit }: { plan: Plan; onEdit: (plan: Plan) => void }) {
+  const { t } = useTranslation();
   const isUnlimited = plan.tokenQuotaMonthly === -1;
   return (
     <Card className={`relative ${!plan.isActive ? 'opacity-60' : ''}`}>
@@ -58,7 +60,7 @@ function PlanCard({ plan, onEdit }: { plan: Plan; onEdit: (plan: Plan) => void }
             {plan.name}
           </CardTitle>
           <div className="flex items-center gap-2">
-            {!plan.isActive && <Badge variant="secondary">Inactive</Badge>}
+            {!plan.isActive && <Badge variant="secondary">{t("adminConsole.billing.inactive")}</Badge>}
             <Button variant="ghost" size="sm" onClick={() => onEdit(plan)}>
               <Pencil className="h-4 w-4" />
             </Button>
@@ -68,12 +70,12 @@ function PlanCard({ plan, onEdit }: { plan: Plan; onEdit: (plan: Plan) => void }
       <CardContent className="space-y-3">
         <div className="flex items-end gap-1">
           <span className="text-3xl font-bold">${plan.priceUsdMonthly}</span>
-          <span className="text-sm text-muted-foreground mb-1">/month</span>
+          <span className="text-sm text-muted-foreground mb-1">{t("adminConsole.billing.perMonth")}</span>
         </div>
         <div className="flex items-center gap-2 text-sm">
           <Zap className="h-4 w-4 text-yellow-500" />
           <span className="font-medium">
-            {isUnlimited ? "Unlimited tokens" : `${formatTokens(plan.tokenQuotaMonthly)} tokens/mo`}
+            {isUnlimited ? t("adminConsole.billing.unlimitedTokens") : t("adminConsole.billing.tokensPerMonth", { tokens: formatTokens(plan.tokenQuotaMonthly) })}
           </span>
         </div>
         {plan.features && Object.keys(plan.features).length > 0 && (
@@ -81,7 +83,7 @@ function PlanCard({ plan, onEdit }: { plan: Plan; onEdit: (plan: Plan) => void }
             {Object.entries(plan.features).map(([key, val]) => (
               <li key={key} className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CheckCircle className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
-                <span>{key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())}: {String(val === -1 ? 'Unlimited' : val)}</span>
+                <span>{t(`adminConsole.billing.feature.${key}`, { defaultValue: key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()) })}: {val === -1 ? t("adminConsole.billing.unlimited") : typeof val === 'boolean' ? (val ? t("adminConsole.billing.on") : t("adminConsole.billing.off")) : String(val)}</span>
               </li>
             ))}
           </ul>
@@ -92,6 +94,7 @@ function PlanCard({ plan, onEdit }: { plan: Plan; onEdit: (plan: Plan) => void }
 }
 
 export function PlansBillingTab() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [editTokens, setEditTokens] = useState("");
@@ -104,7 +107,7 @@ export function PlansBillingTab() {
     queryKey: ["/api/subscriptions/plans"],
     queryFn: async () => {
       const res = await fetch("/api/subscriptions/plans", { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load plans");
+      if (!res.ok) throw new Error(i18n.t("adminConsole.billing.loadPlansFailed"));
       return res.json();
     },
   });
@@ -113,7 +116,7 @@ export function PlansBillingTab() {
     queryKey: ["/api/subscriptions"],
     queryFn: async () => {
       const res = await fetch("/api/subscriptions", { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load subscriptions");
+      if (!res.ok) throw new Error(i18n.t("adminConsole.billing.loadSubsFailed"));
       return res.json();
     },
   });
@@ -126,9 +129,9 @@ export function PlansBillingTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/plans"] });
       setEditingPlan(null);
-      toast({ title: "Plan updated" });
+      toast({ title: t("adminConsole.billing.planUpdated") });
     },
-    onError: (err: Error) => toast({ title: "Failed to update plan", description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: t("adminConsole.billing.planUpdateFailed"), description: err.message, variant: "destructive" }),
   });
 
   const assignPlanMutation = useMutation({
@@ -139,9 +142,9 @@ export function PlansBillingTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subscriptions"] });
       setAssignDialog(null);
-      toast({ title: "Plan reassigned successfully" });
+      toast({ title: t("adminConsole.billing.planReassigned") });
     },
-    onError: (err: Error) => toast({ title: "Failed to reassign plan", description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: t("adminConsole.billing.planReassignFailed"), description: err.message, variant: "destructive" }),
   });
 
   const handleEditSave = () => {
@@ -175,7 +178,7 @@ export function PlansBillingTab() {
               <Users className="h-8 w-8 text-blue-500" />
               <div>
                 <div className="text-2xl font-bold">{subscriptions.length}</div>
-                <div className="text-sm text-muted-foreground">Active Subscriptions</div>
+                <div className="text-sm text-muted-foreground">{t("adminConsole.billing.activeSubscriptions")}</div>
               </div>
             </div>
           </CardContent>
@@ -186,7 +189,7 @@ export function PlansBillingTab() {
               <DollarSign className="h-8 w-8 text-green-500" />
               <div>
                 <div className="text-2xl font-bold">${totalRevenue.toFixed(0)}</div>
-                <div className="text-sm text-muted-foreground">MRR (estimated)</div>
+                <div className="text-sm text-muted-foreground">{t("adminConsole.billing.mrr")}</div>
               </div>
             </div>
           </CardContent>
@@ -197,7 +200,7 @@ export function PlansBillingTab() {
               <Zap className="h-8 w-8 text-yellow-500" />
               <div>
                 <div className="text-2xl font-bold">{formatTokens(totalTokensUsed)}</div>
-                <div className="text-sm text-muted-foreground">Tokens used this cycle</div>
+                <div className="text-sm text-muted-foreground">{t("adminConsole.billing.tokensThisCycle")}</div>
               </div>
             </div>
           </CardContent>
@@ -207,7 +210,7 @@ export function PlansBillingTab() {
       <div>
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
           <CreditCard className="h-5 w-5" />
-          Plan Catalog
+          {t("adminConsole.billing.planCatalog")}
         </h3>
         {plansLoading ? (
           <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
@@ -225,11 +228,11 @@ export function PlansBillingTab() {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Active Subscriptions
+              {t("adminConsole.billing.activeSubscriptions")}
             </CardTitle>
             <Button variant="outline" size="sm" onClick={() => refetchSubs()} disabled={subsLoading}>
               <RefreshCw className={`h-4 w-4 mr-2 ${subsLoading ? 'animate-spin' : ''}`} />
-              Refresh
+              {t("adminConsole.billing.refresh")}
             </Button>
           </div>
         </CardHeader>
@@ -237,19 +240,19 @@ export function PlansBillingTab() {
           {subsLoading ? (
             <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
           ) : subscriptions.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">No subscriptions yet</div>
+            <div className="text-center py-8 text-muted-foreground">{t("adminConsole.billing.noSubscriptions")}</div>
           ) : (
             <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Subscriber</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Cycle Start</TableHead>
-                  <TableHead>Token Usage</TableHead>
-                  <TableHead className="text-right">Est. Cost</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>{t("adminConsole.billing.subscriber")}</TableHead>
+                  <TableHead>{t("adminConsole.billing.type")}</TableHead>
+                  <TableHead>{t("adminConsole.billing.plan")}</TableHead>
+                  <TableHead>{t("adminConsole.billing.cycleStart")}</TableHead>
+                  <TableHead>{t("adminConsole.billing.tokenUsage")}</TableHead>
+                  <TableHead className="text-right">{t("adminConsole.billing.estCost")}</TableHead>
+                  <TableHead>{t("adminConsole.billing.status")}</TableHead>
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -267,27 +270,27 @@ export function PlansBillingTab() {
                         <div className="text-xs text-muted-foreground pl-5">{sub.user.email}</div>
                       )}
                       {sub.isOrgSubscription && sub.orgId && (
-                        <div className="text-xs text-muted-foreground pl-5">org: {sub.orgId.substring(0, 8)}…</div>
+                        <div className="text-xs text-muted-foreground pl-5">{t("adminConsole.billing.orgShort", { id: sub.orgId.substring(0, 8) })}</div>
                       )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={sub.isOrgSubscription
                         ? "text-purple-600 border-purple-200 bg-purple-50"
                         : "text-blue-600 border-blue-200 bg-blue-50"}>
-                        {sub.isOrgSubscription ? "Organization" : "User"}
+                        {sub.isOrgSubscription ? t("adminConsole.billing.organization") : t("adminConsole.billing.user")}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50">
-                        {sub.plan?.name ?? "No Plan"}
+                        {sub.plan?.name ?? t("adminConsole.billing.noPlan")}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {sub.cycleStart ? format(new Date(sub.cycleStart), "MMM d, yyyy") : "—"}
+                      {sub.cycleStart ? new Date(sub.cycleStart).toLocaleDateString(i18n.language, { year: "numeric", month: "short", day: "numeric" }) : "—"}
                     </TableCell>
                     <TableCell className="min-w-[180px]">
                       {sub.usage.isUnlimited ? (
-                        <span className="text-sm text-muted-foreground">Unlimited</span>
+                        <span className="text-sm text-muted-foreground">{t("adminConsole.billing.unlimited")}</span>
                       ) : (
                         <div className="space-y-1">
                           <div className="flex justify-between text-xs text-muted-foreground">
@@ -295,7 +298,7 @@ export function PlansBillingTab() {
                             <span>{sub.usage.percentUsed}%</span>
                           </div>
                           <Progress value={sub.usage.percentUsed} className={`h-2 ${sub.usage.percentUsed >= 90 ? '[&>div]:bg-red-500' : sub.usage.percentUsed >= 70 ? '[&>div]:bg-yellow-500' : ''}`} />
-                          <div className="text-xs text-muted-foreground">{formatTokens(sub.usage.quota)} quota</div>
+                          <div className="text-xs text-muted-foreground">{t("adminConsole.billing.quota", { quota: formatTokens(sub.usage.quota) })}</div>
                         </div>
                       )}
                     </TableCell>
@@ -304,7 +307,7 @@ export function PlansBillingTab() {
                     </TableCell>
                     <TableCell>
                       <Badge variant={sub.status === "active" ? "default" : "secondary"} className={sub.status === "active" ? "bg-green-100 text-green-700 border-green-200" : ""}>
-                        {sub.status}
+                        {t(`adminConsole.billing.statusValue.${sub.status}`, { defaultValue: sub.status })}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -324,34 +327,34 @@ export function PlansBillingTab() {
       <Dialog open={!!editingPlan} onOpenChange={open => !open && setEditingPlan(null)}>
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Edit Plan: {editingPlan?.name}</DialogTitle>
-            <DialogDescription>Update the token quota, price, and feature flags for this plan.</DialogDescription>
+            <DialogTitle>{t("adminConsole.billing.editPlanTitle", { name: editingPlan?.name })}</DialogTitle>
+            <DialogDescription>{t("adminConsole.billing.editPlanDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Monthly Token Quota (-1 for unlimited)</label>
-              <Input value={editTokens} onChange={e => setEditTokens(e.target.value)} placeholder="-1 for unlimited" />
+              <label className="text-sm font-medium">{t("adminConsole.billing.monthlyQuota")}</label>
+              <Input value={editTokens} onChange={e => setEditTokens(e.target.value)} placeholder={t("adminConsole.billing.unlimitedHint")} />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Price (USD/month)</label>
+              <label className="text-sm font-medium">{t("adminConsole.billing.priceMonthly")}</label>
               <Input value={editPrice} onChange={e => setEditPrice(e.target.value)} type="number" min="0" step="0.01" />
             </div>
             <div className="border rounded-lg p-3 space-y-3">
-              <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Feature Flags</p>
+              <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">{t("adminConsole.billing.featureFlags")}</p>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">HR Team Analytics</p>
-                  <p className="text-xs text-muted-foreground">Enables /analytics/hr dashboard for orgs on this plan</p>
+                  <p className="text-sm font-medium">{t("adminConsole.billing.feature.hr_analytics")}</p>
+                  <p className="text-xs text-muted-foreground">{t("adminConsole.billing.hrAnalyticsDesc")}</p>
                 </div>
                 <Switch checked={editHrAnalytics} onCheckedChange={setEditHrAnalytics} />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingPlan(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setEditingPlan(null)}>{t("adminConsole.billing.cancel")}</Button>
             <Button onClick={handleEditSave} disabled={updatePlanMutation.isPending}>
               {updatePlanMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Save Changes
+              {t("adminConsole.billing.saveChanges")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -360,31 +363,31 @@ export function PlansBillingTab() {
       <Dialog open={!!assignDialog} onOpenChange={open => !open && setAssignDialog(null)}>
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Reassign Plan</DialogTitle>
+            <DialogTitle>{t("adminConsole.billing.reassign")}</DialogTitle>
             <DialogDescription>
-              Change the plan for {assignDialog?.user.name} ({assignDialog?.user.email}).
+              {t("adminConsole.billing.reassignDesc", { name: assignDialog?.user.name, email: assignDialog?.user.email })}
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
-              <SelectTrigger><SelectValue placeholder="Select a plan" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={t("adminConsole.billing.selectPlan")} /></SelectTrigger>
               <SelectContent>
                 {plans.map(p => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name} — {p.tokenQuotaMonthly === -1 ? "Unlimited" : formatTokens(p.tokenQuotaMonthly)} tokens / ${p.priceUsdMonthly}/mo
+                    {p.name} — {p.tokenQuotaMonthly === -1 ? t("adminConsole.billing.unlimited") : formatTokens(p.tokenQuotaMonthly)} {t("adminConsole.billing.tokensPrice", { price: p.priceUsdMonthly })}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAssignDialog(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setAssignDialog(null)}>{t("adminConsole.billing.cancel")}</Button>
             <Button
               onClick={() => assignDialog && selectedPlanId && assignPlanMutation.mutate({ subscriptionId: assignDialog.id, planId: selectedPlanId })}
               disabled={assignPlanMutation.isPending || !selectedPlanId}
             >
               {assignPlanMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Reassign Plan
+              {t("adminConsole.billing.reassign")}
             </Button>
           </DialogFooter>
         </DialogContent>

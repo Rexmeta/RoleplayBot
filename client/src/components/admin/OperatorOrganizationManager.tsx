@@ -29,6 +29,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, Plus, Pencil, Trash2, Building2, FolderTree, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
+import i18n from "@/lib/i18n";
 
 interface UserInfo {
   id: string;
@@ -60,8 +61,8 @@ interface Organization {
 }
 
 const ORG_SECTIONS: readonly EditorSectionDef[] = [
-  { id: "basic", label: "기본 정보", description: "조직 이름, 코드, 설명입니다.", group: "조직", icon: Building2 },
-  { id: "company", label: "소속 회사", description: "조직이 속한 회사입니다. 생성 후에는 바꿀 수 없습니다.", group: "조직", icon: MapPin },
+  { id: "basic", get label() { return i18n.t("adminConsole.operatorOrg.basic"); }, get description() { return i18n.t("adminConsole.operatorOrg.basicDesc"); }, get group() { return i18n.t("adminConsole.operatorOrg.group"); }, icon: Building2 },
+  { id: "company", get label() { return i18n.t("adminConsole.operatorOrg.companySection"); }, get description() { return i18n.t("adminConsole.operatorOrg.companySectionDesc"); }, get group() { return i18n.t("adminConsole.operatorOrg.group"); }, icon: MapPin },
 ];
 
 export function OperatorOrganizationManager() {
@@ -352,7 +353,7 @@ export function OperatorOrganizationManager() {
                 <Input id="operator-org-company-readonly" value={editingOrg.company?.name || ''} readOnly className="bg-slate-100" />
               </Field>
             ) : (
-              <p className="text-sm text-slate-600">담당 회사에 생성됩니다. 소속 회사는 운영자 권한 범위로 정해집니다.</p>
+              <p className="text-sm text-slate-600">{t("adminConsole.operatorOrg.scopedNote")}</p>
             )}
           </EditorGroup>
         </ContentEditorRegion>
@@ -363,7 +364,7 @@ export function OperatorOrganizationManager() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('operatorOrg.deleteDialog.title', '조직 삭제')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('operatorOrg.deleteDialog.description', '"{name}" 조직을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.', { name: deletingOrg?.name })}
+              {t('operatorOrg.deleteDialog.description', '"{{name}}" 조직을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.', { name: deletingOrg?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

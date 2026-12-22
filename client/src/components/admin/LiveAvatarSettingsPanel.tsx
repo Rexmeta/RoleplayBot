@@ -127,12 +127,12 @@ export function LiveAvatarSettingsPanel() {
             </div>
             <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
               {saving
-                ? "라이브 아바타 설정을 저장하는 중입니다…"
+                ? t("adminConsole.liveSettings.saving")
                 : saveConfig.isSuccess
                   ? config.enabled
-                    ? "저장되었습니다. 라이브 아바타 전역 사용이 허용되었습니다."
-                    : "저장되었습니다. 라이브 아바타 전역 사용이 차단되었습니다."
-                  : "이 스위치는 즉시 저장됩니다. 켜기만 해서는 유료 세션이 시작되지 않습니다."}
+                    ? t("adminConsole.liveSettings.savedOn")
+                    : t("adminConsole.liveSettings.savedOff")
+                  : t("adminConsole.liveSettings.immediate")}
             </p>
             {saveConfig.isError && (
               <p role="alert" className="text-sm text-destructive">
@@ -163,7 +163,7 @@ export function LiveAvatarSettingsPanel() {
               </div>
             </div>
             {config.blockers.length > 0 && (
-              <BlockerList title={t("liveAvatar.blockers.title", { defaultValue: "차단 사유" })} blockers={config.blockers} />
+              <BlockerList title={t("liveAvatar.blockerListTitle", { defaultValue: "차단 사유" })} blockers={config.blockers} />
             )}
           </>
         ) : null}
@@ -238,7 +238,7 @@ export function LiveAvatarSettingsPanel() {
                 <p className="text-sm text-muted-foreground">{t("liveAvatar.diagnostics.noProviders", { defaultValue: "진단 결과에 제공자가 없습니다." })}</p>
               )}
               {diagnostics.data.blockers.length > 0 && (
-                <BlockerList title={t("liveAvatar.blockers.title", { defaultValue: "차단 사유" })} blockers={diagnostics.data.blockers} />
+                <BlockerList title={t("liveAvatar.blockerListTitle", { defaultValue: "차단 사유" })} blockers={diagnostics.data.blockers} />
               )}
               {!diagnostics.data.reachable && (
                 <p className="flex items-center gap-2 text-sm text-amber-700">
@@ -260,15 +260,15 @@ export function LiveAvatarSettingsPanel() {
         </div>
         <div className="space-y-3 border-t pt-5">
           <label className="block text-sm font-medium">
-            라이브 아바타 연결 테스트 방식
+            {t("adminConsole.liveSettings.testMode")}
             <select className="mt-1 block h-10 w-full rounded-md border bg-background px-2 text-sm sm:max-w-md"
               value={voiceTestTarget} disabled={testActive} onChange={event => {
                 const target = event.target.value;
                 if (target === "" || target === "tavus-stock-lucy" || target === "anam-persona-default") setVoiceTestTarget(target);
               }}>
-              <option value="">기존 연결 테스트</option>
-              <option value="tavus-stock-lucy">Tavus · 음성 선택 테스트</option>
-              <option value="anam-persona-default">Anam · 음성 선택 테스트</option>
+              <option value="">{t("adminConsole.liveSettings.testExisting")}</option>
+              <option value="tavus-stock-lucy">{t("adminConsole.liveSettings.testTavus")}</option>
+              <option value="anam-persona-default">{t("adminConsole.liveSettings.testAnam")}</option>
             </select>
           </label>
           {voiceTestTarget ? <AvatarVoiceTestPanel key={voiceTestTarget} target={voiceTestTarget} onActivityChange={setTestActive} />

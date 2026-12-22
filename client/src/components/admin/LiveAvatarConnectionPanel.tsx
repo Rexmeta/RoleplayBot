@@ -91,7 +91,7 @@ export function LiveAvatarConnectionPanel() {
           <div className="grid gap-3 text-sm sm:grid-cols-2">
             <div className="min-w-0 rounded-md border bg-background/70 p-3">
               <p className="text-xs text-muted-foreground">{t("liveAvatar.connection.authMode", { defaultValue: "인증 방식" })}</p>
-              <p className="mt-1 font-medium">AvatarRouter API 키</p>
+              <p className="mt-1 font-medium">{t("adminConsole.liveConnection.apiKey")}</p>
             </div>
             <div className="min-w-0 rounded-md border bg-background/70 p-3">
               <p className="text-xs text-muted-foreground">{t("liveAvatar.connection.baseUrl", { defaultValue: "서버 Base URL" })}</p>

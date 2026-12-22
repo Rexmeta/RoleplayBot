@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CardInfo } from "./AdminCardInfo";
 import type { AnalyticsOverview } from "./adminTypes";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 
 interface ContentTabProps {
   scenarios: any[];
@@ -9,58 +11,59 @@ interface ContentTabProps {
 }
 
 export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="card-enhanced" data-testid="card-total-scenarios">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="총 시나리오" description="시스템에 등록된 전체 시나리오 개수. 사용자에게 제공되는 대화 훈련 주제의 총 개수입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.content.totalScenarios")} description={t("adminConsole.content.totalScenariosTooltip")} /></CardTitle>
             <i className="fas fa-folder text-blue-600"></i>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{scenarios.length}개</div>
-            <p className="text-xs text-slate-600">등록된 시나리오 수</p>
+            <div className="text-2xl font-bold text-blue-600">{t("adminConsole.content.countUnit", { count: scenarios.length })}</div>
+            <p className="text-xs text-slate-600">{t("adminConsole.content.registeredScenarios")}</p>
           </CardContent>
         </Card>
 
         <Card className="card-enhanced" data-testid="card-total-personas">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="총 페르소나" description="시스템에 등록된 전체 MBTI 페르소나 개수. 사용자가 대화할 수 있는 개별 AI 캐릭터의 총 개수입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.content.totalPersonas")} description={t("adminConsole.content.totalPersonasTooltip")} /></CardTitle>
             <i className="fas fa-user-circle text-purple-600"></i>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-purple-600">{personas.length}개</div>
-            <p className="text-xs text-slate-600">등록된 MBTI 페르소나 수</p>
+            <div className="text-2xl font-bold text-purple-600">{t("adminConsole.content.countUnit", { count: personas.length })}</div>
+            <p className="text-xs text-slate-600">{t("adminConsole.content.registeredPersonas")}</p>
           </CardContent>
         </Card>
 
         <Card className="card-enhanced" data-testid="card-avg-personas-per-scenario">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="평균 페르소나/시나리오" description="각 시나리오당 포함된 페르소나의 평균 개수. (전체 페르소나 수 / 시나리오 수) 계산값입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.content.perScenario")} description={t("adminConsole.content.perScenarioTooltip")} /></CardTitle>
             <i className="fas fa-users-cog text-green-600"></i>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
-              {scenarios.length > 0
+              {t("adminConsole.overview.people", { value: scenarios.length > 0
                 ? (scenarios.reduce((sum: number, s: any) => sum + (s.personas?.length || 0), 0) / scenarios.length).toFixed(1)
-                : 0}명
+                : 0 })}
             </div>
-            <p className="text-xs text-slate-600">시나리오당 평균 페르소나</p>
+            <p className="text-xs text-slate-600">{t("adminConsole.content.perScenarioLabel")}</p>
           </CardContent>
         </Card>
 
         <Card className="card-enhanced" data-testid="card-recent-update">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="최근 업데이트" description="마지막으로 시나리오 또는 페르소나 콘텐츠가 수정되거나 추가된 날짜와 시간입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.content.lastUpdate")} description={t("adminConsole.content.lastUpdateTooltip")} /></CardTitle>
             <i className="fas fa-clock text-teal-600"></i>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-teal-600">
               {overview?.lastContentUpdate
-                ? new Date(overview.lastContentUpdate).toLocaleDateString('ko-KR', { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-                : '업데이트 없음'}
+                ? new Date(overview.lastContentUpdate).toLocaleDateString(i18n.language, { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : t("adminConsole.content.noUpdate")}
             </div>
-            <p className="text-xs text-slate-600">마지막 콘텐츠 수정 일시</p>
+            <p className="text-xs text-slate-600">{t("adminConsole.content.lastModified")}</p>
           </CardContent>
         </Card>
       </div>
@@ -70,7 +73,7 @@ export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <i className="fas fa-list text-blue-600"></i>
-              <CardInfo title="시나리오 목록" description="전체 시나리오의 정보. 포함된 페르소나 수, 평균 점수, 사용 횟수를 확인할 수 있습니다." />
+              <CardInfo title={t("adminConsole.content.scenarioList")} description={t("adminConsole.content.scenarioListTooltip")} />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -78,10 +81,10 @@ export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
               <table className="w-full text-sm">
                 <thead className="bg-slate-100 sticky top-0">
                   <tr>
-                    <th className="p-2 text-left">시나리오명</th>
-                    <th className="p-2 text-center">페르소나</th>
-                    <th className="p-2 text-center">평균 점수</th>
-                    <th className="p-2 text-center">사용 횟수</th>
+                    <th className="p-2 text-left">{t("adminConsole.content.scenarioName")}</th>
+                    <th className="p-2 text-center">{t("adminConsole.history.persona")}</th>
+                    <th className="p-2 text-center">{t("adminConsole.history.averageScore")}</th>
+                    <th className="p-2 text-center">{t("adminConsole.mbti.useCount")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -93,14 +96,14 @@ export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
                         <td className="p-2 font-medium truncate max-w-[180px]" title={scenario.title}>
                           {scenario.title}
                         </td>
-                        <td className="p-2 text-center">{scenario.personas?.length || 0}명</td>
-                        <td className="p-2 text-center font-semibold text-corporate-600">{avgScore > 0 ? avgScore.toFixed(1) : '-'}점</td>
-                        <td className="p-2 text-center font-semibold text-slate-600">{usageCount}회</td>
+                        <td className="p-2 text-center">{t("adminConsole.overview.people", { value: scenario.personas?.length || 0 })}</td>
+                        <td className="p-2 text-center font-semibold text-corporate-600">{t("adminConsole.history.points", { value: avgScore > 0 ? avgScore.toFixed(1) : '-' })}</td>
+                        <td className="p-2 text-center font-semibold text-slate-600">{t("adminConsole.content.usageTimes", { usageCount })}</td>
                       </tr>
                     );
                   })}
                   {scenarios.length === 0 && (
-                    <tr><td colSpan={4} className="p-4 text-center text-slate-500">등록된 시나리오가 없습니다.</td></tr>
+                    <tr><td colSpan={4} className="p-4 text-center text-slate-500">{t("adminConsole.content.noScenarios")}</td></tr>
                   )}
                 </tbody>
               </table>
@@ -112,7 +115,7 @@ export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <i className="fas fa-users text-purple-600"></i>
-              <CardInfo title="MBTI 페르소나 목록" description="전체 MBTI 페르소나의 정보. 평균 점수와 사용 횟수를 통해 각 페르소나의 인기도와 성과를 확인할 수 있습니다." />
+              <CardInfo title={t("adminConsole.content.personaList")} description={t("adminConsole.content.personaListTooltip")} />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -121,9 +124,9 @@ export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
                 <thead className="bg-slate-100 sticky top-0">
                   <tr>
                     <th className="p-2 text-left">MBTI</th>
-                    <th className="p-2 text-left">이름</th>
-                    <th className="p-2 text-center">평균 점수</th>
-                    <th className="p-2 text-center">사용 횟수</th>
+                    <th className="p-2 text-left">{t("adminConsole.language.name")}</th>
+                    <th className="p-2 text-center">{t("adminConsole.history.averageScore")}</th>
+                    <th className="p-2 text-center">{t("adminConsole.mbti.useCount")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,13 +142,13 @@ export function ContentTab({ scenarios, personas, overview }: ContentTabProps) {
                           </span>
                         </td>
                         <td className="p-2 font-medium">{persona.name || persona.mbti?.toUpperCase()}</td>
-                        <td className="p-2 text-center font-semibold text-corporate-600">{avgScore > 0 ? avgScore.toFixed(1) : '-'}점</td>
-                        <td className="p-2 text-center font-semibold text-slate-600">{usageCount}회</td>
+                        <td className="p-2 text-center font-semibold text-corporate-600">{t("adminConsole.history.points", { value: avgScore > 0 ? avgScore.toFixed(1) : '-' })}</td>
+                        <td className="p-2 text-center font-semibold text-slate-600">{t("adminConsole.content.usageTimes", { usageCount })}</td>
                       </tr>
                     );
                   })}
                   {personas.length === 0 && (
-                    <tr><td colSpan={4} className="p-4 text-center text-slate-500">등록된 페르소나가 없습니다.</td></tr>
+                    <tr><td colSpan={4} className="p-4 text-center text-slate-500">{t("adminConsole.content.noPersonas")}</td></tr>
                   )}
                 </tbody>
               </table>

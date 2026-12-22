@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/dialog';
 import {
   ContentEditor, ContentEditorRegion, EditorGroup, Field, FieldGrid, ToggleRow, submitWith, type EditorSectionDef,
 } from '@/components/admin/contentEditor';
+import i18n from "@/lib/i18n";
 
 export interface EditableUser {
   id: string; email: string; name: string; role: 'admin' | 'operator' | 'user'; tier: string; isActive: boolean;
@@ -55,9 +56,9 @@ export function buildUserUpdates(user: EditableUser, form: UserEditForm): Record
 }
 
 const SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'account', label: '역할과 등급', description: '시스템 접근 역할과 사용자 등급을 정합니다.', group: '계정', icon: UserCog },
-  { id: 'scope', label: '운영자 권한 범위', description: '운영자가 관리할 수 있는 회사, 조직, 카테고리 범위를 지정합니다.', group: '권한', icon: Building2 },
-  { id: 'status', label: '계정 상태', description: '계정 사용 가능 여부를 관리합니다. 비활성 계정은 로그인할 수 없습니다.', group: '상태', icon: ShieldCheck },
+  { id: 'account', get label() { return i18n.t("adminConsole.userEditor.roleTier"); }, get description() { return i18n.t("adminConsole.userEditor.roleTierDesc"); }, get group() { return i18n.t("adminConsole.userEditor.account"); }, icon: UserCog },
+  { id: 'scope', get label() { return i18n.t("adminConsole.userEditor.scope"); }, get description() { return i18n.t("adminConsole.userEditor.scopeDesc"); }, get group() { return i18n.t("adminConsole.userEditor.permissions"); }, icon: Building2 },
+  { id: 'status', get label() { return i18n.t("adminConsole.userEditor.status"); }, get description() { return i18n.t("adminConsole.userEditor.statusDesc"); }, get group() { return i18n.t("adminConsole.userEditor.state"); }, icon: ShieldCheck },
 ];
 
 export function UserEditor(props: {
@@ -82,10 +83,10 @@ function UserEditorContent({ user, companies, organizations, categories, pending
   const companyName = companies.find(c => c.id === form.assignedCompanyId)?.name;
   const orgName = organizations.find(o => o.id === form.assignedOrganizationId)?.name;
   const categoryName = categories.find(c => c.id === form.assignedCategoryId)?.name;
-  const scopeSummary = !form.assignedCompanyId ? '미지정'
-    : !form.assignedOrganizationId ? `회사 전체 (${companyName ?? ''})`
-    : !form.assignedCategoryId ? `조직 전체 (${orgName ?? ''})`
-    : `카테고리 (${categoryName ?? ''})`;
+  const scopeSummary = !form.assignedCompanyId ? t("adminConsole.userEditor.unassigned")
+    : !form.assignedOrganizationId ? t("adminConsole.userEditor.companyWide", { value: companyName ?? '' })
+    : !form.assignedCategoryId ? t("adminConsole.userEditor.orgWide", { value: orgName ?? '' })
+    : t("adminConsole.userEditor.categoryScope", { value: categoryName ?? '' });
 
   const save = () => {
     const updates = buildUserUpdates(user, form);
@@ -98,7 +99,7 @@ function UserEditorContent({ user, companies, organizations, categories, pending
     breadcrumb={t('systemAdmin.dialogs.editUser.title')} newTitle={t('systemAdmin.dialogs.editUser.title')}
     formId="user-editor-form" saveTestId="button-save-edit" closeTestId="button-cancel-edit">
     <ContentEditorRegion sections="account">
-      <EditorGroup title="역할과 등급" description="역할을 운영자에서 다른 역할로 바꿔도 지정된 권한 범위는 그대로 저장되며, 운영자일 때만 적용됩니다.">
+      <EditorGroup title={t("adminConsole.userEditor.roleTier")} description={t("adminConsole.userEditor.scopeKept")}>
         <FieldGrid>
           <Field label={t('systemAdmin.dialogs.editUser.role')} htmlFor="user-edit-role" required>
             <Select value={form.role} onValueChange={role => setForm(prev => ({ ...prev, role }))}>
@@ -126,14 +127,14 @@ function UserEditorContent({ user, companies, organizations, categories, pending
     <ContentEditorRegion sections="scope">
       {!isOperator ? (
         <EditorGroup title={t('systemAdmin.dialogs.editUser.permissionScope', '권한 범위 설정')}
-          description="권한 범위는 운영자 역할에만 적용됩니다. '역할과 등급'에서 역할을 운영자로 바꾸면 범위를 지정할 수 있습니다.">
-          <p className="text-sm text-slate-600">현재 역할: {t(`systemAdmin.roles.${form.role}`)}</p>
+          description={t("adminConsole.userEditor.scopeOperatorOnly")}>
+          <p className="text-sm text-slate-600">{t("adminConsole.userEditor.currentRole", { value: t(`systemAdmin.roles.${form.role}`) })}</p>
         </EditorGroup>
       ) : (
         <EditorGroup title={t('systemAdmin.dialogs.editUser.permissionScope', '권한 범위 설정')}
           description={t('systemAdmin.dialogs.editUser.permissionScopeHint', '회사만 선택하면 해당 회사의 모든 조직/카테고리에 접근 가능합니다. 조직을 선택하면 해당 조직의 모든 카테고리에 접근 가능합니다. 카테고리까지 선택하면 해당 카테고리만 접근 가능합니다.')}>
           <Field label={t('systemAdmin.dialogs.editUser.assignedCompany', '담당 회사')} htmlFor="user-edit-company"
-            hint="회사를 바꾸면 하위 조직과 카테고리 선택이 초기화됩니다.">
+            hint={t("adminConsole.userEditor.companyResets")}>
             <Select value={form.assignedCompanyId || 'none'} onValueChange={value => setForm(prev => ({
               ...prev, assignedCompanyId: value === 'none' ? null : value, assignedOrganizationId: null, assignedCategoryId: null,
             }))}>
@@ -148,7 +149,7 @@ function UserEditorContent({ user, companies, organizations, categories, pending
           </Field>
           {form.assignedCompanyId && (
             <Field label={t('systemAdmin.dialogs.editUser.assignedOrganization', '담당 조직')} htmlFor="user-edit-org" optional
-              hint="조직을 바꾸면 카테고리 선택이 초기화됩니다.">
+              hint={t("adminConsole.userEditor.orgResets")}>
               <Select value={form.assignedOrganizationId || 'none'} onValueChange={value => setForm(prev => ({
                 ...prev, assignedOrganizationId: value === 'none' ? null : value, assignedCategoryId: null,
               }))}>
@@ -180,7 +181,7 @@ function UserEditorContent({ user, companies, organizations, categories, pending
             </Field>
           )}
           <p className="rounded-md bg-sky-50 px-3 py-2 text-xs text-sky-800" data-testid="user-edit-scope-summary">
-            <strong>현재 권한 범위:</strong> {scopeSummary}
+            <strong>{t("adminConsole.userEditor.currentScope")}</strong> {scopeSummary}
           </p>
         </EditorGroup>
       )}

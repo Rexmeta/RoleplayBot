@@ -36,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import i18n from "@/lib/i18n";
 
 interface Company {
   id: string;
@@ -79,8 +80,8 @@ interface User {
 type DialogType = 'company' | 'organization' | 'category' | null;
 
 const HIERARCHY_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'basic', label: '기본 정보', description: '이름, 코드, 설명을 입력합니다.', group: '항목', icon: FolderTree },
-  { id: 'placement', label: '소속 위치', description: '회사 > 조직 > 카테고리 계층에서의 위치입니다.', group: '항목', icon: MapPin },
+  { id: 'basic', get label() { return i18n.t("adminConsole.operatorOrg.basic"); }, get description() { return i18n.t("adminConsole.hierarchy.basicDesc"); }, get group() { return i18n.t("adminConsole.hierarchy.group"); }, icon: FolderTree },
+  { id: 'placement', get label() { return i18n.t("adminConsole.hierarchy.placement"); }, get description() { return i18n.t("adminConsole.hierarchy.placementDesc"); }, get group() { return i18n.t("adminConsole.hierarchy.group"); }, icon: MapPin },
 ];
 type DialogMode = 'create' | 'edit';
 
@@ -426,8 +427,8 @@ export function HierarchyTreeManager() {
   const placementOrg = organizations.find(o => o.id === formData.organizationId);
   const placementCompany = companies.find(c => c.id === (formData.companyId || placementOrg?.companyId));
   const placementSummary = dialogType === 'company'
-    ? '회사는 계층의 최상위 항목입니다.'
-    : [placementCompany?.name, dialogType === 'category' ? placementOrg?.name : null].filter(Boolean).join(' > ') || '미할당';
+    ? t("adminConsole.hierarchy.companyTop")
+    : [placementCompany?.name, dialogType === 'category' ? placementOrg?.name : null].filter(Boolean).join(' > ') || t("adminConsole.hierarchy.unassigned");
 
   if (companiesLoading) {
     return (
@@ -820,7 +821,7 @@ export function HierarchyTreeManager() {
               />
             </Field>
             {(dialogType === 'company' || dialogType === 'organization') && (
-              <Field label={t('companyOrg.code', '코드')} htmlFor="hierarchy-code" optional hint="영문 대문자로 저장됩니다. 최대 20자.">
+              <Field label={t('companyOrg.code', '코드')} htmlFor="hierarchy-code" optional hint={t("adminConsole.hierarchy.codeHint")}>
                 <Input
                   id="hierarchy-code"
                   value={formData.code}
@@ -841,7 +842,7 @@ export function HierarchyTreeManager() {
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="placement">
-          <EditorGroup title="소속 위치" description="계층에서 이 항목이 놓일 위치입니다. 생성 후에는 이 화면에서 소속을 바꿀 수 없습니다.">
+          <EditorGroup title={t("adminConsole.hierarchy.placement")} description={t("adminConsole.hierarchy.placementNote")}>
             {dialogType === 'organization' && dialogMode === 'create' ? (
               <Field label={t('companyOrg.company', '소속 회사')} htmlFor="hierarchy-company">
                 <Select

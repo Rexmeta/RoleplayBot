@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,6 +55,7 @@ interface AuditEntry {
 }
 
 export function StoreRevenueTab() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [location, setLocation] = useLocation();
   const [revokeTarget, setRevokeTarget] = useState<Entitlement | null>(null);
@@ -97,7 +100,7 @@ export function StoreRevenueTab() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error((body as any)?.message ?? `Request failed (${res.status})`);
+        throw new Error((body as any)?.message ?? t("adminConsole.store.requestFailed", { status: res.status }));
       }
       return res.json() as Promise<{ success: boolean; stripeRefundId: string | null }>;
     },
@@ -105,12 +108,12 @@ export function StoreRevenueTab() {
       queryClient.invalidateQueries({ queryKey: ["/api/store/entitlements"] });
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/revenue"] });
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/entitlements/audit-log"] });
-      const refundMsg = data?.stripeRefundId ? ` Stripe refund issued (${data.stripeRefundId}).` : "";
-      toast({ title: "Entitlement revoked", description: `Access has been removed.${refundMsg}` });
+      const refundMsg = data?.stripeRefundId ? t("adminConsole.store.refundIssued", { id: data.stripeRefundId }) : "";
+      toast({ title: t("adminConsole.store.revoked"), description: t("adminConsole.store.accessRemoved", { refund: refundMsg }) });
       setRevokeTarget(null);
     },
     onError: (err: any) => {
-      toast({ title: "Revoke failed", description: err?.message ?? "Unknown error", variant: "destructive" });
+      toast({ title: t("adminConsole.store.revokeFailed"), description: err?.message ?? t("adminConsole.store.unknownError"), variant: "destructive" });
     },
   });
 
@@ -146,7 +149,7 @@ export function StoreRevenueTab() {
                   <DollarSign className="h-5 w-5 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Total Revenue</p>
+                  <p className="text-sm text-muted-foreground">{t("adminConsole.store.totalRevenue")}</p>
                   <p className="text-2xl font-bold text-green-700">${(revenue?.revenueUsd ?? 0).toFixed(2)}</p>
                 </div>
               </div>
@@ -160,7 +163,7 @@ export function StoreRevenueTab() {
                   <ShoppingCart className="h-5 w-5 text-blue-600" />
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Stripe Purchases</p>
+                  <p className="text-sm text-muted-foreground">{t("adminConsole.store.stripePurchases")}</p>
                   <p className="text-2xl font-bold">{stripeEntitlements.length}</p>
                 </div>
               </div>
@@ -174,7 +177,7 @@ export function StoreRevenueTab() {
                   <Package className="h-5 w-5 text-purple-600" />
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Manual Grants</p>
+                  <p className="text-sm text-muted-foreground">{t("adminConsole.store.manualGrants")}</p>
                   <p className="text-2xl font-bold">{manualEntitlements.length}</p>
                 </div>
               </div>
@@ -185,7 +188,7 @@ export function StoreRevenueTab() {
         {revenue && revenue.byPack.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Revenue by Pack</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.store.revenueByPack")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
@@ -193,7 +196,7 @@ export function StoreRevenueTab() {
                   <div key={pack.packId} className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
                     <div>
                       <p className="font-medium text-sm">{pack.packName}</p>
-                      <p className="text-xs text-muted-foreground">{pack.count} entitlement{pack.count !== 1 ? 's' : ''}</p>
+                      <p className="text-xs text-muted-foreground">{t("adminConsole.store.entitlementCount", { count: pack.count })}</p>
                     </div>
                     <span className="font-semibold text-green-700">${pack.revenueUsd.toFixed(2)}</span>
                   </div>
@@ -206,20 +209,20 @@ export function StoreRevenueTab() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-4 flex-wrap">
-              <CardTitle className="text-base">All Entitlements</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.store.allEntitlements")}</CardTitle>
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                 <Input
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="Search by org or pack…"
+                  placeholder={t("adminConsole.store.search")}
                   className="pl-8 pr-8 h-8 text-sm"
                 />
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery("")}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label="Clear search"
+                    aria-label={t("adminConsole.store.clearSearch")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -229,10 +232,10 @@ export function StoreRevenueTab() {
           </CardHeader>
           <CardContent>
             {entitlements.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No entitlements yet.</p>
+              <p className="text-sm text-muted-foreground text-center py-8">{t("adminConsole.store.noEntitlements")}</p>
             ) : filteredEntitlements.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">
-                No entitlements match <span className="font-mono">"{searchQuery}"</span>.
+                {t("adminConsole.store.noMatch", { query: searchQuery })}
               </p>
             ) : (
               <div className="space-y-2">
@@ -246,15 +249,15 @@ export function StoreRevenueTab() {
                             <CreditCard className="h-3 w-3" /> Stripe
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-xs">Manual</Badge>
+                          <Badge variant="outline" className="text-xs">{t("adminConsole.store.manual")}</Badge>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Org: {e.orgId} · {new Date(e.unlockedAt).toLocaleDateString()}
+                        {t("adminConsole.store.org")}{e.orgId} · {new Date(e.unlockedAt).toLocaleDateString(i18n.language)}
                       </p>
                       {e.stripeChargeId && (
                         <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">
-                          Charge: {e.stripeChargeId}
+                          {t("adminConsole.store.charge")}{e.stripeChargeId}
                         </p>
                       )}
                     </div>
@@ -272,7 +275,7 @@ export function StoreRevenueTab() {
                         }}
                       >
                         <Trash2 className="h-3.5 w-3.5 mr-1" />
-                        Revoke
+                        {t("adminConsole.store.revoke")}
                       </Button>
                     </div>
                   </div>
@@ -285,16 +288,16 @@ export function StoreRevenueTab() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <History className="h-4 w-4 text-muted-foreground" />
-              Revocation History
+              {t("adminConsole.store.history")}
             </CardTitle>
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => refetchAudit()}>
               <RefreshCw className="h-3.5 w-3.5 mr-1" />
-              Refresh
+              {t("adminConsole.store.refresh")}
             </Button>
           </CardHeader>
           <CardContent>
             {auditLog.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No revocations recorded yet.</p>
+              <p className="text-sm text-muted-foreground text-center py-8">{t("adminConsole.store.noHistory")}</p>
             ) : (
               <div className="space-y-2">
                 {auditLog.map(entry => (
@@ -305,29 +308,29 @@ export function StoreRevenueTab() {
                           <span className="font-medium text-sm">{entry.packName}</span>
                           {entry.stripeRefundId && (
                             <Badge className="bg-green-100 text-green-700 hover:bg-green-100 text-xs flex items-center gap-1">
-                              <CreditCard className="h-3 w-3" /> Refunded
+                              <CreditCard className="h-3 w-3" /> {t("adminConsole.store.refunded")}
                             </Badge>
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Org: <span className="font-mono">{entry.orgId}</span>
+                          {t("adminConsole.store.org")}<span className="font-mono">{entry.orgId}</span>
                         </p>
                         {entry.revokedBy && (
                           <p className="text-xs text-muted-foreground">
-                            Revoked by: <span className="font-mono">{entry.revokedBy}</span>
+                            {t("adminConsole.store.revokedBy")}<span className="font-mono">{entry.revokedBy}</span>
                           </p>
                         )}
                         {entry.stripeRefundId && (
                           <p className="text-xs text-muted-foreground font-mono truncate">
-                            Refund ID: {entry.stripeRefundId}
+                            {t("adminConsole.store.refundId")}{entry.stripeRefundId}
                           </p>
                         )}
                         {entry.reason && (
-                          <p className="text-xs text-muted-foreground italic">Reason: {entry.reason}</p>
+                          <p className="text-xs text-muted-foreground italic">{t("adminConsole.store.reason", { reason: entry.reason })}</p>
                         )}
                       </div>
                       <span className="text-xs text-muted-foreground flex-shrink-0">
-                        {new Date(entry.revokedAt).toLocaleString()}
+                        {new Date(entry.revokedAt).toLocaleString(i18n.language)}
                       </span>
                     </div>
                   </div>
@@ -341,11 +344,9 @@ export function StoreRevenueTab() {
       <AlertDialog open={!!revokeTarget} onOpenChange={open => { if (!open) setRevokeTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke entitlement?</AlertDialogTitle>
+            <AlertDialogTitle>{t("adminConsole.store.revokeTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove access to{" "}
-              <span className="font-semibold">{revokeTarget?.pack?.name ?? revokeTarget?.packId}</span>{" "}
-              for org <span className="font-mono text-xs">{revokeTarget?.orgId}</span>. This cannot be undone.
+              {t("adminConsole.store.revokeDesc", { pack: revokeTarget?.pack?.name ?? revokeTarget?.packId, org: revokeTarget?.orgId })}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -357,14 +358,14 @@ export function StoreRevenueTab() {
                 onCheckedChange={v => setIssueRefund(!!v)}
               />
               <Label htmlFor="refund-check" className="text-sm cursor-pointer">
-                Also issue a Stripe refund for charge{" "}
+                {t("adminConsole.store.alsoRefund")}{" "}
                 <span className="font-mono text-xs">{revokeTarget.stripeChargeId}</span>
               </Label>
             </div>
           )}
 
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={revokeMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={revokeMutation.isPending}>{t("adminConsole.store.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={revokeMutation.isPending}
@@ -374,9 +375,9 @@ export function StoreRevenueTab() {
               }}
             >
               {revokeMutation.isPending ? (
-                <><Loader2 className="h-4 w-4 animate-spin mr-2" />Revoking…</>
+                <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t("adminConsole.store.revoking")}</>
               ) : (
-                issueRefund ? "Revoke & Refund" : "Revoke"
+                issueRefund ? t("adminConsole.store.revokeRefund") : t("adminConsole.store.revoke")
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

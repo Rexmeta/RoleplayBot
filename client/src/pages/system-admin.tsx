@@ -55,8 +55,8 @@ import { StorePackManager } from "@/components/admin/StorePackManager";
 import { DefaultIntroVideoManager } from "@/components/admin/DefaultIntroVideoManager";
 import { LiveAvatarSettingsPanel } from "@/components/admin/LiveAvatarSettingsPanel";
 import { format } from "date-fns";
-import { ko } from "date-fns/locale";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import i18n from "@/lib/i18n";
 
 interface UserData {
   id: string;
@@ -196,21 +196,21 @@ const IMAGE_MODELS: ModelInfo[] = [
 ];
 
 const VIDEO_MODELS: ModelInfo[] = [
-  { value: "veo-3.1-lite-generate-preview", modelKey: "geminiVeo31Lite", provider: "Google", recommended: false, description: "720p · 비용 최소화" },
-  { value: "veo-3.1-fast-generate-preview", modelKey: "geminiVeo31Fast", provider: "Google", recommended: false, description: "720p · 빠른 생성" },
-  { value: "veo-3.1-generate-preview", modelKey: "geminiVeo31", provider: "Google", recommended: true, description: "1080p · 오디오 포함" },
+  { value: "veo-3.1-lite-generate-preview", modelKey: "geminiVeo31Lite", provider: "Google", recommended: false, get description() { return i18n.t("adminConsole.models.lowCost"); } },
+  { value: "veo-3.1-fast-generate-preview", modelKey: "geminiVeo31Fast", provider: "Google", recommended: false, get description() { return i18n.t("adminConsole.models.fast"); } },
+  { value: "veo-3.1-generate-preview", modelKey: "geminiVeo31", provider: "Google", recommended: true, get description() { return i18n.t("adminConsole.models.hdAudio"); } },
 ];
 
 const GEMINI_LIVE_MODELS: ModelInfo[] = [
-  { value: "gemini-3.1-flash-live-preview", modelKey: "gemini31FlashLivePreview", provider: "Google Live", recommended: true, description: "v1beta — Google AI 공식 지원" },
+  { value: "gemini-3.1-flash-live-preview", modelKey: "gemini31FlashLivePreview", provider: "Google Live", recommended: true, get description() { return i18n.t("adminConsole.models.officialBeta"); } },
   { value: "gpt-4o-realtime-preview", modelKey: "gptRealtimePreview", provider: "OpenAI Realtime", recommended: false },
   { value: "gpt-4o-mini-realtime-preview", modelKey: "gptMiniRealtimePreview", provider: "OpenAI Realtime", recommended: false },
 ];
 
 const AVATAR_VIDEO_MODELS: ModelInfo[] = [
-  { value: "veo-3.1-lite-generate-preview", modelKey: "geminiVeo31Lite", provider: "Google", recommended: true, description: "720p · 오디오 포함 (비용 최소화)" },
-  { value: "veo-3.1-fast-generate-preview", modelKey: "geminiVeo31Fast", provider: "Google", recommended: false, description: "720p · 오디오 포함 (빠른 생성)" },
-  { value: "veo-3.1-generate-preview", modelKey: "geminiVeo31", provider: "Google", recommended: false, description: "1080p · 오디오 포함" },
+  { value: "veo-3.1-lite-generate-preview", modelKey: "geminiVeo31Lite", provider: "Google", recommended: true, get description() { return i18n.t("adminConsole.models.audioLowCost"); } },
+  { value: "veo-3.1-fast-generate-preview", modelKey: "geminiVeo31Fast", provider: "Google", recommended: false, get description() { return i18n.t("adminConsole.models.audioFast"); } },
+  { value: "veo-3.1-generate-preview", modelKey: "geminiVeo31", provider: "Google", recommended: false, get description() { return i18n.t("adminConsole.models.hdAudio"); } },
 ];
 
 function getStaticModelsForFeature(featureId: string, supportedProviders: string[]): ModelInfo[] {
@@ -494,9 +494,9 @@ function RetentionSettingCard({ systemSettings }: { systemSettings: Array<{ cate
       });
       queryClient.invalidateQueries({ queryKey: ["/api/system-admin/settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/system-admin/anonymization-preview"] });
-      toast({ title: t('systemAdmin.settings.saved') || '저장되었습니다' });
+      toast({ title: t('systemAdmin.settings.saved') });
     } catch {
-      toast({ title: t('common.error') || '오류가 발생했습니다', variant: "destructive" });
+      toast({ title: t('common.error'), variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -538,7 +538,7 @@ function RetentionSettingCard({ systemSettings }: { systemSettings: Array<{ cate
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <UserX className="h-5 w-5 text-orange-600" />
-            {t('systemAdmin.settings.privacyCompliance') || '개인정보 보호 설정'}
+            {t('systemAdmin.settings.privacyCompliance')}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
             {t('systemAdmin.settings.dataRetentionDaysDesc')}
@@ -559,16 +559,16 @@ function RetentionSettingCard({ systemSettings }: { systemSettings: Array<{ cate
                   className="w-32"
                   disabled={isSaving}
                 />
-                <span className="text-sm text-muted-foreground">{t('systemAdmin.settings.days') || '일'}</span>
+                <span className="text-sm text-muted-foreground">{t('systemAdmin.settings.days')}</span>
                 {isSaving && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
               </div>
               {Number(inputValue) < SAFE_RETENTION_THRESHOLD && Number(inputValue) >= 30 && (
                 <div className="flex items-center gap-2 text-amber-600 text-xs mt-1">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t('systemAdmin.settings.retentionShortWarning') || `${SAFE_RETENTION_THRESHOLD}일 미만은 활성 사용자 데이터에 영향을 줄 수 있습니다.`}</span>
+                  <span>{t('systemAdmin.settings.retentionShortWarning', { days: SAFE_RETENTION_THRESHOLD })}</span>
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">GDPR Art. 5(1)(e) · 개인정보보호법 §21(2)</p>
+              <p className="text-xs text-muted-foreground">{t("adminConsole.systemAdmin.legalBasis")}</p>
             </div>
             <div className="rounded-md border bg-muted/40 px-4 py-3 text-sm space-y-1.5">
               {anonymizationPreviewLoading ? (
@@ -601,35 +601,33 @@ function RetentionSettingCard({ systemSettings }: { systemSettings: Array<{ cate
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-amber-600">
               <AlertCircle className="h-5 w-5" />
-              {t('systemAdmin.settings.retentionWarningTitle') || '짧은 보존 기간 확인'}
+              {t('systemAdmin.settings.retentionWarningTitle')}
             </DialogTitle>
             <DialogDescription className="space-y-3 pt-2">
               <p>
-                {t('systemAdmin.settings.retentionWarningBody', { days }) ||
-                  `보존 기간을 ${days}일로 설정하면 비활성 사용자 데이터가 예상보다 일찍 익명 처리될 수 있습니다.`}
+                {t('systemAdmin.settings.retentionWarningBody', { days })}
               </p>
               <div className="rounded-md bg-amber-50 border border-amber-200 p-3 text-amber-800 text-sm">
                 {isLoadingPreview ? (
-                  <span className="flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" /> 영향 받는 사용자 수 계산 중...</span>
+                  <span className="flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {" "}{t("adminConsole.systemAdmin.countingAffected")}</span>
                 ) : previewData !== undefined ? (
                   previewData.affectedCount === 0
-                    ? (t('systemAdmin.settings.retentionNoUsersAffected') || '현재 즉시 영향 받는 사용자가 없습니다.')
-                    : (t('systemAdmin.settings.retentionUsersAffected', { count: previewData.affectedCount }) ||
-                       `⚠️ 현재 ${previewData.affectedCount}명의 사용자가 즉시 익명 처리 대상이 됩니다.`)
+                    ? (t('systemAdmin.settings.retentionNoUsersAffected'))
+                    : (t('systemAdmin.settings.retentionUsersAffected', { count: previewData.affectedCount }))
                 ) : null}
               </div>
               <p className="text-xs text-muted-foreground">
-                {t('systemAdmin.settings.retentionIrreversible') || '익명 처리는 되돌릴 수 없습니다. 계속하시겠습니까?'}
+                {t('systemAdmin.settings.retentionIrreversible')}
               </p>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={handleCancel} disabled={isSaving}>
-              {t('common.cancel') || '취소'}
+              {t('common.cancel')}
             </Button>
             <Button variant="destructive" onClick={handleConfirm} disabled={isSaving || isLoadingPreview}>
               {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              {t('systemAdmin.settings.retentionConfirm') || '확인하고 저장'}
+              {t('systemAdmin.settings.retentionConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -733,7 +731,7 @@ export default function SystemAdminPage() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body?.message || body?.error || "프로덕션 DB 백업을 만들지 못했습니다.");
+        throw new Error(body?.message || body?.error || t("adminConsole.backup.dbFailedDesc"));
       }
       return response.blob();
     },
@@ -746,10 +744,10 @@ export default function SystemAdminPage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast({ title: "백업 다운로드를 시작했습니다." });
+      toast({ title: t("adminConsole.backup.started") });
     },
     onError: (error: Error) => {
-      toast({ title: "백업 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("adminConsole.backup.failed"), description: error.message, variant: "destructive" });
     },
   });
   const objectStorageMediaBackupMutation = useMutation({
@@ -761,7 +759,7 @@ export default function SystemAdminPage() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body?.message || body?.error || "이미지·영상 백업을 만들지 못했습니다.");
+        throw new Error(body?.message || body?.error || t("adminConsole.backup.mediaFailedDesc"));
       }
       return {
         blob: await response.blob(),
@@ -777,10 +775,10 @@ export default function SystemAdminPage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast({ title: "이미지·영상 백업 다운로드를 시작했습니다.", description: `${fileCount}개 파일을 ZIP으로 묶었습니다.` });
+      toast({ title: t("adminConsole.backup.mediaStarted"), description: t("adminConsole.backup.zipped", { fileCount }) });
     },
     onError: (error: Error) => {
-      toast({ title: "미디어 백업 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("adminConsole.backup.mediaFailed"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -1164,18 +1162,18 @@ export default function SystemAdminPage() {
   };
 
   const systemAdminSections: WorkspaceSectionDef[] = [
-    { id: "users", label: t('systemAdmin.tabs.users'), description: "계정 역할, 등급, 운영자 권한 범위와 상태를 관리합니다. 수정은 사용자별 편집 화면에서 저장합니다.", group: "사용자와 조직", icon: Users },
-    { id: "companies", label: t('systemAdmin.tabs.hierarchy', '조직/카테고리'), description: "회사 > 조직 > 카테고리 계층을 관리합니다. 항목별 편집 화면에서 저장합니다.", group: "사용자와 조직", icon: FolderTree },
-    { id: "languages", label: t('systemAdmin.tabs.languages'), description: "지원 언어를 추가하거나 수정합니다. 활성화 스위치는 바로 저장됩니다.", group: "사용자와 조직", icon: Languages },
-    { id: "settings", label: t('systemAdmin.tabs.settings'), description: "기능별 AI 모델과 음성 오디오 설정을 편집해 상단 버튼으로 저장합니다. 다른 카드는 각자 바로 저장됩니다.", group: "플랫폼 설정", icon: Settings, kind: "form" },
-    { id: "ai-usage", label: t('systemAdmin.tabs.aiUsage'), description: "기간별 AI 토큰 사용량과 비용을 조회합니다.", group: "플랫폼 설정", icon: Activity },
-    { id: "database-backup", label: "DB 백업", description: "프로덕션 PostgreSQL 데이터를 백업 파일로 내려받습니다. 운영 데이터가 포함되므로 파일을 안전하게 보관하세요.", group: "플랫폼 설정", icon: Database },
-    { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: "조직별 Agent API 키 발급 현황과 사용량을 조회합니다.", group: "연동", icon: KeyRound },
-    { id: "agent-api", label: t('systemAdmin.tabs.agentApi'), description: "Agent API 키를 발급, 회수하고 설정합니다. 키 원문은 발급 직후 한 번만 표시됩니다.", group: "연동", icon: Key },
-    { id: "integration-developers", label: t('systemAdmin.tabs.integrationDevelopers', '연동 신청'), description: "외부 서비스 담당자의 연동 신청을 승인하고 사용할 시나리오와 키 한도를 정합니다.", group: "연동", icon: UserCog },
-    { id: "lms", label: t('systemAdmin.tabs.lms', 'LMS 연동 (LTI / SCORM)'), description: "LTI 1.3 플랫폼을 등록하거나 SCORM 1.2/2004 패키지를 내려받아 모든 LMS에 AI 역할극 훈련과 실시간 점수 연동을 구성합니다.", group: "연동", icon: Database },
-    { id: "billing", label: t('systemAdmin.tabs.billing', '결제'), description: "요금제와 결제 정책을 관리합니다. 각 작업은 확인 후 개별 실행됩니다.", group: "수익", icon: CreditCard },
-    { id: "store", label: t('systemAdmin.tabs.store', '스토어'), description: "스토어 판매 팩을 관리합니다.", group: "수익", icon: ShoppingBag },
+    { id: "users", label: t('systemAdmin.tabs.users'), description: t("adminConsole.systemAdmin.usersDesc"), group: t("adminConsole.systemAdmin.groupUsers"), icon: Users },
+    { id: "companies", label: t('systemAdmin.tabs.hierarchy', '조직/카테고리'), description: t("adminConsole.systemAdmin.hierarchyDesc"), group: t("adminConsole.systemAdmin.groupUsers"), icon: FolderTree },
+    { id: "languages", label: t('systemAdmin.tabs.languages'), description: t("adminConsole.systemAdmin.languagesDesc"), group: t("adminConsole.systemAdmin.groupUsers"), icon: Languages },
+    { id: "settings", label: t('systemAdmin.tabs.settings'), description: t("adminConsole.systemAdmin.settingsDesc"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Settings, kind: "form" },
+    { id: "ai-usage", label: t('systemAdmin.tabs.aiUsage'), description: t("adminConsole.systemAdmin.aiUsageDesc"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Activity },
+    { id: "database-backup", label: t("adminConsole.backup.tab"), description: t("adminConsole.backup.tabDesc"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Database },
+    { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: t("adminConsole.systemAdmin.agentKeysDesc"), group: t("adminConsole.systemAdmin.groupIntegration"), icon: KeyRound },
+    { id: "agent-api", label: t('systemAdmin.tabs.agentApi'), description: t("adminConsole.systemAdmin.agentApiDesc"), group: t("adminConsole.systemAdmin.groupIntegration"), icon: Key },
+    { id: "integration-developers", label: t('systemAdmin.tabs.integrationDevelopers', '연동 신청'), description: t("adminConsole.systemAdmin.integrationDesc"), group: t("adminConsole.systemAdmin.groupIntegration"), icon: UserCog },
+    { id: "lms", label: t('systemAdmin.tabs.lms', 'LMS 연동 (LTI / SCORM)'), description: t("adminConsole.systemAdmin.lmsDesc"), group: t("adminConsole.systemAdmin.groupIntegration"), icon: Database },
+    { id: "billing", label: t('systemAdmin.tabs.billing', '결제'), description: t("adminConsole.systemAdmin.billingDesc"), group: t("adminConsole.systemAdmin.groupRevenue"), icon: CreditCard },
+    { id: "store", label: t('systemAdmin.tabs.store', '스토어'), description: t("adminConsole.systemAdmin.storeDesc"), group: t("adminConsole.systemAdmin.groupRevenue"), icon: ShoppingBag },
   ];
 
   const filteredUsers = users.filter((user) => {
@@ -1264,12 +1262,12 @@ export default function SystemAdminPage() {
         testId="system-admin-page"
         idPrefix="system-admin"
         title={t('systemAdmin.title')}
-        breadcrumb="시스템 관리"
+        breadcrumb={t("adminConsole.systemAdmin.breadcrumb")}
         sections={systemAdminSections}
         active={activeTab}
         onActiveChange={setActiveTab}
         dirty={settingsDirty}
-        dirtyLabel="저장하지 않은 AI/음성 설정"
+        dirtyLabel={t("adminConsole.systemAdmin.dirtyLabel")}
         pending={settingsPending}
         onDiscard={discardSettingsDrafts}
         headerActions={activeTab === "settings" ? (
@@ -1281,16 +1279,16 @@ export default function SystemAdminPage() {
             data-testid="button-save-settings-top"
           >
             {settingsPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {settingsPending ? t('systemAdmin.settings.saving') : "AI/음성 설정 저장"}
+            {settingsPending ? t('systemAdmin.settings.saving') : t("adminConsole.systemAdmin.saveAiVoice")}
           </button>
         ) : undefined}
         toolbar={activeTab === "settings" ? (
           <p className="w-full rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900" data-testid="settings-save-scope-note">
-            상단 저장 버튼은 기능별 AI 모델과 음성 오디오(AGC) 변경 사항만 저장합니다. 화상 아바타 접근, LiveAvatar, 기본 소개 영상, 보존 기간 등 나머지 항목은 각 카드에서 바로 저장됩니다.
+            {t("adminConsole.systemAdmin.saveScope")}
           </p>
         ) : undefined}
         footerNote={activeTab === "settings" && !settingsDirty && !settingsPending
-          ? "AI/음성 설정 외 항목은 각 카드에서 개별 저장됩니다."
+          ? t("adminConsole.systemAdmin.footerNote")
           : undefined}
       >
           <WorkspacePanel id="users">
@@ -1432,7 +1430,7 @@ export default function SystemAdminPage() {
                                       });
                                     }
                                   }}
-                                  aria-label="Select all"
+                                  aria-label={t("adminConsole.usage.selectAll")}
                                 />
                               );
                             })()}
@@ -1540,7 +1538,7 @@ export default function SystemAdminPage() {
                               </TableCell>
                               <TableCell className="text-sm text-muted-foreground">
                                 {user.lastLoginAt
-                                  ? format(new Date(user.lastLoginAt), "MM/dd HH:mm", { locale: ko })
+                                  ? format(new Date(user.lastLoginAt), "MM/dd HH:mm")
                                   : "-"}
                               </TableCell>
                               <TableCell>
@@ -1581,7 +1579,7 @@ export default function SystemAdminPage() {
                                   </DropdownMenu>
                                 ) : (
                                   <span className="text-xs text-muted-foreground italic">
-                                    {user.anonymizedAt ? format(new Date(user.anonymizedAt), "MM/dd HH:mm", { locale: ko }) : "-"}
+                                    {user.anonymizedAt ? format(new Date(user.anonymizedAt), "MM/dd HH:mm") : "-"}
                                   </span>
                                 )}
                               </TableCell>
@@ -1868,7 +1866,7 @@ export default function SystemAdminPage() {
                         <div>
                           <p className="font-medium">OpenRouter</p>
                           <p className="text-sm text-muted-foreground">
-                            Text models only · endpoint: {apiKeyStatus?.openrouterBaseUrl || "deployment configuration"}
+                            {t("adminConsole.openrouter.endpoint", { endpoint: apiKeyStatus?.openrouterBaseUrl || t("adminConsole.openrouter.deployment") })}
                           </p>
                         </div>
                       </div>
@@ -1886,7 +1884,7 @@ export default function SystemAdminPage() {
                         data-testid="openrouter-connection-check"
                       >
                         {connectionCheckMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                        {connectionCheckMutation.isPending ? "Checking…" : "Test OpenRouter connection"}
+                        {connectionCheckMutation.isPending ? t("adminConsole.openrouter.checking") : t("adminConsole.openrouter.test")}
                       </Button>
                       {connectionCheckMutation.data && (
                         <span className={`text-sm ${connectionCheckMutation.data.status === "connected" ? "text-green-600" : "text-red-600"}`}>
@@ -1911,10 +1909,10 @@ export default function SystemAdminPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Zap className="h-5 w-5" />
-                  Voice Audio (AGC)
+                  {t("adminConsole.voiceAudio.title")}
                 </CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Automatic Gain Control settings applied to AI voice output during real-time voice sessions. Changes take effect at the start of the next session.
+                  {t("adminConsole.voiceAudio.desc")}
                 </p>
               </CardHeader>
               <CardContent>
@@ -1926,8 +1924,8 @@ export default function SystemAdminPage() {
                   <div className="space-y-6">
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div className="space-y-2">
-                        <label className="text-sm font-medium">Target RMS Level</label>
-                        <p className="text-xs text-muted-foreground">Desired output loudness level (0.01 – 1.0). Default: 0.15</p>
+                        <label className="text-sm font-medium">{t("adminConsole.voiceAudio.targetRms")}</label>
+                        <p className="text-xs text-muted-foreground">{t("adminConsole.voiceAudio.targetRmsDesc")}</p>
                         <div className="flex items-center gap-3">
                           <input
                             type="range"
@@ -1951,8 +1949,8 @@ export default function SystemAdminPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-medium">Minimum Gain</label>
-                        <p className="text-xs text-muted-foreground">Lowest gain multiplier allowed (0.1 – 2.0). Default: 0.5 (−6 dB)</p>
+                        <label className="text-sm font-medium">{t("adminConsole.voiceAudio.minGain")}</label>
+                        <p className="text-xs text-muted-foreground">{t("adminConsole.voiceAudio.minGainDesc")}</p>
                         <div className="flex items-center gap-3">
                           <input
                             type="range"
@@ -1976,8 +1974,8 @@ export default function SystemAdminPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-medium">Maximum Gain</label>
-                        <p className="text-xs text-muted-foreground">Highest gain multiplier allowed (1.0 – 10.0). Default: 4.0 (+12 dB)</p>
+                        <label className="text-sm font-medium">{t("adminConsole.voiceAudio.maxGain")}</label>
+                        <p className="text-xs text-muted-foreground">{t("adminConsole.voiceAudio.maxGainDesc")}</p>
                         <div className="flex items-center gap-3">
                           <input
                             type="range"
@@ -2001,8 +1999,8 @@ export default function SystemAdminPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-medium">Attack Coefficient</label>
-                        <p className="text-xs text-muted-foreground">How quickly gain rises on loud passages (0.005 – 0.5). Default: 0.05</p>
+                        <label className="text-sm font-medium">{t("adminConsole.voiceAudio.attack")}</label>
+                        <p className="text-xs text-muted-foreground">{t("adminConsole.voiceAudio.attackDesc")}</p>
                         <div className="flex items-center gap-3">
                           <input
                             type="range"
@@ -2026,8 +2024,8 @@ export default function SystemAdminPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-medium">Release Coefficient</label>
-                        <p className="text-xs text-muted-foreground">How quickly gain falls on quiet passages (0.001 – 0.2). Default: 0.015</p>
+                        <label className="text-sm font-medium">{t("adminConsole.voiceAudio.release")}</label>
+                        <p className="text-xs text-muted-foreground">{t("adminConsole.voiceAudio.releaseDesc")}</p>
                         <div className="flex items-center gap-3">
                           <input
                             type="range"
@@ -2059,12 +2057,12 @@ export default function SystemAdminPage() {
                         {saveVoiceSettingsMutation.isPending ? (
                           <>
                             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            Saving…
+                            {t("adminConsole.voiceAudio.saving")}
                           </>
                         ) : (
                           <>
                             <Save className="h-4 w-4 mr-2" />
-                            Save Voice Audio Settings
+                            {t("adminConsole.voiceAudio.save")}
                           </>
                         )}
                       </Button>
@@ -2074,10 +2072,10 @@ export default function SystemAdminPage() {
                           setVoiceAudioSettings({ ...VOICE_AUDIO_DEFAULTS });
                         }}
                       >
-                        Reset to Defaults
+                        {t("adminConsole.voiceAudio.reset")}
                       </Button>
                       {hasVoiceAudioChanges && (
-                        <span className="text-sm text-amber-600">Unsaved changes</span>
+                        <span className="text-sm text-amber-600">{t("adminConsole.voiceAudio.unsaved")}</span>
                       )}
                     </div>
                   </div>
@@ -2214,7 +2212,7 @@ export default function SystemAdminPage() {
                       </p>
                       {(usageSummary?.cachedTokens || 0) > 0 && (
                         <p className="text-xs text-amber-500 mt-0.5">
-                          ⚡ {t('systemAdmin.aiUsage.cached')}: {((usageSummary?.cachedTokens || 0) / 1000).toFixed(1)}K ({(((usageSummary?.cachedTokens || 0) / Math.max(usageSummary?.promptTokens || 1, 1)) * 100).toFixed(0)}% of input)
+                          ⚡ {t('systemAdmin.aiUsage.cached')}: {((usageSummary?.cachedTokens || 0) / 1000).toFixed(1)}K ({t("adminConsole.usage.ofInput", { percent: (((usageSummary?.cachedTokens || 0) / Math.max(usageSummary?.promptTokens || 1, 1)) * 100).toFixed(0) })})
                         </p>
                       )}
                     </>
@@ -2461,8 +2459,8 @@ export default function SystemAdminPage() {
                               </TableCell>
                               <TableCell className="text-right">
                                 <span className={`inline-flex items-center gap-1.5 font-mono text-sm font-semibold ${isHighUsage ? "text-red-600" : isMediumUsage ? "text-amber-600" : "text-slate-700"}`}>
-                                  {isHighUsage && <span className="inline-block w-2 h-2 rounded-full bg-red-500" title="High usage" />}
-                                  {!isHighUsage && isMediumUsage && <span className="inline-block w-2 h-2 rounded-full bg-amber-400" title="Medium usage" />}
+                                  {isHighUsage && <span className="inline-block w-2 h-2 rounded-full bg-red-500" title={t("adminConsole.usage.high")} />}
+                                  {!isHighUsage && isMediumUsage && <span className="inline-block w-2 h-2 rounded-full bg-amber-400" title={t("adminConsole.usage.medium")} />}
                                   {key.monthlyRequestCount.toLocaleString()}
                                 </span>
                               </TableCell>
@@ -2493,10 +2491,10 @@ export default function SystemAdminPage() {
                                 )}
                               </TableCell>
                               <TableCell className="text-sm text-muted-foreground">
-                                {key.lastUsedAt ? format(new Date(key.lastUsedAt), "yyyy-MM-dd", { locale: ko }) : "—"}
+                                {key.lastUsedAt ? format(new Date(key.lastUsedAt), "yyyy-MM-dd") : "—"}
                               </TableCell>
                               <TableCell className="text-sm text-muted-foreground">
-                                {key.expiresAt ? format(new Date(key.expiresAt), "yyyy-MM-dd", { locale: ko }) : "—"}
+                                {key.expiresAt ? format(new Date(key.expiresAt), "yyyy-MM-dd") : "—"}
                               </TableCell>
                             </TableRow>
                           );
@@ -2534,15 +2532,15 @@ export default function SystemAdminPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Database className="h-5 w-5" />
-                  프로덕션 데이터베이스 백업
+                  {t("adminConsole.backup.dbTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  현재 프로덕션 PostgreSQL의 스키마와 데이터를 압축된 PostgreSQL 백업 파일로 생성해 다운로드합니다. 사용자 정보와 대화 기록 등 민감한 데이터가 포함됩니다.
+                  {t("adminConsole.backup.dbBody")}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  DB 파일에는 Object Storage의 이미지·영상이 포함되지 않습니다. 미디어 파일은 아래 별도 ZIP 다운로드를 사용하세요. 두 백업 모두 접근이 제한된 안전한 장소에 보관하세요.
+                  {t("adminConsole.backup.dbNote")}
                 </p>
                 <Button
                   onClick={() => productionBackupMutation.mutate()}
@@ -2550,8 +2548,8 @@ export default function SystemAdminPage() {
                   data-testid="button-download-production-backup"
                 >
                   {productionBackupMutation.isPending
-                    ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />백업 생성 중…</>
-                    : <><Download className="mr-2 h-4 w-4" />프로덕션 백업 다운로드</>}
+                    ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("adminConsole.backup.creating")}</>
+                    : <><Download className="mr-2 h-4 w-4" />{t("adminConsole.backup.download")}</>}
                 </Button>
               </CardContent>
             </Card>
@@ -2559,12 +2557,12 @@ export default function SystemAdminPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Download className="h-5 w-5" />
-                  Object Storage 이미지·영상 백업
+                  {t("adminConsole.backup.mediaTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  설정된 공개·비공개 Object Storage 경로에서 이미지와 영상 파일만 찾아 ZIP 파일로 다운로드합니다. 파일은 저장 경로별 폴더로 구분되며, 문서 등 다른 파일 형식은 포함하지 않습니다.
+                  {t("adminConsole.backup.mediaBody")}
                 </p>
                 <Button
                   onClick={() => objectStorageMediaBackupMutation.mutate()}
@@ -2572,8 +2570,8 @@ export default function SystemAdminPage() {
                   data-testid="button-download-object-storage-media-backup"
                 >
                   {objectStorageMediaBackupMutation.isPending
-                    ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />미디어 백업 생성 중…</>
-                    : <><Download className="mr-2 h-4 w-4" />이미지·영상 다운로드</>}
+                    ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("adminConsole.backup.mediaCreating")}</>
+                    : <><Download className="mr-2 h-4 w-4" />{t("adminConsole.backup.mediaDownload")}</>}
                 </Button>
               </CardContent>
             </Card>

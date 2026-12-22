@@ -7,6 +7,7 @@ import { Loader2, Upload, RotateCcw, Video } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { queryClient } from '@/lib/queryClient';
 import { toMediaUrl } from '@/lib/mediaUrl';
+import { useTranslation } from "react-i18next";
 
 interface DefaultVideoInfo {
   hasCustomVideo: boolean;
@@ -15,6 +16,7 @@ interface DefaultVideoInfo {
 }
 
 export function DefaultIntroVideoManager() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -35,8 +37,8 @@ export function DefaultIntroVideoManager() {
     const validTypes = ['video/webm', 'video/mp4'];
     if (!validTypes.includes(file.type)) {
       toast({
-        title: '지원하지 않는 형식',
-        description: 'WebM 또는 MP4 형식의 비디오 파일만 업로드할 수 있습니다.',
+        title: t("adminConsole.introVideo.unsupported"),
+        description: t("adminConsole.introVideo.onlyWebmMp4"),
         variant: 'destructive',
       });
       return;
@@ -57,19 +59,19 @@ export function DefaultIntroVideoManager() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).message || '업로드 실패');
+        throw new Error((err as any).message || t("adminConsole.introVideo.uploadFailed"));
       }
 
       toast({
-        title: '기본 비디오 업로드 완료',
-        description: '기본 인트로 비디오가 성공적으로 교체되었습니다.',
+        title: t("adminConsole.introVideo.uploaded"),
+        description: t("adminConsole.introVideo.replaced"),
       });
       refetch();
       queryClient.invalidateQueries({ queryKey: ['/api/media/default-intro-video'] });
     } catch (error: any) {
       toast({
-        title: '업로드 실패',
-        description: error.message || '기본 인트로 비디오 업로드 중 오류가 발생했습니다.',
+        title: t("adminConsole.introVideo.uploadFailed"),
+        description: error.message || t("adminConsole.introVideo.uploadError"),
         variant: 'destructive',
       });
     } finally {
@@ -89,17 +91,17 @@ export function DefaultIntroVideoManager() {
         headers,
         credentials: 'include',
       });
-      if (!res.ok) throw new Error('초기화 실패');
+      if (!res.ok) throw new Error(t("adminConsole.introVideo.resetFailed"));
 
       toast({
-        title: '기본 비디오 초기화 완료',
-        description: '기본 인트로 비디오가 정적 파일로 되돌아갔습니다.',
+        title: t("adminConsole.introVideo.resetDone"),
+        description: t("adminConsole.introVideo.reverted"),
       });
       refetch();
       queryClient.invalidateQueries({ queryKey: ['/api/media/default-intro-video'] });
     } catch (error: any) {
       toast({
-        title: '초기화 실패',
+        title: t("adminConsole.introVideo.resetFailed"),
         description: error.message,
         variant: 'destructive',
       });
@@ -116,11 +118,11 @@ export function DefaultIntroVideoManager() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Video className="h-5 w-5 text-blue-600" />
-            <CardTitle>기본 인트로 비디오</CardTitle>
+            <CardTitle>{t("adminConsole.introVideo.title")}</CardTitle>
             {videoInfo?.hasCustomVideo ? (
-              <Badge variant="outline" className="text-blue-600 border-blue-300 text-xs">커스텀</Badge>
+              <Badge variant="outline" className="text-blue-600 border-blue-300 text-xs">{t("adminConsole.introVideo.custom")}</Badge>
             ) : (
-              <Badge variant="secondary" className="text-xs">기본값</Badge>
+              <Badge variant="secondary" className="text-xs">{t("adminConsole.introVideo.default")}</Badge>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -131,9 +133,9 @@ export function DefaultIntroVideoManager() {
               onClick={() => fileInputRef.current?.click()}
             >
               {isUploading ? (
-                <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" />업로드 중...</>
+                <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" />{t("adminConsole.introVideo.uploading")}</>
               ) : (
-                <><Upload className="h-4 w-4 mr-1.5" />비디오 교체</>
+                <><Upload className="h-4 w-4 mr-1.5" />{t("adminConsole.introVideo.replace")}</>
               )}
             </Button>
             {videoInfo?.hasCustomVideo && (
@@ -144,13 +146,13 @@ export function DefaultIntroVideoManager() {
                 onClick={handleReset}
               >
                 <RotateCcw className="h-4 w-4 mr-1.5" />
-                초기화
+                {t("adminConsole.introVideo.reset")}
               </Button>
             )}
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          인트로 비디오 모드가 "기본 비디오"로 설정된 모든 시나리오에 적용됩니다. WebM 또는 MP4 형식 지원.
+          {t("adminConsole.introVideo.note")}
         </p>
       </CardHeader>
       <CardContent>

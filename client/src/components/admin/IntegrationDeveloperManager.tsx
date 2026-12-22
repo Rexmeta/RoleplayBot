@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 
 type Status = "pending" | "approved" | "rejected" | "suspended";
 
@@ -33,10 +35,10 @@ interface ScenarioOption {
 }
 
 const STATUS_TEXT: Record<Status, string> = {
-  pending: "승인 대기",
-  approved: "승인됨",
-  rejected: "반려됨",
-  suspended: "사용 중지",
+  get pending() { return i18n.t("adminConsole.integration.pending"); },
+  get approved() { return i18n.t("adminConsole.integration.approved"); },
+  get rejected() { return i18n.t("adminConsole.integration.rejected"); },
+  get suspended() { return i18n.t("adminConsole.integration.suspended"); },
 };
 
 function errorMessage(error: unknown): string {
@@ -45,12 +47,13 @@ function errorMessage(error: unknown): string {
     const body = JSON.parse(raw);
     return body.message || body.error || raw;
   } catch {
-    return raw || "요청을 처리하지 못했습니다.";
+    return raw || i18n.t("adminConsole.integration.requestFailed");
   }
 }
 
 
 function ScenarioPoolCard() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const { data } = useQuery<{ pool: { mode: "all" } | { mode: "list"; ids: string[] }; scenarios: ScenarioOption[] }>({
     queryKey: ["/api/admin/integration-developers/scenario-pool"],
@@ -69,21 +72,21 @@ function ScenarioPoolCard() {
       setIds(null);
       queryClient.invalidateQueries({ queryKey: ["/api/admin/integration-developers/scenario-pool"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/integration-developers"] });
-      toast({ title: "선택 가능 범위를 저장했습니다", description: res.trimmedAccounts ? `범위를 벗어난 선택을 정리한 회원: ${res.trimmedAccounts}명` : undefined });
+      toast({ title: t("adminConsole.integration.scopeSaved"), description: res.trimmedAccounts ? t("adminConsole.integration.trimmed", { trimmedAccounts: res.trimmedAccounts }) : undefined });
     },
-    onError: (e) => toast({ title: "저장 실패", description: errorMessage(e), variant: "destructive" }),
+    onError: (e) => toast({ title: t("adminConsole.integration.saveFailed"), description: errorMessage(e), variant: "destructive" }),
   });
 
   return (
     <Card data-testid="card-integration-scenario-pool">
       <CardHeader>
-        <CardTitle>회원이 선택할 수 있는 시나리오 범위</CardTitle>
-        <CardDescription>기본값은 전체 시나리오입니다. 범위를 좁히면 회원이 이미 고른 시나리오와 발급된 키에서도 범위 밖 시나리오가 제외됩니다.</CardDescription>
+        <CardTitle>{t("adminConsole.integration.scopeTitle")}</CardTitle>
+        <CardDescription>{t("adminConsole.integration.scopeDesc")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex gap-4 text-sm">
-          <label className="flex items-center gap-2"><input type="radio" checked={currentMode === "all"} onChange={() => setMode("all")} />전체 시나리오</label>
-          <label className="flex items-center gap-2"><input type="radio" checked={currentMode === "list"} onChange={() => setMode("list")} />지정한 시나리오만</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={currentMode === "all"} onChange={() => setMode("all")} />{t("adminConsole.integration.allScenarios")}</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={currentMode === "list"} onChange={() => setMode("list")} />{t("adminConsole.integration.selectedOnly")}</label>
         </div>
         {currentMode === "list" && (
           <div className="max-h-56 overflow-y-auto rounded-md border p-2 space-y-1">
@@ -98,13 +101,14 @@ function ScenarioPoolCard() {
             ))}
           </div>
         )}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || (mode === null && ids === null)} data-testid="button-save-scenario-pool">저장</Button>
+        <Button onClick={() => save.mutate()} disabled={save.isPending || (mode === null && ids === null)} data-testid="button-save-scenario-pool">{t("adminConsole.integration.save")}</Button>
       </CardContent>
     </Card>
   );
 }
 
 export function IntegrationDeveloperManager() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [target, setTarget] = useState<DeveloperRow | null>(null);
   const [maxKeys, setMaxKeys] = useState(3);
@@ -128,10 +132,10 @@ export function IntegrationDeveloperManager() {
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/integration-developers"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/agent-keys"] });
-      toast({ title: "저장했습니다", description: res.revokedKeys ? `사용 중이던 키 ${res.revokedKeys}개를 폐기했습니다.` : undefined });
+      toast({ title: t("adminConsole.integration.saved"), description: res.revokedKeys ? t("adminConsole.integration.revokedKeys", { revokedKeys: res.revokedKeys }) : undefined });
       setTarget(null);
     },
-    onError: (e) => toast({ title: "저장 실패", description: errorMessage(e), variant: "destructive" }),
+    onError: (e) => toast({ title: t("adminConsole.integration.saveFailed"), description: errorMessage(e), variant: "destructive" }),
   });
 
   return (
@@ -139,14 +143,14 @@ export function IntegrationDeveloperManager() {
     <ScenarioPoolCard />
     <Card data-testid="card-integration-developers">
       <CardHeader>
-        <CardTitle>외부 서비스 연동 신청</CardTitle>
-        <CardDescription>가입 시 신청한 외부 서비스 담당자를 승인합니다. 승인된 담당자는 아래 '선택 가능 범위' 안에서 시나리오를 직접 고르고 본인 키를 만듭니다.</CardDescription>
+        <CardTitle>{t("adminConsole.integration.title")}</CardTitle>
+        <CardDescription>{t("adminConsole.integration.intro")}</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
           <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
         ) : rows.length === 0 ? (
-          <p className="text-sm text-slate-500">신청 내역이 없습니다.</p>
+          <p className="text-sm text-slate-500">{t("adminConsole.integration.empty")}</p>
         ) : (
           <ul className="divide-y rounded-md border">
             {rows.map((r) => (
@@ -155,9 +159,9 @@ export function IntegrationDeveloperManager() {
                   <p className="font-medium text-slate-800">{r.serviceName} <Badge variant="outline" className="ml-1">{STATUS_TEXT[r.status]}</Badge></p>
                   <p className="text-xs text-slate-500">{r.userName} · {r.email}</p>
                   {r.purpose && <p className="text-xs text-slate-600 max-w-xl">{r.purpose}</p>}
-                  <p className="text-xs text-slate-500">선택한 시나리오 {r.allowedScenarioIds.length}개 · 사용 중인 키 {r.activeKeyCount}/{r.maxActiveKeys}개</p>
+                  <p className="text-xs text-slate-500">{t("adminConsole.integration.summary", { count: r.allowedScenarioIds.length, activeKeyCount: r.activeKeyCount, maxActiveKeys: r.maxActiveKeys })}</p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => open(r)} data-testid={`button-review-${r.userId}`}>검토</Button>
+                <Button size="sm" variant="outline" onClick={() => open(r)} data-testid={`button-review-${r.userId}`}>{t("adminConsole.integration.review")}</Button>
               </li>
             ))}
           </ul>
@@ -172,25 +176,25 @@ export function IntegrationDeveloperManager() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1">
-              <Label htmlFor="max-keys">동시에 쓸 수 있는 키 수</Label>
+              <Label htmlFor="max-keys">{t("adminConsole.integration.maxKeys")}</Label>
               <Input id="max-keys" type="number" min={1} max={20} value={maxKeys} onChange={(e) => setMaxKeys(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="review-note">메모 (신청자에게 표시)</Label>
+              <Label htmlFor="review-note">{t("adminConsole.integration.memo")}</Label>
               <Input id="review-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
             </div>
           </div>
           <DialogFooter className="flex-wrap gap-2">
             {target?.status !== "approved" && (
-              <Button disabled={review.isPending} onClick={() => review.mutate({ status: "approved" })} data-testid="button-approve-integration">승인</Button>
+              <Button disabled={review.isPending} onClick={() => review.mutate({ status: "approved" })} data-testid="button-approve-integration">{t("adminConsole.integration.approve")}</Button>
             )}
             {target?.status === "approved" && (
-              <Button disabled={review.isPending} onClick={() => review.mutate({})} data-testid="button-save-integration">설정 저장</Button>
+              <Button disabled={review.isPending} onClick={() => review.mutate({})} data-testid="button-save-integration">{t("adminConsole.duplex.save")}</Button>
             )}
             {target?.status === "approved" ? (
-              <Button variant="destructive" disabled={review.isPending} onClick={() => review.mutate({ status: "suspended" })}>사용 중지 (키 모두 폐기)</Button>
+              <Button variant="destructive" disabled={review.isPending} onClick={() => review.mutate({ status: "suspended" })}>{t("adminConsole.integration.suspendAll")}</Button>
             ) : target?.status === "pending" ? (
-              <Button variant="destructive" disabled={review.isPending} onClick={() => review.mutate({ status: "rejected" })}>반려</Button>
+              <Button variant="destructive" disabled={review.isPending} onClick={() => review.mutate({ status: "rejected" })}>{t("adminConsole.integration.reject")}</Button>
             ) : null}
           </DialogFooter>
         </DialogContent>

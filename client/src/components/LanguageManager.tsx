@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, Plus, Pencil, Trash2, Languages, Globe, ListOrdered } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 
 interface SupportedLanguage {
   code: string;
@@ -30,8 +31,8 @@ interface SupportedLanguage {
 }
 
 const LANGUAGE_SECTIONS: readonly EditorSectionDef[] = [
-  { id: "identity", label: "언어 정보", description: "ISO 639-1 언어 코드와 표시 이름입니다. 코드는 생성 후 바꿀 수 없습니다.", group: "언어", icon: Languages },
-  { id: "display", label: "표시 설정", description: "언어 선택 목록에서의 순서입니다.", group: "언어", icon: ListOrdered },
+  { id: "identity", get label() { return i18n.t("adminConsole.language.info"); }, get description() { return i18n.t("adminConsole.language.infoDesc"); }, get group() { return i18n.t("adminConsole.language.group"); }, icon: Languages },
+  { id: "display", get label() { return i18n.t("adminConsole.language.display"); }, get description() { return i18n.t("adminConsole.language.displayDesc"); }, get group() { return i18n.t("adminConsole.language.group"); }, icon: ListOrdered },
 ];
 
 export function LanguageManager() {
@@ -60,10 +61,10 @@ export function LanguageManager() {
       queryClient.invalidateQueries({ queryKey: ["/api/languages"] });
       setIsDialogOpen(false);
       resetForm();
-      toast({ title: "성공", description: "언어가 추가되었습니다." });
+      toast({ title: t("adminConsole.language.success"), description: t("adminConsole.language.added") });
     },
     onError: (error: Error) => {
-      toast({ title: "오류", description: error.message, variant: "destructive" });
+      toast({ title: t("adminConsole.language.error"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -78,10 +79,10 @@ export function LanguageManager() {
       setIsDialogOpen(false);
       setEditingLanguage(null);
       resetForm();
-      toast({ title: "성공", description: "언어 설정이 수정되었습니다." });
+      toast({ title: t("adminConsole.language.success"), description: t("adminConsole.language.updated") });
     },
     onError: (error: Error) => {
-      toast({ title: "오류", description: error.message, variant: "destructive" });
+      toast({ title: t("adminConsole.language.error"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -93,10 +94,10 @@ export function LanguageManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/languages"] });
       queryClient.invalidateQueries({ queryKey: ["/api/languages"] });
-      toast({ title: "성공", description: "언어가 삭제되었습니다." });
+      toast({ title: t("adminConsole.language.success"), description: t("adminConsole.language.deleted") });
     },
     onError: (error: Error) => {
-      toast({ title: "오류", description: error.message, variant: "destructive" });
+      toast({ title: t("adminConsole.language.error"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -127,7 +128,7 @@ export function LanguageManager() {
 
   const handleSubmit = () => {
     if (!formData.code || !formData.name || !formData.nativeName) {
-      toast({ title: "오류", description: "모든 필수 필드를 입력해주세요.", variant: "destructive" });
+      toast({ title: t("adminConsole.language.error"), description: t("adminConsole.language.required"), variant: "destructive" });
       return;
     }
 
@@ -147,7 +148,7 @@ export function LanguageManager() {
 
   const handleToggleActive = (language: SupportedLanguage) => {
     if (language.isDefault) {
-      toast({ title: "오류", description: "기본 언어는 비활성화할 수 없습니다.", variant: "destructive" });
+      toast({ title: t("adminConsole.language.error"), description: t("adminConsole.language.cannotDisableDefault"), variant: "destructive" });
       return;
     }
     updateMutation.mutate({
@@ -158,10 +159,10 @@ export function LanguageManager() {
 
   const handleDelete = (language: SupportedLanguage) => {
     if (language.isDefault) {
-      toast({ title: "오류", description: "기본 언어는 삭제할 수 없습니다.", variant: "destructive" });
+      toast({ title: t("adminConsole.language.error"), description: t("adminConsole.language.cannotDeleteDefault"), variant: "destructive" });
       return;
     }
-    if (confirm(`"${language.nativeName}" 언어를 삭제하시겠습니까?\n이 언어의 모든 번역 데이터도 함께 삭제됩니다.`)) {
+    if (confirm(t("adminConsole.language.confirmDelete", { nativeName: language.nativeName }))) {
       deleteMutation.mutate(language.code);
     }
   };
@@ -171,7 +172,7 @@ export function LanguageManager() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">전체 언어</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("adminConsole.language.total")}</CardTitle>
             <Languages className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -181,7 +182,7 @@ export function LanguageManager() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">활성 언어</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("adminConsole.language.activeCount")}</CardTitle>
             <Globe className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
@@ -193,7 +194,7 @@ export function LanguageManager() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">기본 언어</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("adminConsole.language.defaultLanguage")}</CardTitle>
             <Languages className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
@@ -206,10 +207,10 @@ export function LanguageManager() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>지원 언어 관리</CardTitle>
+          <CardTitle>{t("adminConsole.language.manage")}</CardTitle>
           <Button onClick={() => handleOpenDialog()} size="sm">
             <Plus className="h-4 w-4 mr-2" />
-            언어 추가
+            {t("adminConsole.language.add")}
           </Button>
         </CardHeader>
         <CardContent>
@@ -222,20 +223,20 @@ export function LanguageManager() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>코드</TableHead>
-                    <TableHead>이름</TableHead>
-                    <TableHead>네이티브 이름</TableHead>
-                    <TableHead>순서</TableHead>
-                    <TableHead>상태</TableHead>
-                    <TableHead>활성화</TableHead>
-                    <TableHead className="text-right">작업</TableHead>
+                    <TableHead>{t("adminConsole.language.code")}</TableHead>
+                    <TableHead>{t("adminConsole.language.name")}</TableHead>
+                    <TableHead>{t("adminConsole.language.nativeName")}</TableHead>
+                    <TableHead>{t("adminConsole.language.order")}</TableHead>
+                    <TableHead>{t("adminConsole.userEditor.state")}</TableHead>
+                    <TableHead>{t("adminConsole.language.activation")}</TableHead>
+                    <TableHead className="text-right">{t("adminConsole.language.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {languages.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                        등록된 언어가 없습니다.
+                        {t("adminConsole.language.empty")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -249,11 +250,11 @@ export function LanguageManager() {
                           <TableCell>{language.displayOrder}</TableCell>
                           <TableCell>
                             {language.isDefault ? (
-                              <Badge variant="default">기본</Badge>
+                              <Badge variant="default">{t("adminConsole.language.defaultBadge")}</Badge>
                             ) : language.isActive ? (
-                              <Badge variant="secondary">활성</Badge>
+                              <Badge variant="secondary">{t("adminConsole.language.active")}</Badge>
                             ) : (
-                              <Badge variant="outline">비활성</Badge>
+                              <Badge variant="outline">{t("adminConsole.language.inactive")}</Badge>
                             )}
                           </TableCell>
                           <TableCell>
@@ -297,8 +298,8 @@ export function LanguageManager() {
         open={isDialogOpen}
         editorKey={editingLanguage?.code ?? "new"}
         title={editingLanguage ? editingLanguage.nativeName : ""}
-        newTitle="새 언어 추가"
-        breadcrumb="지원 언어 관리"
+        newTitle={t("adminConsole.language.addNew")}
+        breadcrumb={t("adminConsole.language.manage")}
         isNew={!editingLanguage}
         revision={JSON.stringify(formData)}
         pending={createMutation.isPending || updateMutation.isPending}
@@ -307,17 +308,17 @@ export function LanguageManager() {
         sections={LANGUAGE_SECTIONS}
         formId="language-editor-form"
         saveTestId="button-save-language"
-        saveLabel={editingLanguage ? "수정" : "추가"}
+        saveLabel={editingLanguage ? t("adminConsole.language.edit") : t("adminConsole.language.addAction")}
       >
         <ContentEditorRegion sections="identity">
-          <EditorGroup title="언어 정보" description={editingLanguage ? "언어 설정을 수정합니다." : "새로운 지원 언어를 추가합니다. 언어 코드는 ISO 639-1 표준을 따릅니다."}>
-            <Field label="언어 코드" htmlFor="language-code" required hint="ISO 639-1 언어 코드 (예: ko=한국어, en=영어, ja=일본어)">
+          <EditorGroup title={t("adminConsole.language.info")} description={editingLanguage ? t("adminConsole.language.editDesc") : t("adminConsole.language.addDesc")}>
+            <Field label={t("adminConsole.language.codeLabel")} htmlFor="language-code" required hint={t("adminConsole.language.codeHint")}>
               <Input
                 id="language-code"
                 required
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toLowerCase() })}
-                placeholder="예: ko, en, ja, zh, vi"
+                placeholder={t("adminConsole.language.codePlaceholder")}
                 maxLength={10}
                 readOnly={!!editingLanguage}
                 aria-readonly={!!editingLanguage}
@@ -325,30 +326,30 @@ export function LanguageManager() {
               />
             </Field>
             <FieldGrid>
-              <Field label="영어 이름" htmlFor="language-name" required>
+              <Field label={t("adminConsole.language.englishName")} htmlFor="language-name" required>
                 <Input
                   id="language-name"
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="예: Korean, English, Japanese"
+                  placeholder={t("adminConsole.language.englishPlaceholder")}
                 />
               </Field>
-              <Field label="네이티브 이름" htmlFor="language-native" required>
+              <Field label={t("adminConsole.language.nativeName")} htmlFor="language-native" required>
                 <Input
                   id="language-native"
                   required
                   value={formData.nativeName}
                   onChange={(e) => setFormData({ ...formData, nativeName: e.target.value })}
-                  placeholder="예: 한국어, English, 日本語"
+                  placeholder={t("adminConsole.language.nativePlaceholder")}
                 />
               </Field>
             </FieldGrid>
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="display">
-          <EditorGroup title="표시 설정" description="숫자가 작을수록 목록 앞쪽에 표시됩니다. 활성화 여부는 목록의 스위치로 바로 바뀝니다.">
-            <Field label="표시 순서" htmlFor="language-order" optional>
+          <EditorGroup title={t("adminConsole.language.display")} description={t("adminConsole.language.orderDesc")}>
+            <Field label={t("adminConsole.language.displayOrder")} htmlFor="language-order" optional>
               <Input
                 id="language-order"
                 type="number"

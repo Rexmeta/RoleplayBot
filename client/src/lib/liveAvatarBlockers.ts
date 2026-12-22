@@ -69,8 +69,8 @@ const descriptions: Record<string, string> = {
 export function liveAvatarBlockerText(code: string, t: TFunction, language = "ko"): string {
   const refusal = liveAvatarStartRefusalText(code, t, language);
   if (refusal) return refusal;
-  return t(`liveAvatar.blockers.${code}`, {
-    defaultValue: descriptions[code] ?? "라이브 아바타 시작 조건을 확인하지 못했습니다. 재생 검증 부족으로 단정할 수 없으므로 상태를 다시 확인해 주세요.",
+  return t(`liveAvatar.blockerDescriptions.${code}`, {
+    defaultValue: descriptions[code] ?? t("liveAvatar.blockerUnknown", { defaultValue: "라이브 아바타 시작 조건을 확인하지 못했습니다. 재생 검증 부족으로 단정할 수 없으므로 상태를 다시 확인해 주세요." }),
   });
 }
 

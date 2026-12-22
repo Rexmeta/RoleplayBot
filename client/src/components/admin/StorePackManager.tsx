@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +15,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, Plus, Pencil, Trash2, ShoppingBag, Users, BookOpen, CheckCircle, DollarSign } from "lucide-react";
-import { format } from "date-fns";
 
 interface StorePack {
   id: string;
@@ -61,6 +62,7 @@ function PackFormDialog({
   onClose: () => void;
   editing: StorePack | null;
 }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [form, setForm] = useState({
     name: editing?.name ?? "",
@@ -103,11 +105,11 @@ function PackFormDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/packs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/revenue"] });
-      toast({ title: editing ? "Pack updated" : "Pack created" });
+      toast({ title: editing ? t("adminConsole.store.packUpdated") : t("adminConsole.store.packCreated") });
       onClose();
     },
     onError: (err: any) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("adminConsole.store.error"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -115,43 +117,43 @@ function PackFormDialog({
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit Pack" : "Create Pack"}</DialogTitle>
+          <DialogTitle>{editing ? t("adminConsole.store.editPack") : t("adminConsole.store.createPack")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1">
-            <Label>Name *</Label>
-            <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Pack name" />
+            <Label>{t("adminConsole.store.nameRequired")}</Label>
+            <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t("adminConsole.store.packName")} />
           </div>
           <div className="space-y-1">
-            <Label>Description</Label>
-            <AutoResizeTextarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Describe this pack" />
+            <Label>{t("adminConsole.store.description")}</Label>
+            <AutoResizeTextarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("adminConsole.store.describePack")} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>Price (USD)</Label>
+              <Label>{t("adminConsole.store.priceUsd")}</Label>
               <Input type="number" min="0" step="0.01" value={form.priceUsd} onChange={e => setForm(f => ({ ...f, priceUsd: parseFloat(e.target.value) || 0 }))} />
             </div>
             <div className="space-y-1">
-              <Label>Min Plan Tier</Label>
+              <Label>{t("adminConsole.store.minPlanTier")}</Label>
               <Select value={form.planTierMinimum || "none"} onValueChange={v => setForm(f => ({ ...f, planTierMinimum: v === "none" ? "" : v }))}>
-                <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={t("adminConsole.store.none")} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">None (pay per pack)</SelectItem>
-                  {PLAN_TIERS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                  <SelectItem value="none">{t("adminConsole.store.nonePerPack")}</SelectItem>
+                  {PLAN_TIERS.map(tier => <SelectItem key={tier} value={tier}>{tier}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <Switch checked={form.isActive} onCheckedChange={v => setForm(f => ({ ...f, isActive: v }))} id="pack-active" />
-            <Label htmlFor="pack-active">Active (visible in store)</Label>
+            <Label htmlFor="pack-active">{t("adminConsole.store.activeVisible")}</Label>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>{t("adminConsole.store.cancel")}</Button>
           <Button onClick={() => saveMutation.mutate()} disabled={!form.name || saveMutation.isPending}>
             {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            {editing ? "Save Changes" : "Create Pack"}
+            {editing ? t("adminConsole.store.saveChanges") : t("adminConsole.store.createPack")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -168,6 +170,7 @@ function GrantEntitlementDialog({
   onClose: () => void;
   packs: StorePack[];
 }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [orgId, setOrgId] = useState("");
   const [packId, setPackId] = useState("");
@@ -185,11 +188,11 @@ function GrantEntitlementDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/store/entitlements"] });
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/revenue"] });
-      toast({ title: "Entitlement granted" });
+      toast({ title: t("adminConsole.store.granted") });
       onClose();
     },
     onError: (err: any) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("adminConsole.store.error"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -197,22 +200,22 @@ function GrantEntitlementDialog({
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Grant Entitlement</DialogTitle>
+          <DialogTitle>{t("adminConsole.store.grantEntitlement")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1">
-            <Label>Organization</Label>
+            <Label>{t("adminConsole.store.organization")}</Label>
             <Select value={orgId} onValueChange={setOrgId}>
-              <SelectTrigger><SelectValue placeholder="Select organization" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={t("adminConsole.store.selectOrganization")} /></SelectTrigger>
               <SelectContent>
                 {orgs.map(o => <SelectItem key={o.id} value={o.id}>{o.name}{o.code ? ` (${o.code})` : ""}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Pack</Label>
+            <Label>{t("adminConsole.store.pack")}</Label>
             <Select value={packId} onValueChange={setPackId}>
-              <SelectTrigger><SelectValue placeholder="Select pack" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={t("adminConsole.store.selectPack")} /></SelectTrigger>
               <SelectContent>
                 {packs.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
@@ -220,10 +223,10 @@ function GrantEntitlementDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>{t("adminConsole.store.cancel")}</Button>
           <Button onClick={() => grantMutation.mutate()} disabled={!orgId || !packId || grantMutation.isPending}>
             {grantMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            Grant Access
+            {t("adminConsole.store.grantAccess")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -232,6 +235,7 @@ function GrantEntitlementDialog({
 }
 
 export function StorePackManager() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [showCreate, setShowCreate] = useState(false);
   const [editingPack, setEditingPack] = useState<StorePack | null>(null);
@@ -256,10 +260,10 @@ export function StorePackManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/packs"] });
-      toast({ title: "Pack deleted" });
+      toast({ title: t("adminConsole.store.packDeleted") });
     },
     onError: (err: any) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("adminConsole.store.error"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -271,7 +275,7 @@ export function StorePackManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/store/entitlements"] });
       queryClient.invalidateQueries({ queryKey: ["/api/store/admin/revenue"] });
-      toast({ title: "Entitlement revoked" });
+      toast({ title: t("adminConsole.store.revoked") });
     },
   });
 
@@ -281,19 +285,19 @@ export function StorePackManager() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card>
             <CardContent className="pt-4">
-              <div className="flex items-center gap-2 text-muted-foreground mb-1"><DollarSign className="h-4 w-4" /><span className="text-sm">Total Revenue</span></div>
+              <div className="flex items-center gap-2 text-muted-foreground mb-1"><DollarSign className="h-4 w-4" /><span className="text-sm">{t("adminConsole.store.totalRevenue")}</span></div>
               <div className="text-2xl font-bold">${revenue.revenueUsd.toFixed(2)}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4">
-              <div className="flex items-center gap-2 text-muted-foreground mb-1"><CheckCircle className="h-4 w-4" /><span className="text-sm">Entitlements</span></div>
+              <div className="flex items-center gap-2 text-muted-foreground mb-1"><CheckCircle className="h-4 w-4" /><span className="text-sm">{t("adminConsole.store.entitlements")}</span></div>
               <div className="text-2xl font-bold">{revenue.totalEntitlements}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4">
-              <div className="flex items-center gap-2 text-muted-foreground mb-1"><ShoppingBag className="h-4 w-4" /><span className="text-sm">Active Packs</span></div>
+              <div className="flex items-center gap-2 text-muted-foreground mb-1"><ShoppingBag className="h-4 w-4" /><span className="text-sm">{t("adminConsole.store.activePacks")}</span></div>
               <div className="text-2xl font-bold">{packs.filter(p => p.isActive).length}</div>
             </CardContent>
           </Card>
@@ -302,26 +306,26 @@ export function StorePackManager() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-base flex items-center gap-2"><ShoppingBag className="h-4 w-4" /> Content Packs</CardTitle>
+          <CardTitle className="text-base flex items-center gap-2"><ShoppingBag className="h-4 w-4" /> {t("adminConsole.store.contentPacks")}</CardTitle>
           <Button size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="h-4 w-4 mr-1" /> New Pack
+            <Plus className="h-4 w-4 mr-1" /> {t("adminConsole.store.newPack")}
           </Button>
         </CardHeader>
         <CardContent>
           {loadingPacks ? (
             <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
           ) : packs.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">No packs yet. Create one to get started.</p>
+            <p className="text-center text-muted-foreground py-8">{t("adminConsole.store.noPacks")}</p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Min Tier</TableHead>
-                    <TableHead>Content</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t("adminConsole.store.name")}</TableHead>
+                    <TableHead>{t("adminConsole.store.price")}</TableHead>
+                    <TableHead>{t("adminConsole.store.minTier")}</TableHead>
+                    <TableHead>{t("adminConsole.store.content")}</TableHead>
+                    <TableHead>{t("adminConsole.store.status")}</TableHead>
                     <TableHead>ID</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
@@ -330,7 +334,7 @@ export function StorePackManager() {
                   {packs.map(pack => (
                     <TableRow key={pack.id}>
                       <TableCell className="font-medium">{pack.name}</TableCell>
-                      <TableCell>{pack.priceUsd > 0 ? `$${pack.priceUsd.toFixed(2)}` : <Badge variant="secondary">Free</Badge>}</TableCell>
+                      <TableCell>{pack.priceUsd > 0 ? `$${pack.priceUsd.toFixed(2)}` : <Badge variant="secondary">{t("adminConsole.store.free")}</Badge>}</TableCell>
                       <TableCell>{pack.planTierMinimum ? <Badge variant="outline">{pack.planTierMinimum}+</Badge> : "—"}</TableCell>
                       <TableCell>
                         <span className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -339,7 +343,7 @@ export function StorePackManager() {
                         </span>
                       </TableCell>
                       <TableCell>
-                        {pack.isActive ? <Badge className="bg-green-100 text-green-700 hover:bg-green-100">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
+                        {pack.isActive ? <Badge className="bg-green-100 text-green-700 hover:bg-green-100">{t("adminConsole.store.active")}</Badge> : <Badge variant="secondary">{t("adminConsole.store.inactive")}</Badge>}
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground max-w-[120px] truncate">{pack.id}</TableCell>
                       <TableCell>
@@ -363,25 +367,25 @@ export function StorePackManager() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-base flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Entitlements</CardTitle>
+          <CardTitle className="text-base flex items-center gap-2"><CheckCircle className="h-4 w-4" /> {t("adminConsole.store.entitlements")}</CardTitle>
           <Button size="sm" variant="outline" onClick={() => setShowGrantDialog(true)}>
-            <Plus className="h-4 w-4 mr-1" /> Grant Access
+            <Plus className="h-4 w-4 mr-1" /> {t("adminConsole.store.grantAccess")}
           </Button>
         </CardHeader>
         <CardContent>
           {loadingEntitlements ? (
             <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
           ) : entitlements.length === 0 ? (
-            <p className="text-center text-muted-foreground py-6">No entitlements yet.</p>
+            <p className="text-center text-muted-foreground py-6">{t("adminConsole.store.noEntitlements")}</p>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Pack</TableHead>
-                    <TableHead>Org ID</TableHead>
-                    <TableHead>Unlocked At</TableHead>
-                    <TableHead>Revenue</TableHead>
+                    <TableHead>{t("adminConsole.store.pack")}</TableHead>
+                    <TableHead>{t("adminConsole.store.orgId")}</TableHead>
+                    <TableHead>{t("adminConsole.store.unlockedAt")}</TableHead>
+                    <TableHead>{t("adminConsole.store.revenue")}</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -390,11 +394,11 @@ export function StorePackManager() {
                     <TableRow key={e.id}>
                       <TableCell className="font-medium">{e.pack?.name ?? e.packId}</TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">{e.orgId}</TableCell>
-                      <TableCell className="text-sm">{format(new Date(e.unlockedAt), "PPP")}</TableCell>
+                      <TableCell className="text-sm">{new Date(e.unlockedAt).toLocaleDateString(i18n.language, { dateStyle: "long" })}</TableCell>
                       <TableCell className="text-sm">{e.pack?.priceUsd ? `$${e.pack.priceUsd.toFixed(2)}` : "—"}</TableCell>
                       <TableCell>
                         <Button size="sm" variant="ghost" onClick={() => revokeMutation.mutate({ orgId: e.orgId, packId: e.packId })} className="text-destructive hover:text-destructive">
-                          Revoke
+                          {t("adminConsole.store.revoke")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -408,15 +412,15 @@ export function StorePackManager() {
 
       {revenue && revenue.byPack.length > 0 && (
         <Card>
-          <CardHeader><CardTitle className="text-base flex items-center gap-2"><DollarSign className="h-4 w-4" /> Revenue by Pack</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base flex items-center gap-2"><DollarSign className="h-4 w-4" /> {t("adminConsole.store.revenueByPack")}</CardTitle></CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Pack</TableHead>
-                    <TableHead>Units Sold</TableHead>
-                    <TableHead>Revenue</TableHead>
+                    <TableHead>{t("adminConsole.store.pack")}</TableHead>
+                    <TableHead>{t("adminConsole.store.unitsSold")}</TableHead>
+                    <TableHead>{t("adminConsole.store.revenue")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

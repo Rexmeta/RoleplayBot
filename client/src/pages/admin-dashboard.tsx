@@ -24,6 +24,8 @@ import type {
   TrendsData,
   Participant,
 } from "@/components/admin/adminTypes";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 
 interface Category {
   id: string;
@@ -31,17 +33,17 @@ interface Category {
 }
 
 const DASHBOARD_SECTIONS: WorkspaceSectionDef[] = [
-  { id: "participants", label: "참석자", description: "참석자별 훈련 이력과 점수를 확인합니다.", group: "교육 결과", icon: Users },
-  { id: "overview", label: "개요", description: "전체 세션 수, 완료율, 인기 시나리오를 한눈에 봅니다.", group: "교육 결과", icon: BarChart3 },
-  { id: "performance", label: "성과", description: "점수 분포와 카테고리별 평균 성과를 비교합니다.", group: "교육 결과", icon: ListChecks },
-  { id: "trends", label: "트렌드", description: "기간별 세션 수와 점수 변화를 확인합니다.", group: "교육 결과", icon: LineChart },
-  { id: "scenarios", label: "시나리오", description: "시나리오별 성과, 인기도, 난이도 사용 현황입니다.", group: "콘텐츠 분석", icon: Library },
-  { id: "mbti", label: "MBTI", description: "페르소나 MBTI 유형별 사용량과 성과입니다.", group: "콘텐츠 분석", icon: Brain },
-  { id: "emotions", label: "감정", description: "대화 중 나타난 감정 분포를 분석합니다.", group: "콘텐츠 분석", icon: Heart },
-  { id: "content", label: "컨텐츠", description: "등록된 시나리오와 페르소나 현황입니다.", group: "콘텐츠 분석", icon: Library },
-  { id: "api-usage", label: "API 사용", description: "AI API 호출량과 비용을 확인합니다.", group: "운영", icon: Activity },
-  { id: "store-revenue", label: "스토어", description: "스토어 판매와 매출 현황입니다.", group: "운영", icon: ShoppingBag },
-  { id: "translations", label: "번역", description: "콘텐츠 번역 진행 현황을 관리합니다.", group: "운영", icon: Languages },
+  { id: "participants", get label() { return i18n.t("adminConsole.dashboard.participants"); }, get description() { return i18n.t("adminConsole.dashboard.participantsDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupResults"); }, icon: Users },
+  { id: "overview", get label() { return i18n.t("adminConsole.dashboard.overview"); }, get description() { return i18n.t("adminConsole.dashboard.overviewDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupResults"); }, icon: BarChart3 },
+  { id: "performance", get label() { return i18n.t("adminConsole.dashboard.performance"); }, get description() { return i18n.t("adminConsole.dashboard.performanceDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupResults"); }, icon: ListChecks },
+  { id: "trends", get label() { return i18n.t("adminConsole.dashboard.trends"); }, get description() { return i18n.t("adminConsole.dashboard.trendsDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupResults"); }, icon: LineChart },
+  { id: "scenarios", get label() { return i18n.t("adminConsole.dashboard.scenarios"); }, get description() { return i18n.t("adminConsole.dashboard.scenariosDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupContent"); }, icon: Library },
+  { id: "mbti", label: "MBTI", get description() { return i18n.t("adminConsole.dashboard.mbtiDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupContent"); }, icon: Brain },
+  { id: "emotions", get label() { return i18n.t("adminConsole.dashboard.emotions"); }, get description() { return i18n.t("adminConsole.dashboard.emotionsDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupContent"); }, icon: Heart },
+  { id: "content", get label() { return i18n.t("adminConsole.dashboard.content"); }, get description() { return i18n.t("adminConsole.dashboard.contentDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupContent"); }, icon: Library },
+  { id: "api-usage", get label() { return i18n.t("adminConsole.dashboard.apiUsage"); }, get description() { return i18n.t("adminConsole.dashboard.apiUsageDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupOperations"); }, icon: Activity },
+  { id: "store-revenue", get label() { return i18n.t("adminConsole.dashboard.store"); }, get description() { return i18n.t("adminConsole.dashboard.storeDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupOperations"); }, icon: ShoppingBag },
+  { id: "translations", get label() { return i18n.t("adminConsole.dashboard.translations"); }, get description() { return i18n.t("adminConsole.dashboard.translationsDesc"); }, get group() { return i18n.t("adminConsole.dashboard.groupOperations"); }, icon: Languages },
 ];
 
 const ANALYTICS_STALE_TIME = 1000 * 60 * 2;
@@ -50,15 +52,16 @@ const ANALYTICS_REFETCH_INTERVAL = 1000 * 60 * 2;
 function getRelativeTime(timestamp: number): string {
   if (!timestamp) return '';
   const diffSec = Math.floor((Date.now() - timestamp) / 1000);
-  if (diffSec < 10) return '방금 업데이트됨';
-  if (diffSec < 60) return `${diffSec}초 전 업데이트`;
+  if (diffSec < 10) return i18n.t("adminConsole.dashboard.updatedNow");
+  if (diffSec < 60) return i18n.t("adminConsole.dashboard.updatedSeconds", { diffSec });
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}분 전 업데이트`;
+  if (mins < 60) return i18n.t("adminConsole.dashboard.updatedMinutes", { mins });
   const hours = Math.floor(mins / 60);
-  return `${hours}시간 전 업데이트`;
+  return i18n.t("adminConsole.dashboard.updatedHours", { hours });
 }
 
 export default function AdminDashboard() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('participants');
@@ -142,11 +145,11 @@ export default function AdminDashboard() {
   }
 
   const scoreDistributionData = performance ? [
-    { name: "탁월 (90-100)", value: performance.scoreRanges.excellent, color: "#10b981" },
-    { name: "우수 (80-89)", value: performance.scoreRanges.good, color: "#3b82f6" },
-    { name: "보통 (70-79)", value: performance.scoreRanges.average, color: "#f59e0b" },
-    { name: "개선 필요 (60-69)", value: performance.scoreRanges.needsImprovement, color: "#f97316" },
-    { name: "미흡 (<60)", value: performance.scoreRanges.poor, color: "#ef4444" }
+    { name: t("adminConsole.dashboard.gradeExcellent"), value: performance.scoreRanges.excellent, color: "#10b981" },
+    { name: t("adminConsole.dashboard.gradeGreat"), value: performance.scoreRanges.good, color: "#3b82f6" },
+    { name: t("adminConsole.dashboard.gradeAverage"), value: performance.scoreRanges.average, color: "#f59e0b" },
+    { name: t("adminConsole.dashboard.gradeNeedsWork"), value: performance.scoreRanges.needsImprovement, color: "#f97316" },
+    { name: t("adminConsole.dashboard.gradePoor"), value: performance.scoreRanges.poor, color: "#ef4444" }
   ] : [];
 
   const categoryData = performance ? Object.entries(performance.categoryPerformance).map(([_, data]) => ({
@@ -204,18 +207,18 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-slate-50">
       <AppHeader
-        title="운영자 대시보드"
-        subtitle="교육 결과 분석 및 성과 현황"
+        title={t("adminConsole.dashboard.title")}
+        subtitle={t("adminConsole.dashboard.subtitle")}
       />
       <AdminWorkspace
         testId="admin-dashboard"
         idPrefix="admin-dashboard"
-        title="운영자 대시보드"
-        breadcrumb="교육 결과 분석"
+        title={t("adminConsole.dashboard.title")}
+        breadcrumb={t("adminConsole.dashboard.workspaceTitle")}
         sections={DASHBOARD_SECTIONS}
         active={activeTab}
         onActiveChange={setActiveTab}
-        footerNote="조회 전용 화면입니다. 데이터는 2분마다 자동으로 갱신됩니다."
+        footerNote={t("adminConsole.dashboard.readOnlyNote")}
         headerActions={<>
           {oldestUpdatedAt > 0 && (
             <span
@@ -223,7 +226,7 @@ export default function AdminDashboard() {
               data-testid="last-updated-label"
               aria-live="polite"
             >
-              {anyAnalyticsFetching || isRefreshing ? '갱신 중...' : getRelativeTime(oldestUpdatedAt)}
+              {anyAnalyticsFetching || isRefreshing ? t("adminConsole.dashboard.refreshing") : getRelativeTime(oldestUpdatedAt)}
             </span>
           )}
           <Button
@@ -235,20 +238,20 @@ export default function AdminDashboard() {
             className="flex items-center gap-2"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing || anyAnalyticsFetching ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{isRefreshing || anyAnalyticsFetching ? '갱신 중...' : '새로고침'}</span>
+            <span className="hidden sm:inline">{isRefreshing || anyAnalyticsFetching ? t("adminConsole.dashboard.refreshing") : t("adminConsole.dashboard.refresh")}</span>
           </Button>
         </>}
         toolbar={(user?.role === 'admin' || (user?.role === 'operator' && user?.assignedCategoryId)) ? <>
         {user?.role === 'admin' && (
           <div className="flex flex-wrap items-center gap-3 w-full p-4 bg-white rounded-lg border shadow-sm">
             <Filter className="w-5 h-5 text-slate-500" />
-            <span className="text-sm font-medium text-slate-700">카테고리 필터:</span>
+            <span className="text-sm font-medium text-slate-700">{t("adminConsole.dashboard.categoryFilter")}</span>
             <Select value={selectedCategoryId} onValueChange={setSelectedCategoryId}>
               <SelectTrigger className="w-full sm:w-[200px]" data-testid="category-filter-select">
-                <SelectValue placeholder="전체 카테고리" />
+                <SelectValue placeholder={t("adminConsole.dashboard.allCategories")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">전체 카테고리</SelectItem>
+                <SelectItem value="all">{t("adminConsole.dashboard.allCategories")}</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
                     {category.name}
@@ -257,7 +260,7 @@ export default function AdminDashboard() {
               </SelectContent>
             </Select>
             {selectedCategoryId !== 'all' && (
-              <span className="text-xs text-slate-500">선택된 카테고리의 데이터만 표시됩니다</span>
+              <span className="text-xs text-slate-500">{t("adminConsole.dashboard.selectedOnly")}</span>
             )}
           </div>
         )}
@@ -266,7 +269,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-3 w-full p-4 bg-blue-50 rounded-lg border border-blue-200">
             <Filter className="w-5 h-5 text-blue-500" />
             <span className="text-sm font-medium text-blue-700">
-              {categories.find(c => String(c.id) === String(user.assignedCategoryId))?.name || '할당된 카테고리'} 카테고리 데이터만 표시됩니다
+              {t("adminConsole.dashboard.categoryOnly", { value: categories.find(c => String(c.id) === String(user.assignedCategoryId))?.name || t("adminConsole.dashboard.assignedCategory") })}
             </span>
           </div>
         )}

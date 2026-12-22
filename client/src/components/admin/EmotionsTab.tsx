@@ -20,6 +20,7 @@ import {
 import { CardInfo } from "./AdminCardInfo";
 import { authFetch } from "@/lib/authFetch";
 import type { EmotionData, ScenarioEmotionData, DifficultyEmotionData, PersonaEmotionData } from "./adminTypes";
+import { useTranslation } from "react-i18next";
 
 const EMOTION_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4', '#6366f1', '#84cc16', '#14b8a6'];
 
@@ -47,6 +48,7 @@ interface EmotionsTabProps {
 type TimeWindow = 'all' | '30d';
 
 export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
+  const { t } = useTranslation();
   const [, navigate] = useLocation();
   const [expandedPersonaId, setExpandedPersonaId] = useState<string | null>(null);
   const [personaType, setPersonaType] = useState<PersonaType>('mbti');
@@ -122,9 +124,9 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
   }
 
   const personaTypeLabels: Record<PersonaType, string> = {
-    mbti: 'MBTI 페르소나',
-    user: '사용자 생성 (PersonaX)',
-    all: '전체',
+    mbti: t("adminConsole.emotions.mbtiPersona"),
+    user: t("adminConsole.emotions.userCreated"),
+    all: t("adminConsole.emotions.all"),
   };
 
   return (
@@ -150,29 +152,29 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="card-enhanced" data-testid="card-total-emotions">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="총 감정 표현" description="AI가 대화 중 표현한 총 감정 횟수입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.emotions.total")} description={t("adminConsole.emotions.totalTooltip")} /></CardTitle>
             <i className="fas fa-heart text-pink-600"></i>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-pink-600">{emotions?.totalEmotions || 0}회</div>
-            <p className="text-xs text-slate-600">기록된 감정 표현</p>
+            <div className="text-2xl font-bold text-pink-600">{t("adminConsole.overview.times", { value: emotions?.totalEmotions || 0 })}</div>
+            <p className="text-xs text-slate-600">{t("adminConsole.emotions.recorded")}</p>
           </CardContent>
         </Card>
 
         <Card className="card-enhanced" data-testid="card-unique-emotions">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="감정 종류" description="AI가 표현한 고유한 감정 종류의 개수입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.emotions.types")} description={t("adminConsole.emotions.typesTooltip")} /></CardTitle>
             <i className="fas fa-theater-masks text-purple-600"></i>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-purple-600">{emotions?.uniqueEmotions || 0}종류</div>
-            <p className="text-xs text-slate-600">다양한 감정 표현</p>
+            <div className="text-2xl font-bold text-purple-600">{t("adminConsole.emotions.typeCount", { value: emotions?.uniqueEmotions || 0 })}</div>
+            <p className="text-xs text-slate-600">{t("adminConsole.emotions.variety")}</p>
           </CardContent>
         </Card>
 
         <Card className="card-enhanced" data-testid="card-top-emotion">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium"><CardInfo title="최다 감정" description="가장 많이 표현된 감정입니다." /></CardTitle>
+            <CardTitle className="text-sm font-medium"><CardInfo title={t("adminConsole.emotions.top")} description={t("adminConsole.emotions.topTooltip")} /></CardTitle>
             <i className="fas fa-star text-yellow-600"></i>
           </CardHeader>
           <CardContent>
@@ -180,7 +182,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
               {emotions?.emotions?.[0] ? `${emotions.emotions[0].emoji} ${emotions.emotions[0].emotion}` : '-'}
             </div>
             <p className="text-xs text-slate-600">
-              {emotions?.emotions?.[0] ? `${emotions.emotions[0].count}회 (${emotions.emotions[0].percentage}%)` : '데이터 없음'}
+              {emotions?.emotions?.[0] ? t("adminConsole.emotions.countPercent", { count: emotions.emotions[0].count, percentage: emotions.emotions[0].percentage }) : t("adminConsole.overview.noData")}
             </p>
           </CardContent>
         </Card>
@@ -188,7 +190,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
 
       <Card data-testid="card-emotion-distribution">
         <CardHeader>
-          <CardTitle><CardInfo title="감정 분포" description="전체 감정 표현의 비율을 보여줍니다." /></CardTitle>
+          <CardTitle><CardInfo title={t("adminConsole.emotions.distribution")} description={t("adminConsole.emotions.distributionTooltip")} /></CardTitle>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
@@ -210,7 +212,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                   <Cell key={`cell-${i}`} fill={EMOTION_COLORS[i % EMOTION_COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip formatter={(value: number) => [`${value}회`, '빈도']} />
+              <Tooltip formatter={(value: number) => [t("adminConsole.overview.times", { value }), t("adminConsole.emotions.frequency")]} />
             </PieChart>
           </ResponsiveContainer>
         </CardContent>
@@ -219,11 +221,11 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
       <div className="border-t pt-6">
         <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
           <i className="fas fa-signal text-orange-500"></i>
-          난이도별 감정 분석
+          {t("adminConsole.emotions.byDifficulty")}
         </h3>
 
         {!difficultyEmotions?.difficultyStats?.length ? (
-          <div className="text-center py-8 text-slate-500">난이도별 감정 데이터가 없습니다.</div>
+          <div className="text-center py-8 text-slate-500">{t("adminConsole.emotions.noDifficulty")}</div>
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -242,12 +244,12 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                         <span className="ml-2 text-sm text-slate-500">Lv.{diff.difficulty}</span>
                       </div>
                       {diff.topEmotion && (
-                        <span className="text-2xl" title={`주요 감정: ${diff.topEmotion.emotion}`}>
+                        <span className="text-2xl" title={t("adminConsole.emotions.main", { emotion: diff.topEmotion.emotion })}>
                           {diff.topEmotion.emoji}
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-slate-600 mb-3">총 {diff.totalCount}회 감정 표현</p>
+                    <p className="text-sm text-slate-600 mb-3">{t("adminConsole.emotions.totalExpressions", { totalCount: diff.totalCount })}</p>
                     <div className="flex flex-wrap gap-2">
                       {diff.emotions.slice(0, 4).map((e) => (
                         <span
@@ -265,7 +267,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
 
             <Card data-testid="card-difficulty-emotion-chart">
               <CardHeader>
-                <CardTitle><CardInfo title="난이도별 감정 빈도 비교" description="난이도별로 총 감정 표현 횟수를 비교합니다." /></CardTitle>
+                <CardTitle><CardInfo title={t("adminConsole.emotions.difficultyCompare")} description={t("adminConsole.emotions.difficultyCompareTooltip")} /></CardTitle>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
@@ -278,10 +280,10 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                     <XAxis dataKey="name" />
                     <YAxis />
                     <Tooltip
-                      formatter={(value: number) => [`${value}회`, '감정 표현 횟수']}
+                      formatter={(value: number) => [t("adminConsole.overview.times", { value }), t("adminConsole.emotions.expressionCount")]}
                       labelFormatter={(label) => {
                         const diff = difficultyEmotions.difficultyStats.find(d => d.difficultyName === label);
-                        return diff?.topEmotion ? `${label} (주요: ${diff.topEmotion.emoji} ${diff.topEmotion.emotion})` : label;
+                        return diff?.topEmotion ? t("adminConsole.emotions.mainLabel", { label, emoji: diff.topEmotion.emoji, emotion: diff.topEmotion.emotion }) : label;
                       }}
                     />
                     <Bar dataKey="count" radius={[4, 4, 0, 0]}>
@@ -301,11 +303,11 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
       <div className="border-t pt-6">
         <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
           <i className="fas fa-folder-open text-purple-500"></i>
-          시나리오별 감정 분석
+          {t("adminConsole.emotions.byScenario")}
         </h3>
 
         {!scenarioEmotions?.scenarios?.length ? (
-          <div className="text-center py-8 text-slate-500">시나리오 감정 데이터가 없습니다.</div>
+          <div className="text-center py-8 text-slate-500">{t("adminConsole.emotions.noScenario")}</div>
         ) : (
           <>
             <div className="space-y-4 mb-6">
@@ -314,12 +316,12 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <h4 className="font-medium text-slate-900">{scenario.scenarioName}</h4>
-                      <p className="text-sm text-slate-500">총 {scenario.totalCount}회 감정 표현</p>
+                      <p className="text-sm text-slate-500">{t("adminConsole.emotions.totalExpressions", { totalCount: scenario.totalCount })}</p>
                     </div>
                     {scenario.topEmotion && (
                       <div className="text-right">
                         <span className="text-2xl">{scenario.topEmotion.emoji}</span>
-                        <p className="text-xs text-slate-500">주요 감정: {scenario.topEmotion.emotion}</p>
+                        <p className="text-xs text-slate-500">{t("adminConsole.emotions.main", { emotion: scenario.topEmotion.emotion })}</p>
                       </div>
                     )}
                   </div>
@@ -339,7 +341,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
 
             <Card data-testid="card-scenario-emotion-chart">
               <CardHeader>
-                <CardTitle><CardInfo title="시나리오별 감정 빈도 비교" description="시나리오별로 총 감정 표현 횟수를 비교합니다." /></CardTitle>
+                <CardTitle><CardInfo title={t("adminConsole.emotions.scenarioCompare")} description={t("adminConsole.emotions.scenarioCompareTooltip")} /></CardTitle>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
@@ -351,7 +353,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" angle={-15} textAnchor="end" height={80} />
                     <YAxis />
-                    <Tooltip formatter={(value: number) => [`${value}회`, '감정 표현 횟수']} />
+                    <Tooltip formatter={(value: number) => [t("adminConsole.overview.times", { value }), t("adminConsole.emotions.expressionCount")]} />
                     <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -365,32 +367,32 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
             <i className="fas fa-user-circle text-indigo-500"></i>
-            페르소나별 감정 분석
+            {t("adminConsole.emotions.byPersona")}
           </h3>
           <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
             <button
               className={`px-3 py-1 text-xs rounded-md transition-colors ${timeWindow === 'all' ? 'bg-white text-slate-800 shadow-sm font-medium' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => setTimeWindow('all')}
             >
-              전체 기간
+              {t("adminConsole.emotions.allTime")}
             </button>
             <button
               className={`px-3 py-1 text-xs rounded-md transition-colors ${timeWindow === '30d' ? 'bg-white text-slate-800 shadow-sm font-medium' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => setTimeWindow('30d')}
             >
-              최근 30일
+              {t("adminConsole.emotions.last30")}
             </button>
           </div>
         </div>
 
         {personaEmotionsFetching && !activePersonaEmotions ? (
-          <div className="text-center py-8 text-slate-400 text-sm">불러오는 중...</div>
+          <div className="text-center py-8 text-slate-400 text-sm">{t("adminConsole.emotions.loading")}</div>
         ) : !activePersonaEmotions?.personaStats?.length ? (
           <div className="text-center py-8 text-slate-500">
             {personaType === 'user'
-              ? 'PersonaX 사용자 생성 페르소나의 감정 데이터가 없습니다.'
-              : timeWindow === '30d' ? '최근 30일간 페르소나 감정 데이터가 없습니다.'
-              : '페르소나 감정 데이터가 없습니다.'}
+              ? t("adminConsole.emotions.noPersonaX")
+              : timeWindow === '30d' ? t("adminConsole.emotions.noRecentPersona")
+              : t("adminConsole.emotions.noPersona")}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -423,7 +425,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs text-slate-500">총 {persona.totalCount}회</p>
+                      <p className="text-xs text-slate-500">{t("adminConsole.emotions.totalTimes", { totalCount: persona.totalCount })}</p>
                       {persona.topEmotion && (
                         <span className="text-xl" title={persona.topEmotion.emotion}>{persona.topEmotion.emoji}</span>
                       )}
@@ -434,7 +436,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                     <div className="flex flex-wrap gap-1 mb-3">
                       {insights.map(ins => (
                         <Badge key={ins.emotion} variant="destructive" className="text-xs px-2 py-0.5">
-                          ⚠️ {ins.emotion} 빈번 → 설정 검토 권장
+                          {t("adminConsole.emotions.frequentWarning", { emotion: ins.emotion })}
                         </Badge>
                       ))}
                     </div>
@@ -442,7 +444,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
 
                   {persona.topEmotion && (
                     <p className="text-sm text-slate-600 mb-3">
-                      최다: <span className="font-medium">{persona.topEmotion.emoji} {persona.topEmotion.emotion}</span>
+                      {t("adminConsole.emotions.topLabel")}{" "} <span className="font-medium">{persona.topEmotion.emoji} {persona.topEmotion.emotion}</span>
                       <span className="text-slate-400 ml-1">({persona.topEmotion.percentage}%)</span>
                     </p>
                   )}
@@ -484,7 +486,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                               <Cell key={`cell-${i}`} fill={EMOTION_COLORS[i % EMOTION_COLORS.length]} />
                             ))}
                           </Pie>
-                          <Tooltip formatter={(value: number) => [`${value}회`, '빈도']} />
+                          <Tooltip formatter={(value: number) => [t("adminConsole.overview.times", { value }), t("adminConsole.emotions.frequency")]} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
@@ -492,7 +494,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
 
                   <div className="mt-3 flex justify-between items-center" onClick={e => e.stopPropagation()}>
                     <span className="text-xs text-slate-400">
-                      {isExpanded ? '▲ 접기' : '▼ 상세 보기'}
+                      {isExpanded ? t("adminConsole.emotions.collapse") : t("adminConsole.emotions.expand")}
                     </span>
                     {!isUserPersona && (
                       <Button
@@ -502,7 +504,7 @@ export function EmotionsTab({ selectedCategoryId = 'all' }: EmotionsTabProps) {
                         onClick={() => navigate(`/persona/${persona.personaId}`)}
                       >
                         <i className="fas fa-external-link-alt mr-1"></i>
-                        페르소나 설정으로 이동
+                        {t("adminConsole.emotions.goToSettings")}
                       </Button>
                     )}
                   </div>

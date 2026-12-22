@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { AppHeader } from "@/components/AppHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { type ScenarioRun, type PersonaRun } from "@shared/schema";
+import { useTranslation } from "react-i18next";
 
 type ScenarioPersona = {
   id: string;
@@ -65,6 +66,7 @@ function RunAccordionContent({
   setStrategyDialogRunId,
   sequenceAnalysis,
 }: RunAccordionContentProps) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4 pt-3">
       {scenarioRun.strategyReflection && (
@@ -73,7 +75,7 @@ function RunAccordionContent({
             <div className="flex-1">
               <h5 className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
                 <Target className="w-4 h-4 text-green-600" />
-                전략 회고
+                {t("adminConsole.history.strategyReflection")}
               </h5>
               <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed">
                 {scenarioRun.strategyReflection}
@@ -88,7 +90,7 @@ function RunAccordionContent({
                   className="text-xs shrink-0 border-purple-300 text-purple-700 hover:bg-purple-50"
                 >
                   <Lightbulb className="w-3 h-3 mr-1" />
-                  AI 전략 평가
+                  {t("adminConsole.history.aiStrategy")}
                 </Button>
               )
             )}
@@ -100,7 +102,7 @@ function RunAccordionContent({
         <div className="bg-red-50 border border-red-200 rounded-lg p-3">
           <div className="flex items-center gap-2 text-red-700 text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            이 시나리오는 삭제되었습니다. 대화 기록과 피드백은 계속 열람 가능합니다.
+            {t("adminConsole.history.deletedScenarioNote")}
           </div>
         </div>
       )}
@@ -108,7 +110,7 @@ function RunAccordionContent({
       <div className="space-y-2">
         <h5 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
           <Users className="w-4 h-4 text-blue-600" />
-          페르소나 목록 ({personaRuns.length}개)
+          {t("adminConsole.history.personaList", { count: personaRuns.length })}
         </h5>
         <div className="space-y-2">
           {personaRuns.map(pr => {
@@ -143,21 +145,21 @@ function RunAccordionContent({
                         {pr.mbtiType || matchedPersona?.mbti}
                       </Badge>
                     )}
-                    <Badge variant="outline" className="text-xs">{pr.turnCount}턴</Badge>
+                    <Badge variant="outline" className="text-xs">{t("adminConsole.history.turns", { turnCount: pr.turnCount })}</Badge>
                     <Badge className={
                       isRunCompleted ? "bg-green-600" :
                       isRunActive ? "bg-yellow-600" : "bg-gray-400"
                     }>
-                      {isRunCompleted ? "완료" : isRunActive ? "진행 중" : "시작 전"}
+                      {isRunCompleted ? t("adminConsole.history.completed") : isRunActive ? t("adminConsole.history.inProgress") : t("adminConsole.history.notStarted")}
                     </Badge>
                     {terminationReason === "success" && (
-                      <Badge className="bg-emerald-600 text-white text-xs">목표 달성</Badge>
+                      <Badge className="bg-emerald-600 text-white text-xs">{t("adminConsole.history.goalAchieved")}</Badge>
                     )}
                     {terminationReason === "failure" && (
-                      <Badge className="bg-red-600 text-white text-xs">시나리오 실패</Badge>
+                      <Badge className="bg-red-600 text-white text-xs">{t("adminConsole.history.scenarioFailed")}</Badge>
                     )}
                     {terminationReason === "timeout" && (
-                      <Badge className="bg-orange-500 text-white text-xs">시간 제한 도달</Badge>
+                      <Badge className="bg-orange-500 text-white text-xs">{t("adminConsole.history.timeLimit")}</Badge>
                     )}
                   </div>
                 </div>
@@ -169,7 +171,7 @@ function RunAccordionContent({
                         pr.score >= 80 ? "text-green-600" :
                         pr.score >= 60 ? "text-yellow-600" : "text-red-600"
                       }`}>
-                        {Number(pr.score).toFixed(1)}점
+                        {t("adminConsole.history.points", { value: Number(pr.score).toFixed(1) })}
                       </span>
                     </div>
                   )}
@@ -177,7 +179,7 @@ function RunAccordionContent({
                     {isRunCompleted && pr.feedback?.criteriaSetVersion != null && (
                       <button
                         type="button"
-                        title={`루브릭 버전 v${pr.feedback.criteriaSetVersion} — 클릭하면 루브릭 확인`}
+                        title={t("adminConsole.history.rubricTooltip", { criteriaSetVersion: pr.feedback.criteriaSetVersion })}
                         onClick={() => navigate(`/feedback/${pr.id}?returnTo=/admin/participant/${userId}#rubric`)}
                         className="text-[10px] px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 font-mono transition-colors shrink-0"
                       >
@@ -189,7 +191,7 @@ function RunAccordionContent({
                       size="sm"
                       onClick={() => navigate(`/chat/${pr.id}?returnTo=/admin/participant/${userId}`)}
                     >
-                      대화 보기
+                      {t("adminConsole.history.viewConversation")}
                     </Button>
                     {isRunCompleted && (
                       <Button
@@ -198,7 +200,7 @@ function RunAccordionContent({
                         className="bg-corporate-600 hover:bg-corporate-700"
                         onClick={() => navigate(`/feedback/${pr.id}?returnTo=/admin/participant/${userId}`)}
                       >
-                        피드백 보기
+                        {t("adminConsole.history.viewFeedback")}
                       </Button>
                     )}
                   </div>
@@ -213,6 +215,7 @@ function RunAccordionContent({
 }
 
 export default function ParticipantHistory() {
+  const { t } = useTranslation();
   const [, params] = useRoute("/admin/participant/:userId");
   const [, navigate] = useLocation();
   const { user: currentUser } = useAuth();
@@ -291,11 +294,11 @@ export default function ParticipantHistory() {
   }, [scenariosMap]);
 
   const getScoreGrade = (score: number) => {
-    if (score >= 90) return { grade: "S", color: "text-purple-600 bg-purple-100", label: "탁월함" };
-    if (score >= 80) return { grade: "A", color: "text-green-600 bg-green-100", label: "우수함" };
-    if (score >= 70) return { grade: "B", color: "text-blue-600 bg-blue-100", label: "양호함" };
-    if (score >= 60) return { grade: "C", color: "text-yellow-600 bg-yellow-100", label: "보통" };
-    return { grade: "D", color: "text-red-600 bg-red-100", label: "개선 필요" };
+    if (score >= 90) return { grade: "S", color: "text-purple-600 bg-purple-100", label: t("adminConsole.history.levelOutstanding") };
+    if (score >= 80) return { grade: "A", color: "text-green-600 bg-green-100", label: t("adminConsole.history.levelExcellent") };
+    if (score >= 70) return { grade: "B", color: "text-blue-600 bg-blue-100", label: t("adminConsole.history.levelGood") };
+    if (score >= 60) return { grade: "C", color: "text-yellow-600 bg-yellow-100", label: t("adminConsole.history.levelAverage") };
+    return { grade: "D", color: "text-red-600 bg-red-100", label: t("adminConsole.history.levelNeedsWork") };
   };
 
   const totalCompleted = scenarioRuns.filter(sr => sr.status === "completed").length;
@@ -310,7 +313,7 @@ export default function ParticipantHistory() {
   if (!currentUser || (currentUser.role !== "admin" && currentUser.role !== "operator")) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-red-600">접근 권한이 없습니다.</p>
+        <p className="text-red-600">{t("adminConsole.history.noAccess")}</p>
       </div>
     );
   }
@@ -320,7 +323,7 @@ export default function ParticipantHistory() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-corporate-600 mx-auto mb-4"></div>
-          <p className="text-slate-600">데이터를 불러오는 중...</p>
+          <p className="text-slate-600">{t("adminConsole.history.loading")}</p>
         </div>
       </div>
     );
@@ -342,7 +345,7 @@ export default function ParticipantHistory() {
             className="flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
-            대시보드로 돌아가기
+            {t("adminConsole.history.back")}
           </Button>
         }
       />
@@ -352,23 +355,23 @@ export default function ParticipantHistory() {
           <div>
             <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
               <History className="w-6 h-6 text-corporate-600" />
-              참석자 훈련 이력
+              {t("adminConsole.history.title")}
             </h1>
-            <p className="text-slate-500 mt-1">사용자: <span className="font-semibold text-slate-700">{participantName}</span></p>
+            <p className="text-slate-500 mt-1">{t("adminConsole.history.userLabel")}{" "} <span className="font-semibold text-slate-700">{participantName}</span></p>
           </div>
           <div className="flex gap-4">
             <div className="text-center p-3 bg-white rounded-lg border">
               <div className="text-2xl font-bold text-corporate-600">{displayable.length}</div>
-              <div className="text-xs text-slate-500">전체 세션</div>
+              <div className="text-xs text-slate-500">{t("adminConsole.history.totalSessions")}</div>
             </div>
             <div className="text-center p-3 bg-white rounded-lg border">
               <div className="text-2xl font-bold text-green-600">{totalCompleted}</div>
-              <div className="text-xs text-slate-500">완료 세션</div>
+              <div className="text-xs text-slate-500">{t("adminConsole.history.completedSessions")}</div>
             </div>
             {avgScore !== null && (
               <div className="text-center p-3 bg-white rounded-lg border">
-                <div className="text-2xl font-bold text-blue-600">{Number(avgScore).toFixed(1)}점</div>
-                <div className="text-xs text-slate-500">평균 점수</div>
+                <div className="text-2xl font-bold text-blue-600">{t("adminConsole.history.points", { value: Number(avgScore).toFixed(1) })}</div>
+                <div className="text-xs text-slate-500">{t("adminConsole.history.averageScore")}</div>
               </div>
             )}
           </div>
@@ -378,11 +381,11 @@ export default function ParticipantHistory() {
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="roleplay" className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4" />
-              롤플레이X
+              {t("adminConsole.history.roleplayx")}
             </TabsTrigger>
             <TabsTrigger value="personax" className="flex items-center gap-2">
               <Users className="w-4 h-4" />
-              페르소나X
+              {t("adminConsole.history.personax")}
             </TabsTrigger>
           </TabsList>
 
@@ -392,14 +395,14 @@ export default function ParticipantHistory() {
               <CardHeader>
                 <CardTitle className="text-base font-semibold text-slate-700 flex items-center gap-2">
                   <Award className="w-4 h-4 text-corporate-600" />
-                  롤플레이X 대화 기록 ({roleplayRuns.length}개)
+                  {t("adminConsole.history.roleplayHistory", { count: roleplayRuns.length })}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {roleplayRuns.length === 0 ? (
                   <div className="text-center py-12 text-slate-400">
                     <History className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                    <p>아직 롤플레이X 훈련 기록이 없습니다.</p>
+                    <p>{t("adminConsole.history.noRoleplay")}</p>
                   </div>
                 ) : (
                   <Accordion type="multiple" className="w-full">
@@ -422,17 +425,17 @@ export default function ParticipantHistory() {
                             <div className="flex items-center gap-3 flex-wrap text-left">
                               <CalendarDays className="w-4 h-4 text-slate-400 shrink-0" />
                               <span className="text-sm text-slate-500">
-                                {format(new Date(scenarioRun.startedAt), "yyyy년 MM월 dd일 HH:mm")}
+                                {format(new Date(scenarioRun.startedAt), t("adminConsole.history.dateTimeFormat"))}
                               </span>
                               <span className="font-semibold text-slate-900">{scenarioInfo.title}</span>
                               <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
-                                난이도 {scenarioRun.difficulty || scenarioInfo.difficulty}
+                                {t("adminConsole.history.difficulty", { difficulty: scenarioRun.difficulty || scenarioInfo.difficulty })}
                               </Badge>
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                                #{attemptNumber}회 시도
+                                {t("adminConsole.history.attempt", { attemptNumber })}
                               </Badge>
                               {scenarioRun.isScenarioDeleted && (
-                                <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200">삭제된 시나리오</Badge>
+                                <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200">{t("adminConsole.history.deletedScenario")}</Badge>
                               )}
                               {(scenarioRun as any).scenarioVersionId && (
                                 <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200">
@@ -440,13 +443,13 @@ export default function ParticipantHistory() {
                                 </Badge>
                               )}
                               {isCompleted ? (
-                                <Badge className="bg-green-600">완료</Badge>
+                                <Badge className="bg-green-600">{t("adminConsole.history.completed")}</Badge>
                               ) : (
-                                <Badge className="bg-yellow-600">진행 중</Badge>
+                                <Badge className="bg-yellow-600">{t("adminConsole.history.inProgress")}</Badge>
                               )}
                               {runAvg !== null && (
                                 <span className={`text-sm font-bold ${runAvg >= 80 ? "text-green-600" : runAvg >= 60 ? "text-yellow-600" : "text-red-500"}`}>
-                                  {runAvg.toFixed(1)}점
+                                  {t("adminConsole.history.points", { value: runAvg.toFixed(1) })}
                                 </span>
                               )}
                             </div>
@@ -478,14 +481,14 @@ export default function ParticipantHistory() {
               <CardHeader>
                 <CardTitle className="text-base font-semibold text-slate-700 flex items-center gap-2">
                   <Award className="w-4 h-4 text-corporate-600" />
-                  페르소나X 대화 기록 ({personaXRuns.length}개)
+                  {t("adminConsole.history.personaHistory", { count: personaXRuns.length })}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {personaXRuns.length === 0 ? (
                   <div className="text-center py-12 text-slate-400">
                     <History className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                    <p>아직 페르소나X 대화 기록이 없습니다.</p>
+                    <p>{t("adminConsole.history.noPersona")}</p>
                   </div>
                 ) : (
                   <Accordion type="multiple" className="w-full">
@@ -493,7 +496,7 @@ export default function ParticipantHistory() {
                       const attemptNumber = scenarioAttemptNumbers.get(scenarioRun.id) || 1;
                       const personaRuns = scenarioRun.personaRuns || [];
                       const firstPersonaRun = personaRuns[0];
-                      const personaDisplayName = firstPersonaRun?.personaName || firstPersonaRun?.personaId || '페르소나';
+                      const personaDisplayName = firstPersonaRun?.personaName || firstPersonaRun?.personaId || t("adminConsole.history.persona");
                       const isCompleted = scenarioRun.status === "completed";
                       const runScores = personaRuns.filter(pr => pr.score !== null && pr.score !== undefined);
                       const runAvg = runScores.length > 0
@@ -506,20 +509,20 @@ export default function ParticipantHistory() {
                             <div className="flex items-center gap-3 flex-wrap text-left">
                               <CalendarDays className="w-4 h-4 text-slate-400 shrink-0" />
                               <span className="text-sm text-slate-500">
-                                {format(new Date(scenarioRun.startedAt), "yyyy년 MM월 dd일 HH:mm")}
+                                {format(new Date(scenarioRun.startedAt), t("adminConsole.history.dateTimeFormat"))}
                               </span>
                               <span className="font-semibold text-slate-900">{personaDisplayName}</span>
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                                #{attemptNumber}회 시도
+                                {t("adminConsole.history.attempt", { attemptNumber })}
                               </Badge>
                               {isCompleted ? (
-                                <Badge className="bg-green-600">완료</Badge>
+                                <Badge className="bg-green-600">{t("adminConsole.history.completed")}</Badge>
                               ) : (
-                                <Badge className="bg-yellow-600">진행 중</Badge>
+                                <Badge className="bg-yellow-600">{t("adminConsole.history.inProgress")}</Badge>
                               )}
                               {runAvg !== null && (
                                 <span className={`text-sm font-bold ${runAvg >= 80 ? "text-green-600" : runAvg >= 60 ? "text-yellow-600" : "text-red-500"}`}>
-                                  {runAvg.toFixed(1)}점
+                                  {t("adminConsole.history.points", { value: runAvg.toFixed(1) })}
                                 </span>
                               )}
                             </div>
@@ -553,7 +556,7 @@ export default function ParticipantHistory() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <Lightbulb className="w-5 h-5 text-purple-600" />
-              AI 전략 평가
+              {t("adminConsole.history.aiStrategy")}
             </DialogTitle>
           </DialogHeader>
           {sequenceAnalysis && (
@@ -572,7 +575,7 @@ export default function ParticipantHistory() {
               {sequenceAnalysis.strategicRationale && (
                 <div className="p-4 bg-slate-50 rounded-lg border">
                   <h4 className="font-semibold text-slate-800 mb-2 flex items-center gap-2">
-                    <Target className="w-4 h-4" />전략적 근거
+                    <Target className="w-4 h-4" />{t("adminConsole.history.rationale")}
                   </h4>
                   <p className="text-sm text-slate-600 whitespace-pre-wrap">{sequenceAnalysis.strategicRationale}</p>
                 </div>
@@ -580,7 +583,7 @@ export default function ParticipantHistory() {
               {sequenceAnalysis.sequenceEffectiveness && (
                 <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                   <h4 className="font-semibold text-blue-800 mb-2 flex items-center gap-2">
-                    <ArrowRight className="w-4 h-4" />대화 순서 효과성
+                    <ArrowRight className="w-4 h-4" />{t("adminConsole.history.sequenceEffect")}
                   </h4>
                   <p className="text-sm text-blue-700 whitespace-pre-wrap">{sequenceAnalysis.sequenceEffectiveness}</p>
                 </div>
@@ -589,7 +592,7 @@ export default function ParticipantHistory() {
                 {sequenceAnalysis.strengths?.length > 0 && (
                   <div className="p-4 bg-green-50 rounded-lg border border-green-200">
                     <h4 className="font-semibold text-green-800 mb-3 flex items-center gap-2">
-                      <CheckCircle className="w-4 h-4" />강점
+                      <CheckCircle className="w-4 h-4" />{t("adminConsole.history.strengths")}
                     </h4>
                     <ul className="space-y-1">
                       {sequenceAnalysis.strengths.map((s: string, i: number) => (
@@ -601,7 +604,7 @@ export default function ParticipantHistory() {
                 {sequenceAnalysis.improvements?.length > 0 && (
                   <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                     <h4 className="font-semibold text-amber-800 mb-3 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4" />개선점
+                      <AlertCircle className="w-4 h-4" />{t("adminConsole.history.improvements")}
                     </h4>
                     <ul className="space-y-1">
                       {sequenceAnalysis.improvements.map((s: string, i: number) => (
@@ -614,7 +617,7 @@ export default function ParticipantHistory() {
               {sequenceAnalysis.strategicInsights && (
                 <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
                   <h4 className="font-semibold text-purple-800 mb-2 flex items-center gap-2">
-                    <Star className="w-4 h-4" />전략적 통찰
+                    <Star className="w-4 h-4" />{t("adminConsole.history.insights")}
                   </h4>
                   <p className="text-sm text-purple-700 whitespace-pre-wrap">{sequenceAnalysis.strategicInsights}</p>
                 </div>

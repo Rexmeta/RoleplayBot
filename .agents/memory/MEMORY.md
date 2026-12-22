@@ -50,3 +50,4 @@
 - [대화 시작 안내와 선발화](conversation-start-context.md) — PersonaX는 캐릭터 선발화, 롤플레이는 사용자 선발화; 최초 시나리오 안내 바 닫기로 음성 시작.
 - [Agent authoring boundaries](agent-authoring-boundaries.md) — 에이전트 키 쓰기 권한은 초안만, 소유 운영자 범위 안, 공개·승인은 사람이 한다.
 - [Agent play link & game context](agent-play-link-design.md) — 페이지 GET은 링크 미소비, redeem이 원자적 소비; 마운트 순서와 _gameContext 예약 키 주의.
+- [UI 현지화 점검](ui-localization-audit.md) — 한글 검색만으로는 영어 하드코딩 화면을 놓침; 모듈 수준 라벨은 getter, blockers 네임스페이스 분리.

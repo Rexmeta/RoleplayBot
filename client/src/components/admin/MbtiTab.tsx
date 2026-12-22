@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import { CardInfo } from "./AdminCardInfo";
 import type { AnalyticsOverview, PerformanceData } from "./adminTypes";
+import { useTranslation } from "react-i18next";
 
 interface MbtiTabProps {
   overview: AnalyticsOverview | undefined;
@@ -18,12 +19,13 @@ interface MbtiTabProps {
 }
 
 export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card data-testid="card-mbti-usage">
           <CardHeader>
-            <CardTitle><CardInfo title="MBTI 유형별 사용량" description="각 MBTI 페르소나와의 대화 횟수. 사용자들이 선호하는 페르소나 유형을 파악할 수 있습니다." /></CardTitle>
+            <CardTitle><CardInfo title={t("adminConsole.mbti.usage")} description={t("adminConsole.mbti.usageTooltip")} /></CardTitle>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -31,7 +33,7 @@ export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) 
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="name" />
                 <YAxis />
-                <Tooltip formatter={(value, name) => [`${value}회`, name === 'count' ? '사용 횟수' : name]} />
+                <Tooltip formatter={(value, name) => [t("adminConsole.overview.times", { value }), name === 'count' ? t("adminConsole.mbti.useCount") : name]} />
                 <Bar dataKey="count" fill="#8b5cf6" />
               </BarChart>
             </ResponsiveContainer>
@@ -40,7 +42,7 @@ export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) 
 
         <Card data-testid="card-mbti-performance">
           <CardHeader>
-            <CardTitle><CardInfo title="MBTI 유형별 성과" description="각 MBTI 페르소나와의 대화에서 받은 평가 점수의 평균. 특정 페르소나와의 상호작용에서 사용자의 성과를 비교할 수 있습니다." /></CardTitle>
+            <CardTitle><CardInfo title={t("adminConsole.mbti.performance")} description={t("adminConsole.mbti.performanceTooltip")} /></CardTitle>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -53,8 +55,8 @@ export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) 
                 <XAxis dataKey="name" />
                 <YAxis domain={[0, 100]} />
                 <Tooltip formatter={(value, name) => [
-                  name === 'average' ? `${value}점` : `${value}회`,
-                  name === 'average' ? '평균 점수' : '세션 수'
+                  name === 'average' ? t("adminConsole.history.points", { value }) : t("adminConsole.overview.times", { value }),
+                  name === 'average' ? t("adminConsole.history.averageScore") : t("adminConsole.scenarios.sessionCount")
                 ]} />
                 <Bar dataKey="average" fill="#06b6d4" />
               </BarChart>
@@ -65,18 +67,18 @@ export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) 
 
       <Card data-testid="card-mbti-details">
         <CardHeader>
-          <CardTitle><CardInfo title="MBTI 상세 분석" description="전체 MBTI 페르소나의 통계. 평균 점수, 세션 수, 사용 비율, 성과 레벨을 한눈에 확인할 수 있습니다." /></CardTitle>
+          <CardTitle><CardInfo title={t("adminConsole.mbti.detail")} description={t("adminConsole.mbti.detailTooltip")} /></CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left p-2">MBTI 유형</th>
-                  <th className="text-left p-2">평균 점수</th>
-                  <th className="text-left p-2">세션 수</th>
-                  <th className="text-left p-2">사용 비율</th>
-                  <th className="text-left p-2">성과 레벨</th>
+                  <th className="text-left p-2">{t("adminConsole.mbti.type")}</th>
+                  <th className="text-left p-2">{t("adminConsole.history.averageScore")}</th>
+                  <th className="text-left p-2">{t("adminConsole.scenarios.sessionCount")}</th>
+                  <th className="text-left p-2">{t("adminConsole.mbti.share")}</th>
+                  <th className="text-left p-2">{t("adminConsole.mbti.level")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -92,10 +94,10 @@ export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) 
                           data.average >= 70 ? 'text-blue-600' :
                           data.average >= 60 ? 'text-yellow-600' : 'text-red-600'
                         }`}>
-                          {data.average}점
+                          {t("adminConsole.scenarios.points", { average: data.average })}
                         </span>
                       </td>
-                      <td className="p-2">{data.count}회</td>
+                      <td className="p-2">{t("adminConsole.overview.countTimes", { count: data.count })}</td>
                       <td className="p-2">{usagePercentage}%</td>
                       <td className="p-2">
                         <span className={`px-2 py-1 rounded-full text-xs ${
@@ -103,9 +105,9 @@ export function MbtiTab({ overview, performance, mbtiUsageData }: MbtiTabProps) 
                           data.average >= 70 ? 'bg-blue-100 text-blue-800' :
                           data.average >= 60 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'
                         }`}>
-                          {data.average >= 80 ? '탁월' :
-                           data.average >= 70 ? '우수' :
-                           data.average >= 60 ? '보통' : '개선 필요'}
+                          {data.average >= 80 ? t("adminConsole.mbti.outstanding") :
+                           data.average >= 70 ? t("adminConsole.scenarios.excellent") :
+                           data.average >= 60 ? t("adminConsole.history.levelAverage") : t("adminConsole.history.levelNeedsWork")}
                         </span>
                       </td>
                     </tr>

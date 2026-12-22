@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Copy, Download, GraduationCap, Package, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface LmsToolConfig {
   baseUrl: string;
@@ -67,6 +68,7 @@ interface LmsLaunchItem {
 }
 
 export function LmsIntegrationManager() {
+  const { t } = useTranslation();
   const { toast } = useToast();
 
   const { data: config } = useQuery<LmsToolConfig>({
@@ -114,7 +116,7 @@ export function LmsIntegrationManager() {
 
   const copyText = (label: string, value: string) => {
     navigator.clipboard.writeText(value).then(() => {
-      toast({ title: `${label} 복사됨`, description: value });
+      toast({ title: t("adminConsole.lms.copied", { label }), description: value });
     }).catch(() => {});
   };
 
@@ -142,10 +144,10 @@ export function LmsIntegrationManager() {
       setPAuthLoginUrl("");
       setPAuthTokenUrl("");
       setPJwksUrl("");
-      toast({ title: "LTI 1.3 플랫폼이 등록되었습니다." });
+      toast({ title: t("adminConsole.lms.platformRegistered") });
     },
     onError: (err: any) => {
-      toast({ title: "플랫폼 등록 실패", description: err.message, variant: "destructive" });
+      toast({ title: t("adminConsole.lms.registerFailed"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -155,7 +157,7 @@ export function LmsIntegrationManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/lms/platforms"] });
-      toast({ title: "LTI 플랫폼을 삭제했습니다." });
+      toast({ title: t("adminConsole.lms.platformDeleted") });
     },
   });
 
@@ -173,10 +175,10 @@ export function LmsIntegrationManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/lms/scorm-packages"] });
       setSName("");
-      toast({ title: "SCORM 패키지가 생성되었습니다.", description: "목록에서 ZIP 파일을 다운로드해 LMS에 업로드하세요." });
+      toast({ title: t("adminConsole.lms.scormCreated"), description: t("adminConsole.lms.scormDownloadHint") });
     },
     onError: (err: any) => {
-      toast({ title: "SCORM 패키지 생성 실패", description: err.message, variant: "destructive" });
+      toast({ title: t("adminConsole.lms.scormFailed"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -186,7 +188,7 @@ export function LmsIntegrationManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/lms/scorm-packages"] });
-      toast({ title: "SCORM 패키지를 삭제했습니다." });
+      toast({ title: t("adminConsole.lms.scormDeleted") });
     },
   });
 
@@ -197,10 +199,10 @@ export function LmsIntegrationManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/lms/launches"] });
-      toast({ title: "LTI 성적 재전송 성공" });
+      toast({ title: t("adminConsole.lms.gradeResent") });
     },
     onError: (err: any) => {
-      toast({ title: "성적 재전송 실패", description: err.message, variant: "destructive" });
+      toast({ title: t("adminConsole.lms.gradeResendFailed"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -216,15 +218,15 @@ export function LmsIntegrationManager() {
         <TabsList>
           <TabsTrigger value="lti" className="gap-1.5">
             <GraduationCap className="h-4 w-4" />
-            LTI 1.3 연동
+            {t("adminConsole.lms.ltiTab")}
           </TabsTrigger>
           <TabsTrigger value="scorm" className="gap-1.5">
             <Package className="h-4 w-4" />
-            SCORM 1.2 / 2004 패키지
+            {t("adminConsole.lms.scormTab")}
           </TabsTrigger>
           <TabsTrigger value="launches" className="gap-1.5">
             <RefreshCw className="h-4 w-4" />
-            실시간 점수·완료 이력 ({launches.length})
+            {t("adminConsole.lms.launchTab", { count: launches.length })}
           </TabsTrigger>
         </TabsList>
 
@@ -232,9 +234,9 @@ export function LmsIntegrationManager() {
         <TabsContent value="lti" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">RoleplayX LTI 1.3 툴 설정 정보</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.lms.toolInfo")}</CardTitle>
               <CardDescription>
-                Canvas, Moodle, Blackboard, Brightspace 등 LMS의 외부 도구(LTI 1.3) 등록 화면에 아래 주소를 입력하세요.
+                {t("adminConsole.lms.toolInfoDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -262,16 +264,16 @@ export function LmsIntegrationManager() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">LTI 1.3 LMS 플랫폼 등록</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.lms.registerTitle")}</CardTitle>
               <CardDescription>
-                LMS에서 발급받은 Issuer, Client ID, OIDC/Token/JWKS 엔드포인트를 등록하면 실시간 AGS 성적 전송이 활성화됩니다.
+                {t("adminConsole.lms.registerDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs">플랫폼 이름</Label>
-                  <Input value={pName} onChange={(e) => setPName(e.target.value)} placeholder="예: 사내 Moodle LMS" />
+                  <Label className="text-xs">{t("adminConsole.lms.platformName")}</Label>
+                  <Input value={pName} onChange={(e) => setPName(e.target.value)} placeholder={t("adminConsole.lms.platformPlaceholder")} />
                 </div>
                 <div>
                   <Label className="text-xs">Issuer (iss)</Label>
@@ -279,18 +281,18 @@ export function LmsIntegrationManager() {
                 </div>
                 <div>
                   <Label className="text-xs">Client ID</Label>
-                  <Input value={pClientId} onChange={(e) => setPClientId(e.target.value)} placeholder="LMS에서 발급한 Client ID" />
+                  <Input value={pClientId} onChange={(e) => setPClientId(e.target.value)} placeholder={t("adminConsole.lms.clientId")} />
                 </div>
                 <div>
-                  <Label className="text-xs">Deployment ID (선택)</Label>
-                  <Input value={pDeploymentId} onChange={(e) => setPDeploymentId(e.target.value)} placeholder="비워두면 모든 배포 허용" />
+                  <Label className="text-xs">{t("adminConsole.lms.deploymentId")}</Label>
+                  <Input value={pDeploymentId} onChange={(e) => setPDeploymentId(e.target.value)} placeholder={t("adminConsole.lms.deploymentPlaceholder")} />
                 </div>
                 <div>
                   <Label className="text-xs">OIDC Authentication URL</Label>
                   <Input value={pAuthLoginUrl} onChange={(e) => setPAuthLoginUrl(e.target.value)} placeholder="https://lms.example.com/mod/lti/auth.php" />
                 </div>
                 <div>
-                  <Label className="text-xs">OAuth2 Access Token URL (AGS 성적 전송용)</Label>
+                  <Label className="text-xs">{t("adminConsole.lms.tokenUrl")}</Label>
                   <Input value={pAuthTokenUrl} onChange={(e) => setPAuthTokenUrl(e.target.value)} placeholder="https://lms.example.com/mod/lti/token.php" />
                 </div>
                 <div>
@@ -299,9 +301,9 @@ export function LmsIntegrationManager() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label className="text-xs">기본 시나리오</Label>
+                    <Label className="text-xs">{t("adminConsole.lms.defaultScenario")}</Label>
                     <Select value={pScenarioId} onValueChange={setPScenarioId}>
-                      <SelectTrigger><SelectValue placeholder="시나리오 선택" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t("adminConsole.lms.selectScenario")} /></SelectTrigger>
                       <SelectContent>
                         {scenarios.map((s: any) => (
                           <SelectItem key={s.id} value={s.id}>{s.title || s.id}</SelectItem>
@@ -310,7 +312,7 @@ export function LmsIntegrationManager() {
                     </Select>
                   </div>
                   <div>
-                    <Label className="text-xs">합격 기준(점)</Label>
+                    <Label className="text-xs">{t("adminConsole.lms.passingInput")}</Label>
                     <Input type="number" min={0} max={100} value={pPassingScore} onChange={(e) => setPPassingScore(e.target.value)} />
                   </div>
                 </div>
@@ -320,31 +322,31 @@ export function LmsIntegrationManager() {
                 disabled={createPlatformMutation.isPending || !pName || !pIssuer || !pClientId || !pAuthLoginUrl || !pAuthTokenUrl || !pJwksUrl}
               >
                 <Plus className="h-4 w-4 mr-1.5" />
-                플랫폼 등록
+                {t("adminConsole.lms.register")}
               </Button>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">등록된 LTI 1.3 플랫폼 ({platforms.length})</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.lms.registered", { count: platforms.length })}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>이름</TableHead>
+                    <TableHead>{t("adminConsole.language.name")}</TableHead>
                     <TableHead>Issuer</TableHead>
                     <TableHead>Client ID</TableHead>
-                    <TableHead>합격 기준</TableHead>
-                    <TableHead className="text-right">관리</TableHead>
+                    <TableHead>{t("adminConsole.lms.passingScore")}</TableHead>
+                    <TableHead className="text-right">{t("adminConsole.lms.manage")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {platforms.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
-                        등록된 LTI 1.3 플랫폼이 없습니다.
+                        {t("adminConsole.lms.noPlatforms")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -353,7 +355,7 @@ export function LmsIntegrationManager() {
                         <TableCell className="font-medium">{p.name}</TableCell>
                         <TableCell className="font-mono text-xs">{p.issuer}</TableCell>
                         <TableCell className="font-mono text-xs">{p.clientId}</TableCell>
-                        <TableCell>{p.passingScore}점</TableCell>
+                        <TableCell>{t("adminConsole.lms.points", { passingScore: p.passingScore })}</TableCell>
                         <TableCell className="text-right">
                           <Button
                             variant="ghost"
@@ -376,21 +378,21 @@ export function LmsIntegrationManager() {
         <TabsContent value="scorm" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">SCORM 1.2 / 2004 패키지 생성</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.lms.scormCreateTitle")}</CardTitle>
               <CardDescription>
-                시나리오별 SCORM ZIP 패키지를 다운로드해 어떤 LMS에도 바로 업로드할 수 있습니다. 학습 완료 시 AI 점수와 합격/이수 상태가 실시간으로 LMS에 기록됩니다.
+                {t("adminConsole.lms.scormCreateDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <Label className="text-xs">패키지 이름</Label>
-                  <Input value={sName} onChange={(e) => setSName(e.target.value)} placeholder="예: 고객 클레임 대응 훈련" />
+                  <Label className="text-xs">{t("adminConsole.lms.packageName")}</Label>
+                  <Input value={sName} onChange={(e) => setSName(e.target.value)} placeholder={t("adminConsole.lms.packagePlaceholder")} />
                 </div>
                 <div>
-                  <Label className="text-xs">시나리오</Label>
+                  <Label className="text-xs">{t("adminConsole.dashboard.scenarios")}</Label>
                   <Select value={sScenarioId} onValueChange={setSScenarioId}>
-                    <SelectTrigger><SelectValue placeholder="시나리오 선택" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("adminConsole.lms.selectScenario")} /></SelectTrigger>
                     <SelectContent>
                       {scenarios.map((s: any) => (
                         <SelectItem key={s.id} value={s.id}>{s.title || s.id}</SelectItem>
@@ -399,7 +401,7 @@ export function LmsIntegrationManager() {
                   </Select>
                 </div>
                 <div>
-                  <Label className="text-xs">SCORM 버전</Label>
+                  <Label className="text-xs">{t("adminConsole.lms.scormVersion")}</Label>
                   <Select value={sVersion} onValueChange={(v) => setSVersion(v as any)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -411,15 +413,15 @@ export function LmsIntegrationManager() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label className="text-xs">합격 기준(점)</Label>
+                    <Label className="text-xs">{t("adminConsole.lms.passingInput")}</Label>
                     <Input type="number" min={0} max={100} value={sPassingScore} onChange={(e) => setSPassingScore(e.target.value)} />
                   </div>
                   <div>
-                    <Label className="text-xs">언어</Label>
+                    <Label className="text-xs">{t("adminConsole.language.group")}</Label>
                     <Select value={sLanguage} onValueChange={setSLanguage}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ko">한국어</SelectItem>
+                        <SelectItem value="ko">{t("adminConsole.lms.korean")}</SelectItem>
                         <SelectItem value="en">English</SelectItem>
                         <SelectItem value="ja">日本語</SelectItem>
                         <SelectItem value="zh">中文</SelectItem>
@@ -433,31 +435,31 @@ export function LmsIntegrationManager() {
                 disabled={createScormMutation.isPending || !sName || !sScenarioId}
               >
                 <Plus className="h-4 w-4 mr-1.5" />
-                SCORM 패키지 생성
+                {t("adminConsole.lms.createPackage")}
               </Button>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">생성된 SCORM 패키지 ({packages.length})</CardTitle>
+              <CardTitle className="text-base">{t("adminConsole.lms.created", { count: packages.length })}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>이름</TableHead>
-                    <TableHead>버전</TableHead>
-                    <TableHead>합격 기준</TableHead>
-                    <TableHead>언어</TableHead>
-                    <TableHead className="text-right">ZIP 다운로드 / 삭제</TableHead>
+                    <TableHead>{t("adminConsole.language.name")}</TableHead>
+                    <TableHead>{t("adminConsole.lms.version")}</TableHead>
+                    <TableHead>{t("adminConsole.lms.passingScore")}</TableHead>
+                    <TableHead>{t("adminConsole.language.group")}</TableHead>
+                    <TableHead className="text-right">{t("adminConsole.lms.downloadDelete")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {packages.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
-                        생성된 SCORM 패키지가 없습니다.
+                        {t("adminConsole.lms.noPackages")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -473,7 +475,7 @@ export function LmsIntegrationManager() {
                                 : "SCORM 2004 3rd"}
                           </Badge>
                         </TableCell>
-                        <TableCell>{pkg.passingScore}점</TableCell>
+                        <TableCell>{t("adminConsole.lms.points", { passingScore: pkg.passingScore })}</TableCell>
                         <TableCell>{pkg.language}</TableCell>
                         <TableCell className="text-right space-x-1">
                           <Button variant="outline" size="sm" asChild>
@@ -504,31 +506,31 @@ export function LmsIntegrationManager() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-base">LMS 실행 및 실시간 점수 전송 이력</CardTitle>
-                <CardDescription>LTI 1.3(AGS) 및 SCORM 런타임으로 실행된 학습자의 점수와 완료 상태입니다.</CardDescription>
+                <CardTitle className="text-base">{t("adminConsole.lms.historyTitle")}</CardTitle>
+                <CardDescription>{t("adminConsole.lms.historyDesc")}</CardDescription>
               </div>
               <Button variant="outline" size="sm" onClick={() => refetchLaunches()} disabled={launchesFetching}>
                 <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${launchesFetching ? "animate-spin" : ""}`} />
-                새로고침
+                {t("adminConsole.dashboard.refresh")}
               </Button>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>방식</TableHead>
-                    <TableHead>학습자</TableHead>
-                    <TableHead>상태</TableHead>
-                    <TableHead>AI 점수</TableHead>
-                    <TableHead>성적 전송</TableHead>
-                    <TableHead className="text-right">재전송</TableHead>
+                    <TableHead>{t("adminConsole.lms.method")}</TableHead>
+                    <TableHead>{t("adminConsole.lms.learner")}</TableHead>
+                    <TableHead>{t("adminConsole.userEditor.state")}</TableHead>
+                    <TableHead>{t("adminConsole.lms.aiScore")}</TableHead>
+                    <TableHead>{t("adminConsole.lms.gradePassback")}</TableHead>
+                    <TableHead className="text-right">{t("adminConsole.lms.resend")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {launches.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                        아직 LMS에서 실행된 이력이 없습니다.
+                        {t("adminConsole.lms.noLaunches")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -540,13 +542,13 @@ export function LmsIntegrationManager() {
                         <TableCell className="text-sm">{item.lmsUserName || item.lmsUserId || "-"}</TableCell>
                         <TableCell>
                           <Badge variant={item.status === "completed" ? "default" : "outline"}>
-                            {item.status === "completed" ? "완료" : "진행 중"}
+                            {item.status === "completed" ? t("adminConsole.history.completed") : t("adminConsole.history.inProgress")}
                           </Badge>
                         </TableCell>
                         <TableCell className="font-medium">
                           {item.scoreRaw !== null ? (
                             <span className={item.passed ? "text-emerald-600" : "text-red-600"}>
-                              {item.scoreRaw} / {item.scoreMax} ({item.passed ? "합격" : "미달"})
+                              {item.scoreRaw} / {item.scoreMax} ({item.passed ? t("adminConsole.lms.passed") : t("adminConsole.lms.failed")})
                             </span>
                           ) : (
                             <span className="text-muted-foreground">-</span>
@@ -567,7 +569,7 @@ export function LmsIntegrationManager() {
                               {item.passbackStatus}
                             </span>
                           ) : (
-                            <span className="text-muted-foreground">SCORM 브리지 실시간 기록</span>
+                            <span className="text-muted-foreground">{t("adminConsole.lms.scormBridge")}</span>
                           )}
                         </TableCell>
                         <TableCell className="text-right">
@@ -579,7 +581,7 @@ export function LmsIntegrationManager() {
                               disabled={retryPassbackMutation.isPending}
                             >
                               <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                              재전송
+                              {t("adminConsole.lms.resend")}
                             </Button>
                           )}
                         </TableCell>

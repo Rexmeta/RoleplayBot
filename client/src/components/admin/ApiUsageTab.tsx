@@ -26,6 +26,8 @@ import {
 } from "recharts";
 import { authFetch } from "@/lib/authFetch";
 import { Activity, ArrowDownToLine, ArrowUpFromLine, Zap, DollarSign, AlertCircle, Info, Users, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/lib/i18n";
 
 interface DailyRow {
   date: string;
@@ -101,14 +103,14 @@ const MODEL_COLORS   = ["#6366f1", "#14b8a6", "#f97316", "#84cc16", "#e11d48", "
 const USER_BAR_COLOR = "#3b82f6";
 
 const FEATURE_LABELS: Record<string, string> = {
-  conversation: "대화",
-  feedback: "피드백",
-  voice: "음성",
-  emotion: "감정분석",
-  strategy: "전략평가",
-  translation: "번역",
-  scenario_generation: "시나리오생성",
-  image_generation: "이미지생성",
+  get conversation() { return i18n.t("adminConsole.apiUsage.conversation"); },
+  get feedback() { return i18n.t("adminConsole.apiUsage.feedback"); },
+  get voice() { return i18n.t("adminConsole.apiUsage.voice"); },
+  get emotion() { return i18n.t("adminConsole.apiUsage.emotion"); },
+  get strategy() { return i18n.t("adminConsole.apiUsage.strategy"); },
+  get translation() { return i18n.t("adminConsole.dashboard.translations"); },
+  get scenario_generation() { return i18n.t("adminConsole.apiUsage.scenarioGen"); },
+  get image_generation() { return i18n.t("adminConsole.apiUsage.imageGen"); },
 };
 
 function featureLabel(f: string): string {
@@ -130,6 +132,7 @@ function UserDrillDownModal({
   to: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const { data, isLoading, isError } = useQuery<UsageResponse>({
     queryKey: ["/api/admin/analytics/ai-usage", from, to, user.userId],
     queryFn: () =>
@@ -152,7 +155,7 @@ function UserDrillDownModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="w-5 h-5 text-violet-500" />
-            {user.userName} 상세 사용량
+            {t("adminConsole.apiUsage.userDetail", { userName: user.userName })}
           </DialogTitle>
           <p className="text-sm text-slate-500 mt-1">{user.userEmail} · {from} ~ {to}</p>
         </DialogHeader>
@@ -166,30 +169,30 @@ function UserDrillDownModal({
         ) : isError ? (
           <div className="flex items-center gap-2 text-red-600 py-8 justify-center">
             <AlertCircle className="w-5 h-5" />
-            데이터를 불러오는 데 실패했습니다.
+            {t("adminConsole.apiUsage.loadFailed")}
           </div>
         ) : !user.userId ? (
-          <p className="text-slate-500 text-sm py-6 text-center">사용자 ID가 없어 상세 조회가 불가능합니다.</p>
+          <p className="text-slate-500 text-sm py-6 text-center">{t("adminConsole.apiUsage.noUserId")}</p>
         ) : (
           <div className="space-y-5 mt-2">
             <div className="grid grid-cols-3 gap-3">
               <div className="bg-blue-50 rounded-lg p-3 text-center">
-                <p className="text-xs text-slate-500 mb-1">요청 수</p>
+                <p className="text-xs text-slate-500 mb-1">{t("adminConsole.apiUsage.requests")}</p>
                 <p className="text-xl font-bold text-slate-800">{user.requestCount.toLocaleString()}</p>
               </div>
               <div className="bg-violet-50 rounded-lg p-3 text-center">
-                <p className="text-xs text-slate-500 mb-1">총 토큰</p>
+                <p className="text-xs text-slate-500 mb-1">{t("adminConsole.apiUsage.totalTokens")}</p>
                 <p className="text-xl font-bold text-slate-800">{fmt(user.totalTokens)}</p>
               </div>
               <div className="bg-green-50 rounded-lg p-3 text-center">
-                <p className="text-xs text-slate-500 mb-1">추정 비용</p>
+                <p className="text-xs text-slate-500 mb-1">{t("adminConsole.apiUsage.estimatedCost")}</p>
                 <p className="text-xl font-bold text-slate-800">{fmtCost(user.totalCostUsd)}</p>
               </div>
             </div>
 
             {byFeature.length > 0 && (
               <div>
-                <h3 className="text-sm font-semibold text-slate-700 mb-3">기능별 사용량</h3>
+                <h3 className="text-sm font-semibold text-slate-700 mb-3">{t("adminConsole.apiUsage.byFeature")}</h3>
                 <div className="flex flex-col gap-4">
                   <ResponsiveContainer width="100%" height={220}>
                     <PieChart>
@@ -211,7 +214,7 @@ function UserDrillDownModal({
                       <Tooltip
                         formatter={(value: number, name: string) => [
                           fmt(value),
-                          name === "totalTokens" ? "토큰" : name,
+                          name === "totalTokens" ? t("adminConsole.apiUsage.tokens") : name,
                         ]}
                       />
                     </PieChart>
@@ -221,10 +224,10 @@ function UserDrillDownModal({
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b text-slate-500">
-                          <th className="text-left py-2 pr-4">기능</th>
-                          <th className="text-right py-2 pr-4">요청 수</th>
-                          <th className="text-right py-2 pr-4">총 토큰</th>
-                          <th className="text-right py-2">추정 비용</th>
+                          <th className="text-left py-2 pr-4">{t("adminConsole.apiUsage.feature")}</th>
+                          <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.requests")}</th>
+                          <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.totalTokens")}</th>
+                          <th className="text-right py-2">{t("adminConsole.apiUsage.estimatedCost")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -251,16 +254,16 @@ function UserDrillDownModal({
 
             {byModel.length > 0 && (
               <div>
-                <h3 className="text-sm font-semibold text-slate-700 mb-3">모델별 사용량</h3>
+                <h3 className="text-sm font-semibold text-slate-700 mb-3">{t("adminConsole.apiUsage.byModel")}</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-slate-500">
-                        <th className="text-left py-2 pr-4">모델</th>
-                        <th className="text-left py-2 pr-4">공급자</th>
-                        <th className="text-right py-2 pr-4">요청 수</th>
-                        <th className="text-right py-2 pr-4">총 토큰</th>
-                        <th className="text-right py-2">추정 비용</th>
+                        <th className="text-left py-2 pr-4">{t("adminConsole.apiUsage.model")}</th>
+                        <th className="text-left py-2 pr-4">{t("adminConsole.apiUsage.provider")}</th>
+                        <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.requests")}</th>
+                        <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.totalTokens")}</th>
+                        <th className="text-right py-2">{t("adminConsole.apiUsage.estimatedCost")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -280,7 +283,7 @@ function UserDrillDownModal({
             )}
 
             {byFeature.length === 0 && byModel.length === 0 && (
-              <p className="text-center text-slate-500 py-8 text-sm">해당 기간에 사용 데이터가 없습니다.</p>
+              <p className="text-center text-slate-500 py-8 text-sm">{t("adminConsole.apiUsage.noPeriodData")}</p>
             )}
           </div>
         )}
@@ -290,6 +293,7 @@ function UserDrillDownModal({
 }
 
 export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
+  const { t } = useTranslation();
   const defaults = getDefaultDates();
   const [from, setFrom] = useState(defaults.from);
   const [to, setTo] = useState(defaults.to);
@@ -322,31 +326,31 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
 
   const summaryCards = [
     {
-      label: "총 요청 수",
+      label: t("adminConsole.apiUsage.totalRequests"),
       value: summary ? fmt(summary.totalRequests) : "–",
       icon: <Activity className="w-5 h-5 text-blue-500" />,
       bg: "bg-blue-50",
     },
     {
-      label: "입력 토큰",
+      label: t("adminConsole.apiUsage.inputTokens"),
       value: summary ? fmt(summary.totalInputTokens) : "–",
       icon: <ArrowDownToLine className="w-5 h-5 text-violet-500" />,
       bg: "bg-violet-50",
     },
     {
-      label: "출력 토큰",
+      label: t("adminConsole.apiUsage.outputTokens"),
       value: summary ? fmt(summary.totalOutputTokens) : "–",
       icon: <ArrowUpFromLine className="w-5 h-5 text-emerald-500" />,
       bg: "bg-emerald-50",
     },
     {
-      label: "총 토큰",
+      label: t("adminConsole.apiUsage.totalTokens"),
       value: summary ? fmt(summary.totalInputTokens + summary.totalOutputTokens) : "–",
       icon: <Zap className="w-5 h-5 text-amber-500" />,
       bg: "bg-amber-50",
     },
     {
-      label: "추정 비용",
+      label: t("adminConsole.apiUsage.estimatedCost"),
       value: summary ? fmtCost(summary.totalCostUsd ?? 0) : "–",
       icon: <DollarSign className="w-5 h-5 text-green-500" />,
       bg: "bg-green-50",
@@ -365,8 +369,8 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
         <Info className={`w-5 h-5 mt-0.5 flex-shrink-0 ${isOperator ? "text-blue-500" : "text-slate-500"}`} />
         <span className="text-sm font-medium">
           {isOperator
-            ? "이 데이터는 귀하가 관리하는 조직의 사용량만 표시합니다."
-            : "전체 조직의 AI 사용량 데이터를 표시합니다."}
+            ? t("adminConsole.apiUsage.orgScopeNote")
+            : t("adminConsole.apiUsage.allScopeNote")}
         </span>
       </div>
 
@@ -374,13 +378,13 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="w-5 h-5" />
-            AI 사용량 현황
+            {t("adminConsole.apiUsage.title")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1">
-              <Label htmlFor="usage-from">시작일</Label>
+              <Label htmlFor="usage-from">{t("adminConsole.apiUsage.startDate")}</Label>
               <Input
                 id="usage-from"
                 type="date"
@@ -390,7 +394,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="usage-to">종료일</Label>
+              <Label htmlFor="usage-to">{t("adminConsole.apiUsage.endDate")}</Label>
               <Input
                 id="usage-to"
                 type="date"
@@ -400,7 +404,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
               />
             </div>
             <Button onClick={handleApply} disabled={isLoading}>
-              조회
+              {t("adminConsole.apiUsage.query")}
             </Button>
           </div>
         </CardContent>
@@ -426,7 +430,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
 
       <Card>
         <CardHeader>
-          <CardTitle>일별 토큰 사용량</CardTitle>
+          <CardTitle>{t("adminConsole.apiUsage.dailyTokens")}</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -437,11 +441,11 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
           ) : isError ? (
             <div className="flex items-center gap-2 text-red-600 py-8 justify-center">
               <AlertCircle className="w-5 h-5" />
-              데이터를 불러오는 데 실패했습니다.
+              {t("adminConsole.apiUsage.loadFailed")}
             </div>
           ) : rows.length === 0 ? (
             <p className="text-center text-slate-500 py-12">
-              선택한 기간에 AI 사용 데이터가 없습니다.
+              {t("adminConsole.apiUsage.noSelectedData")}
             </p>
           ) : (
             <ResponsiveContainer width="100%" height={320}>
@@ -452,12 +456,12 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                 <Tooltip
                   formatter={(value: number, name: string) => [
                     fmt(value),
-                    name === "inputTokens" ? "입력 토큰" : name === "outputTokens" ? "출력 토큰" : name,
+                    name === "inputTokens" ? t("adminConsole.apiUsage.inputTokens") : name === "outputTokens" ? t("adminConsole.apiUsage.outputTokens") : name,
                   ]}
                 />
                 <Legend
                   formatter={(value) =>
-                    value === "inputTokens" ? "입력 토큰" : value === "outputTokens" ? "출력 토큰" : value
+                    value === "inputTokens" ? t("adminConsole.apiUsage.inputTokens") : value === "outputTokens" ? t("adminConsole.apiUsage.outputTokens") : value
                   }
                 />
                 <Bar dataKey="inputTokens"  stackId="tokens" fill="#8b5cf6" name="inputTokens" />
@@ -471,13 +475,13 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>기능별 사용량</CardTitle>
+            <CardTitle>{t("adminConsole.apiUsage.byFeature")}</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
               <Skeleton className="h-64 w-full" />
             ) : byFeature.length === 0 ? (
-              <p className="text-center text-slate-500 py-12 text-sm">데이터 없음</p>
+              <p className="text-center text-slate-500 py-12 text-sm">{t("adminConsole.overview.noData")}</p>
             ) : (
               <ResponsiveContainer width="100%" height={280}>
                 <PieChart>
@@ -497,7 +501,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value: number, name: string) => [fmt(value), name === "totalTokens" ? "토큰" : name]}
+                    formatter={(value: number, name: string) => [fmt(value), name === "totalTokens" ? t("adminConsole.apiUsage.tokens") : name]}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -507,13 +511,13 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
 
         <Card>
           <CardHeader>
-            <CardTitle>모델별 사용량</CardTitle>
+            <CardTitle>{t("adminConsole.apiUsage.byModel")}</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
               <Skeleton className="h-64 w-full" />
             ) : byModel.length === 0 ? (
-              <p className="text-center text-slate-500 py-12 text-sm">데이터 없음</p>
+              <p className="text-center text-slate-500 py-12 text-sm">{t("adminConsole.overview.noData")}</p>
             ) : (
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart
@@ -533,7 +537,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                   <Tooltip
                     formatter={(value: number, name: string) => [
                       fmt(value),
-                      name === "totalTokens" ? "총 토큰" : name,
+                      name === "totalTokens" ? t("adminConsole.apiUsage.totalTokens") : name,
                     ]}
                   />
                   {byModel.map((_, i) => null)}
@@ -552,17 +556,17 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
       {rows.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>기능별 상세</CardTitle>
+            <CardTitle>{t("adminConsole.apiUsage.featureDetail")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-slate-500">
-                    <th className="text-left py-2 pr-4">기능</th>
-                    <th className="text-right py-2 pr-4">요청 수</th>
-                    <th className="text-right py-2 pr-4">총 토큰</th>
-                    <th className="text-right py-2">추정 비용</th>
+                    <th className="text-left py-2 pr-4">{t("adminConsole.apiUsage.feature")}</th>
+                    <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.requests")}</th>
+                    <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.totalTokens")}</th>
+                    <th className="text-right py-2">{t("adminConsole.apiUsage.estimatedCost")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -585,7 +589,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="w-5 h-5" />
-            사용자별 사용량
+            {t("adminConsole.apiUsage.byUser")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -597,7 +601,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
             </div>
           ) : byUser.length === 0 ? (
             <p className="text-center text-slate-500 py-8 text-sm">
-              선택한 기간에 사용자별 데이터가 없습니다.
+              {t("adminConsole.apiUsage.noUserData")}
             </p>
           ) : (
             <div className="space-y-6">
@@ -607,7 +611,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                   .slice(0, 10)
                   .map((r) => ({
                     ...r,
-                    label: r.userName || r.userEmail || "알 수 없음",
+                    label: r.userName || r.userEmail || t("adminConsole.apiUsage.unknown"),
                   }));
                 const chartHeight = Math.max(160, top10.length * 40 + 24);
                 const labelWidth = Math.min(
@@ -617,7 +621,7 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                 return (
                   <div>
                     <p className="text-xs font-medium text-slate-500 mb-2">
-                      상위 {top10.length}명 토큰 사용량
+                      {t("adminConsole.apiUsage.topUsers", { count: top10.length })}
                     </p>
                     <ResponsiveContainer width="100%" height={chartHeight}>
                       <BarChart
@@ -643,9 +647,9 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                         <Tooltip
                           formatter={(value: number, name: string) => [
                             fmt(value),
-                            name === "totalTokens" ? "총 토큰" : name,
+                            name === "totalTokens" ? t("adminConsole.apiUsage.totalTokens") : name,
                           ]}
-                          labelFormatter={(label) => `사용자: ${label}`}
+                          labelFormatter={(label) => t("adminConsole.apiUsage.userLabel", { label })}
                         />
                         <Bar
                           dataKey="totalTokens"
@@ -659,16 +663,16 @@ export function ApiUsageTab({ userRole }: ApiUsageTabProps = {}) {
                 );
               })()}
               <div>
-                <p className="text-xs text-slate-400 mb-3">행을 클릭하면 기능별 세부 사용량을 볼 수 있습니다.</p>
+                <p className="text-xs text-slate-400 mb-3">{t("adminConsole.apiUsage.rowHint")}</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-slate-500">
-                        <th className="text-left py-2 pr-4">이름</th>
-                        <th className="text-left py-2 pr-4">이메일</th>
-                        <th className="text-right py-2 pr-4">요청 수</th>
-                        <th className="text-right py-2 pr-4">총 토큰</th>
-                        <th className="text-right py-2 pr-4">추정 비용</th>
+                        <th className="text-left py-2 pr-4">{t("adminConsole.language.name")}</th>
+                        <th className="text-left py-2 pr-4">{t("adminConsole.participants.email")}</th>
+                        <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.requests")}</th>
+                        <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.totalTokens")}</th>
+                        <th className="text-right py-2 pr-4">{t("adminConsole.apiUsage.estimatedCost")}</th>
                         <th className="w-6" />
                       </tr>
                     </thead>
