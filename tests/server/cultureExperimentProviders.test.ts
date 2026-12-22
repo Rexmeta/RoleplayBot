@@ -100,6 +100,26 @@ describe("culture experiment existing provider SDK payloads (mock SDK only)", ()
       expect(sent).toContain("상대방을 존중하며 자연스러운 업무 대화를 한다.");
     }
   });
+  it.each(["openai", "openrouter"])("%s sends the same learner role, name and speech guidance with and without streaming", async kind => {
+    const provider = kind === "openai" ? new OpenAIProvider("test", "gpt-4o-mini")
+      : new OpenRouterProvider("test", "openai/gpt-4o-mini");
+    const scenario = {
+      id: "s", personas: [persona], difficulty: 2, context: { playerRole: { position: "팀장" } },
+      modeTransitionHint: "MODE_HINT",
+    } as any;
+    const actor = { ...persona, role: "사원" };
+    for await (const _ of await provider.generateStreamingResponse(scenario, [], actor, "발화", "ko", "김학습")) { /* drain */ }
+    sdk.openai.mockResolvedValue({ choices: [{ message: { content: "{}" } }] });
+    await provider.generateResponse(scenario, [], actor, "발화", "ko", "김학습");
+    const [streaming, normal] = sdk.openai.mock.calls.map(call => call[0].messages[0].content as string);
+    const between = (prompt: string) => prompt.slice(prompt.indexOf("상대방(사용자) 역할:"), prompt.indexOf("대화 규칙:"));
+    const guidance = between(streaming).split("MODE_HINT")[0];
+    expect(between(normal).split("MODE_HINT")[0]).toBe(guidance);
+    for (const value of ["[팀장]", "김학습님", "직위가 낮습니다", "모드 전환 안내"]) expect(guidance).toContain(value);
+    const rule = (prompt: string) => prompt.split("\n").find(line => line.startsWith("6. "));
+    expect(rule(streaming)).toContain("김학습(팀장)");
+    expect(rule(streaming)).toBe(rule(normal));
+  });
   it("leaves the normal Gemini conversation prompt without the experiment-only settings", async () => {
     await consume(new OptimizedGeminiProvider("test", "gemini-2.5-flash"), { enabled: false });
     const prompt = sdk.gemini.mock.calls[0][0].config.systemInstruction;

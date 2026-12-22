@@ -42,6 +42,43 @@ export class OpenAIProvider implements AIServiceInterface {
     if (model?.trim()) this.model = model;
   }
 
+  /** 일반 응답과 스트리밍 응답이 공유하는 학습자 역할·호칭·말투 안내 */
+  private buildLearnerGuidance(scenario: RoleplayScenario, persona: ScenarioPersona, userName?: string) {
+    const playerPosition = scenario.context?.playerRole?.position || '';
+    const normalizedUserName = normalizeProfileName(userName) || '';
+    const userLabel = normalizedUserName
+      ? (playerPosition ? `${normalizedUserName}(${playerPosition})` : normalizedUserName)
+      : (playerPosition || '사용자');
+
+    const playerRoleSection = playerPosition ? `
+상대방(사용자) 역할:
+- 당신의 대화 상대방(사용자)은 [${playerPosition}]입니다
+- 당신은 ${persona.role}이며, 상대방은 ${playerPosition}입니다. 이 역할 구분은 절대 변하지 않습니다
+- 절대로 ${playerPosition}의 역할을 수행하거나 그 입장에서 발언하지 마세요` : '';
+
+    const userNameSection = normalizedUserName ? `
+상대방 실명 호칭:
+- 대화 상대방의 실제 이름은 [${normalizedUserName}]입니다
+- 대화 중 자연스럽게 "${normalizedUserName}님" 또는 "${normalizedUserName}" 등으로 상대방을 호칭하세요
+- 역할 직책과 함께 또는 이름만으로 자연스럽게 부르세요` : '';
+
+    // 직위 위계 말투 지시 (conversationContextBuilder 공유 로직)
+    const hierarchySpeechGuide = playerPosition && persona.role
+      ? buildHierarchySpeechGuide(persona.role, playerPosition, detectRoleHierarchy(persona.role, playerPosition))
+      : '';
+
+    // 모드 전환 힌트 (음성→텍스트 전환 시)
+    const modeTransitionSection = scenario.modeTransitionHint
+      ? `\n**【모드 전환 안내 - 이번 응답에만 적용】**: ${scenario.modeTransitionHint}\n`
+      : '';
+
+    return {
+      userLabel,
+      sections: [playerRoleSection, userNameSection, hierarchySpeechGuide, modeTransitionSection].join('\n'),
+      roleRule: `**절대로 ${userLabel}의 역할을 수행하거나 ${userLabel} 입장에서 발언하지 마세요** - 당신은 오직 ${persona.name}(${persona.role})로서만 발언해야 합니다`,
+    };
+  }
+
   async generateResponse(
     scenario: RoleplayScenario | string, 
     messages: ConversationMessage[], 
@@ -56,45 +93,16 @@ export class OpenAIProvider implements AIServiceInterface {
     
     try {
       const scenarioObj: RoleplayScenario = typeof scenario === 'string' ? {} : scenario;
-      const playerRole = scenarioObj.context?.playerRole;
-      const playerPosition = playerRole?.position || '';
-      const normalizedUserName = normalizeProfileName(userName) || '';
-      const userLabel = normalizedUserName
-        ? (playerPosition ? `${normalizedUserName}(${playerPosition})` : normalizedUserName)
-        : (playerPosition || '사용자');
+      const learner = this.buildLearnerGuidance(scenarioObj, persona, userName);
+      const { userLabel } = learner;
 
       const conversationHistory = messages.map(msg => ({
         role: msg.sender === 'user' ? 'user' as const : 'assistant' as const,
         content: `${msg.sender === 'user' ? userLabel : persona.name}: ${msg.message}`
       }));
 
-      const playerRoleSection = playerPosition ? `
-상대방(사용자) 역할:
-- 당신의 대화 상대방(사용자)은 [${playerPosition}]입니다
-- 당신은 ${persona.role}이며, 상대방은 ${playerPosition}입니다. 이 역할 구분은 절대 변하지 않습니다
-- 절대로 ${playerPosition}의 역할을 수행하거나 그 입장에서 발언하지 마세요` : '';
-
-      const userNameSection = normalizedUserName ? `
-상대방 실명 호칭:
-- 대화 상대방의 실제 이름은 [${normalizedUserName}]입니다
-- 대화 중 자연스럽게 "${normalizedUserName}님" 또는 "${normalizedUserName}" 등으로 상대방을 호칭하세요
-- 역할 직책과 함께 또는 이름만으로 자연스럽게 부르세요` : '';
-
-      // 직위 위계 말투 지시 (conversationContextBuilder 공유 로직)
-      const hierarchySpeechGuide = (() => {
-        if (!playerPosition || !persona.role) return '';
-        const hierarchy = detectRoleHierarchy(persona.role, playerPosition);
-        return buildHierarchySpeechGuide(persona.role, playerPosition, hierarchy);
-      })();
-
       // 난이도 지침 (conversationContextBuilder 공유 로직)
       const difficultyGuidelines = buildDifficultyGuidelines(scenarioObj.difficulty, language);
-
-      // 모드 전환 힌트 (음성→텍스트 전환 시)
-      const modeTransitionHint = scenarioObj.modeTransitionHint;
-      const modeTransitionSection = modeTransitionHint
-        ? `\n**【모드 전환 안내 - 이번 응답에만 적용】**: ${modeTransitionHint}\n`
-        : '';
 
       // 소프트 마감 지시: 목표 턴의 80% 도달 시 자연스러운 마무리 유도
       const userTurns = messages.filter(m => m.sender === 'user').length;
@@ -112,10 +120,7 @@ export class OpenAIProvider implements AIServiceInterface {
 - 응답 스타일: ${persona.responseStyle}
 - 배경: ${persona.background}
 - 목표: ${persona.goals.join(', ')}
-${playerRoleSection}
-${userNameSection}
-${hierarchySpeechGuide}
-${modeTransitionSection}
+${learner.sections}
 ${difficultyGuidelines}
 ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSection(scenarioObj)}${personaXPromptSection(scenarioObj)}
 대화 규칙:
@@ -124,7 +129,7 @@ ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSec
 3. ${languageInstruction}
 4. 50-100단어 내외로 간결하게 응답하세요
 5. 상황에 맞는 감정을 표현하세요
-6. **절대로 ${userLabel}의 역할을 수행하거나 ${userLabel} 입장에서 발언하지 마세요** - 당신은 오직 ${persona.name}(${persona.role})로서만 발언해야 합니다`
+6. ${learner.roleRule}`
       };
 
       // 건너뛰기 시 자연스럽게 대화 이어가기
@@ -199,12 +204,8 @@ ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSec
     const startTime = Date.now();
     const languageInstruction = LANGUAGE_INSTRUCTIONS[language] || LANGUAGE_INSTRUCTIONS.ko;
     const scenarioObj: RoleplayScenario = typeof scenario === 'string' ? {} : scenario;
-    const playerRole = scenarioObj.context?.playerRole;
-    const playerPosition = playerRole?.position || '';
-    const normalizedUserName = normalizeProfileName(userName) || '';
-    const userLabel = normalizedUserName
-      ? (playerPosition ? `${normalizedUserName}(${playerPosition})` : normalizedUserName)
-      : (playerPosition || '사용자');
+    const learner = this.buildLearnerGuidance(scenarioObj, persona, userName);
+    const { userLabel } = learner;
 
     const conversationHistory = messages.map(msg => ({
       role: msg.sender === 'user' ? 'user' as const : 'assistant' as const,
@@ -226,6 +227,7 @@ ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSec
 - 응답 스타일: ${persona.responseStyle}
 - 배경: ${persona.background}
 - 목표: ${persona.goals.join(', ')}
+${learner.sections}
 ${difficultyGuidelines}
 
 대화 규칙:
@@ -234,7 +236,7 @@ ${difficultyGuidelines}
 3. ${languageInstruction}
 4. 50-100단어 내외로 간결하게 응답하세요
 5. 상황에 맞는 감정을 표현하세요
-6. **절대로 ${userLabel}의 역할을 수행하거나 ${userLabel} 입장에서 발언하지 마세요**
+6. ${learner.roleRule}
 
 ${(scenarioObj as any)._overridePromptBlock || ''}${gameContextPromptSection(scenarioObj)}${personaXPromptSection(scenarioObj)}
 ${metaInstruction}`;
