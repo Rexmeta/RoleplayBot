@@ -7,7 +7,7 @@ import type { ScenarioOverrideData } from '@shared/schema/scenarios';
 import { buildOverridePromptBlock } from '../scenarios/overrideResolver';
 import { buildActorCultureLayer } from "../cultureMap/prompt";
 import { buildPersonaSettingsLines } from '../conversationContextBuilder';
-import { buildRuntimePersonaProfile, RUNTIME_PERSONA_PROFILE_KEY } from '../runtimeScenario';
+import { buildRuntimePersonaProfile, RUNTIME_PERSONA_PROFILE_KEY, UNSET_PERSONA_GOALS } from '../runtimeScenario';
 
 interface UserRoleInfo {
   name: string;
@@ -99,9 +99,16 @@ export function buildSystemInstructions(
 
   // 글자 대화와 같은 프로필 해석·서식을 써야 같은 캐릭터 설정이 전달된다.
   const snapshotBound = !!scenario._snapshotBound || !!scenarioPersona[RUNTIME_PERSONA_PROFILE_KEY];
-  const settingsLines = buildPersonaSettingsLines(
-    buildRuntimePersonaProfile(scenarioPersona, mbtiPersona, snapshotBound)
-  );
+  const profile = buildRuntimePersonaProfile(scenarioPersona, mbtiPersona, snapshotBound);
+  const settingsLines = buildPersonaSettingsLines(profile);
+  // '대화 목표' 절도 설정 절과 같은 목표를 쓴다. 일반 기본 목표는 페르소나 목표가 없을 때만 넣는다.
+  const conversationGoals = [
+    profile.goals === UNSET_PERSONA_GOALS ? undefined : profile.goals,
+    scenarioPersona.goals,
+    scenarioPersona.goal,
+  ]
+    .map(value => [value].flat().filter((goal): goal is string => typeof goal === 'string' && !!goal.trim()))
+    .find(goals => goals.length > 0) ?? st.defaultGoals;
   const settingsHeader: Record<LangCode, string> = {
     ko: '# 페르소나 설정',
     en: '# Persona Settings',
@@ -160,7 +167,7 @@ export function buildSystemInstructions(
     st.silenceStyle,
     ``,
     st.conversationGoal,
-    ...(mbtiPersona?.communication_patterns?.win_conditions || st.defaultGoals).map((w: string) => `- ${w}`),
+    ...conversationGoals.map(goal => `- ${goal}`),
     ``,
     st.actingGuide,
     ``,

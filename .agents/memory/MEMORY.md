@@ -53,3 +53,4 @@
 - [UI 현지화 점검](ui-localization-audit.md) — 한글 검색만으로는 영어 하드코딩 화면을 놓침; 모듈 수준 라벨은 getter, blockers 네임스페이스 분리.
 - [Evaluation criteria base language](evaluation-criteria-base-language.md) — base rows have no language; infer it from text and edit the original, never the translated view.
 - [Built-in culture localization](culture-builtin-localization.md) — display-only exact-match translation; never save the localized copy back.
+- [Runtime persona profile shapes](runtime-profile-shapes.md) — stored run profile may be raw MBTI-like or already resolved; resolvers must read both.

@@ -69,6 +69,9 @@ export function assertImportedSnapshotComplete(snapshot: Record<string, any>): v
   }
 }
 
+/** 작성된 목표가 하나도 없을 때의 자리표시 값. 참조 비교로 실제 목표와 구분한다. */
+export const UNSET_PERSONA_GOALS: readonly string[] = Object.freeze(['목표 달성']);
+
 export function buildRuntimePersonaProfile(
   scenarioPersona: Record<string, any>,
   liveMbtiPersona?: Record<string, any> | null,
@@ -88,7 +91,9 @@ export function buildRuntimePersonaProfile(
     department: scenarioPersona.department,
     personality: profile.communication_style ?? profile.communicationStyle ?? scenarioPersona.personality ?? scenarioPersona.stance ?? '균형 잡힌 의사소통',
     responseStyle: communicationPatterns.opening_style ?? scenarioPersona.responseStyle ?? scenarioPersona.entryLine ?? '상황에 맞는 방식으로 대화 시작',
-    goals: communicationPatterns.win_conditions ?? scenarioPersona.goals ?? [scenarioPersona.goal ?? '목표 달성'],
+    // profile.goals: 실행 시작 때 저장한 _runtimeProfile은 이미 해석된 goals만 갖는다.
+    goals: communicationPatterns.win_conditions ?? profile.goals ?? scenarioPersona.goals
+      ?? (scenarioPersona.goal ? [scenarioPersona.goal] : UNSET_PERSONA_GOALS),
     background: background.personal_values?.join?.(', ') ?? background.personalValues?.join?.(', ') ?? scenarioPersona.background ?? scenarioPersona.experience ?? '전문성',
     // The ledger's scenario snapshot is also the runtime source for live media.
     // Do not drop the saved selection when reducing a persona to its runtime profile.
