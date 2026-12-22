@@ -15,6 +15,7 @@ import {
   buildDifficultyGuidelines,
   buildMBTIContextGuides,
   normalizeProfileName,
+  buildPersonaSettingsLines,
 } from "../conversationContextBuilder";
 import { trackUsage, extractGeminiTokens, getModelPricingKey } from "../aiUsageTracker";
 import { storage } from "../../storage";
@@ -146,7 +147,7 @@ export class OptimizedGeminiProvider implements AIServiceInterface {
       const enrichTime = Date.now() - startTime;
       console.log(`⚡ Parallel processing completed in ${enrichTime}ms`);
       // Multi-turn mode: skipConversationHistory=true so history goes into contents array
-      const { system: systemInstruction, dynamic: dynamicContext } = this.buildCompactPrompt(scenarioObj, enrichedPersona, conversationHistory, messages, language, playerPosition, modeTransitionHint, userName, simulationStateBlock, allPersonas, activePersonaIndex, undefined, true);
+      const { system: systemInstruction, dynamic: dynamicContext } = this.buildCompactPrompt(scenarioObj, enrichedPersona, conversationHistory, messages, language, playerPosition, modeTransitionHint, userName, simulationStateBlock, allPersonas, activePersonaIndex, undefined, true, persona);
       
       // 건너뛰기 처리
       const prompt = userMessage ? userMessage : "이전 대화의 흐름을 자연스럽게 이어가세요.";
@@ -319,7 +320,7 @@ export class OptimizedGeminiProvider implements AIServiceInterface {
    *   system  — static content placed in config.systemInstruction (cached across turns)
    *   dynamic — per-turn context placed in the user message contents
    */
-  private buildCompactPrompt(scenario: RoleplayScenario, persona: ScenarioPersona, conversationHistory: string, messages: ConversationMessage[], language: SupportedLanguage = 'ko', playerPosition?: string, modeTransitionHint?: string, userName?: string, simulationStateBlock?: string, allPersonas?: any[], activePersonaIndex: number = 0, streamingMetaInstruction?: string, skipConversationHistory: boolean = false): { system: string; dynamic: string } {
+  private buildCompactPrompt(scenario: RoleplayScenario, persona: ScenarioPersona, conversationHistory: string, messages: ConversationMessage[], language: SupportedLanguage = 'ko', playerPosition?: string, modeTransitionHint?: string, userName?: string, simulationStateBlock?: string, allPersonas?: any[], activePersonaIndex: number = 0, streamingMetaInstruction?: string, skipConversationHistory: boolean = false, personaSettings: ScenarioPersona = persona): { system: string; dynamic: string } {
     const situation = scenario.context?.situation || '업무 상황';
     const objectives = scenario.objectives?.join(', ') || '문제 해결';
     const playerRole = scenario.context?.playerRole;
@@ -328,14 +329,16 @@ export class OptimizedGeminiProvider implements AIServiceInterface {
       ?? ((persona as any).mbti ? this.globalCache.getMBTIPersona((persona as any).mbti.toLowerCase()) : null);
     const languageInstruction = LANGUAGE_INSTRUCTIONS[language] || LANGUAGE_INSTRUCTIONS.ko;
     
-    // 통제 비교 실행만 입력값을 그대로 전달한다. 일반 대화 프롬프트는 바꾸지 않는다.
-    const controlled = scenario.includePersonaSettings === true;
+    // 캐릭터 설정은 MBTI로 보강하기 전의 호출 입력값을 쓴다 (OpenAI/OpenRouter와 동일).
+    const settingsLines = buildPersonaSettingsLines(personaSettings);
+    const personaSettingsGuide = settingsLines ? `
+**페르소나 설정**:
+${settingsLines}` : '';
 
     // 페르소나의 입장과 목표
     const stance = (persona as any).stance || '신중한 접근';
-    const goal = controlled
-      ? persona.goals.join(', ')
-      : (persona as any).goal || '최적의 결과 도출';
+    const settingsGoal = Array.isArray(personaSettings.goals) ? personaSettings.goals.join(', ') : '';
+    const goal = (persona as any).goal || settingsGoal || '최적의 결과 도출';
     
     // 시나리오별 페르소나 추가 정보
     const tradeoff = (persona as any).tradeoff || '';
@@ -343,15 +346,10 @@ export class OptimizedGeminiProvider implements AIServiceInterface {
     const department = (persona as any).department || '';
     
     // 성격 특성 준비
-    const personalityTraits = controlled
-      ? persona.personality
-      : mbtiData?.personality_traits
-        ? mbtiData.personality_traits.join(', ')
-        : '균형 잡힌 성격';
-    const personaSettingsGuide = controlled ? `
-**페르소나 설정**:
-- 응답 스타일: ${persona.responseStyle}
-- 배경: ${persona.background}` : '';
+    const settingsPersonality = typeof personaSettings.personality === 'string' ? personaSettings.personality : '';
+    const personalityTraits = mbtiData?.personality_traits
+      ? mbtiData.personality_traits.join(', ')
+      : settingsPersonality || '균형 잡힌 성격';
     
     // MBTI 컨텍스트 가이드 조립 (conversationContextBuilder에서 중앙 관리)
     const {
@@ -630,7 +628,8 @@ ${conversationHistory}
       scenarioObj, enrichedPersona, conversationHistory, messages,
       language, playerPosition, modeTransitionHint, userName,
       simulationStateBlock, allPersonas, activePersonaIndex, metaInstruction,
-      true // skipConversationHistory — history supplied via multi-turn contents
+      true, // skipConversationHistory — history supplied via multi-turn contents
+      persona
     );
 
     const prompt = userMessage || '이전 대화의 흐름을 자연스럽게 이어가세요.';

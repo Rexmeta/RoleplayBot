@@ -102,7 +102,6 @@ export async function runCultureExperiment(
             },
             personas: [Object.assign({}, persona, { culture: variant.culture })],
             personaSwitchMode: "none",
-            includePersonaSettings: true,
           };
           try {
             const stream = await deps.service!.generateStreamingResponse!(

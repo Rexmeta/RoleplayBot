@@ -352,3 +352,29 @@ export function parseJoinModeSpeakerSegments(content: string): SpeakerSegment[] 
   }
   return segments.length > 0 ? segments : null;
 }
+
+/**
+ * 대화 프롬프트에 넣는 캐릭터 설정. 제공자마다 반영 내용이 달라지지 않도록 공유한다.
+ * 값이 없거나 문자열이 아닌 항목(예: 사용자 페르소나의 객체형 personality — PersonaX 섹션이 담당)은 생략한다.
+ */
+export function buildPersonaSettingsLines(persona: {
+  personality?: unknown;
+  responseStyle?: unknown;
+  background?: unknown;
+  goals?: unknown;
+}): string {
+  const text = (value: unknown): string =>
+    Array.isArray(value)
+      ? value.filter(item => typeof item === 'string' && item.trim()).join(', ')
+      : typeof value === 'string' ? value.trim() : '';
+  return ([
+    ['성격', persona.personality],
+    ['응답 스타일', persona.responseStyle],
+    ['배경', persona.background],
+    ['목표', persona.goals],
+  ] as const)
+    .map(([label, value]) => [label, text(value)])
+    .filter(([, value]) => value)
+    .map(([label, value]) => `- ${label}: ${value}`)
+    .join('\n');
+}

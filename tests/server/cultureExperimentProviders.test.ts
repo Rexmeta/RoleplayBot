@@ -120,14 +120,6 @@ describe("culture experiment existing provider SDK payloads (mock SDK only)", ()
     expect(rule(streaming)).toContain("김학습(팀장)");
     expect(rule(streaming)).toBe(rule(normal));
   });
-  it("leaves the normal Gemini conversation prompt without the experiment-only settings", async () => {
-    await consume(new OptimizedGeminiProvider("test", "gemini-2.5-flash"), { enabled: false });
-    const prompt = sdk.gemini.mock.calls[0][0].config.systemInstruction;
-    for (const value of [persona.personality, persona.background, persona.responseStyle, "페르소나 설정"])
-      expect(prompt).not.toContain(value);
-    expect(prompt).toContain("당신의 목표: 최적의 결과 도출");
-    expect(prompt).toContain("**핵심 성격 특성**: 균형 잡힌 성격");
-  });
   it("strict creation refuses unimplemented providers rather than silently switching models", () => {
     expect(() => AIServiceFactory.createServiceWithPolicy({ provider: "claude", model: "claude-test" }, { strict: true })).toThrow("does not support");
     expect(() => AIServiceFactory.createServiceWithPolicy({ provider: "custom", model: "custom-test" }, { strict: true })).toThrow("does not support");

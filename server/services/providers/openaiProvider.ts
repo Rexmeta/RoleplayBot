@@ -14,6 +14,7 @@ import {
   buildHierarchySpeechGuide,
   buildDifficultyGuidelines,
   normalizeProfileName,
+  buildPersonaSettingsLines,
 } from "../conversationContextBuilder";
 
 export class OpenAIProvider implements AIServiceInterface {
@@ -116,10 +117,7 @@ export class OpenAIProvider implements AIServiceInterface {
         content: `당신은 ${persona.name}(${persona.role})입니다.${softClose ? `\n\n${softClose}` : ''}
 
 페르소나 설정:
-- 성격: ${persona.personality}
-- 응답 스타일: ${persona.responseStyle}
-- 배경: ${persona.background}
-- 목표: ${persona.goals.join(', ')}
+${buildPersonaSettingsLines(persona)}
 ${learner.sections}
 ${difficultyGuidelines}
 ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSection(scenarioObj)}${personaXPromptSection(scenarioObj)}
@@ -223,10 +221,7 @@ ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSec
     const systemContent = `당신은 ${persona.name}(${persona.role})입니다.${softClose ? `\n\n${softClose}` : ''}
 
 페르소나 설정:
-- 성격: ${persona.personality}
-- 응답 스타일: ${persona.responseStyle}
-- 배경: ${persona.background}
-- 목표: ${persona.goals.join(', ')}
+${buildPersonaSettingsLines(persona)}
 ${learner.sections}
 ${difficultyGuidelines}
 
