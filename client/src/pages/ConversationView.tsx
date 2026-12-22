@@ -46,7 +46,18 @@ export default function ConversationView() {
   });
 
   const { data: scenario, isLoading: scenarioLoading, isError: scenarioError } = useQuery<any>({
-    queryKey: ["/api/scenarios", conversation?.scenarioId],
+    queryKey: ["/api/scenarios", conversation?.scenarioId, conversation?.language ?? null],
+    // 대화 시작 때 고정된 언어의 페르소나 이미지로 표시한다.
+    queryFn: async () => {
+      const token = localStorage.getItem("authToken");
+      const lang = conversation?.language ? `?lang=${encodeURIComponent(conversation.language)}` : "";
+      const res = await fetch(`/api/scenarios/${encodeURIComponent(conversation.scenarioId)}${lang}`, {
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`scenario_${res.status}`);
+      return res.json();
+    },
     enabled: !!conversation?.scenarioId,
     staleTime: 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60,

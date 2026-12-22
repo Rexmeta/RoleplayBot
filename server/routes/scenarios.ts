@@ -210,9 +210,14 @@ export default function createScenariosRouter(isAuthenticated: any) {
       }
     }
 
-    const detailLanguage = isConversationLanguage(req.query.lang)
-      ? req.query.lang
-      : (user?.preferredLanguage || 'ko');
+    // 우선순위: 명시한 lang → 외부/게스트 대화 실행에 고정된 언어 → 사용자 프로필 언어
+    let detailLanguage: string = user?.preferredLanguage || 'ko';
+    const playRunId = (req as any).playBinding?.playRunId;
+    if (playRunId && !isConversationLanguage(req.query.lang)) {
+      const boundRun = await storage.getPersonaRun(playRunId).catch(() => undefined);
+      if (isConversationLanguage(boundRun?.language)) detailLanguage = boundRun.language;
+    }
+    if (isConversationLanguage(req.query.lang)) detailLanguage = req.query.lang;
     const detailOrgId = user?.organizationId || user?.assignedOrganizationId || null;
     const detailCompanyId = user?.companyId || user?.assignedCompanyId || null;
     const resolvedScenario = await resolveScenarioPersonasForRuntime(scenario, {
