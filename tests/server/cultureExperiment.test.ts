@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cultureExperimentRequestSchema, DEFAULT_EXPERIMENT_FIXED, CULTURE_EXPERIMENT_SITUATIONS, type ExperimentVariant } from "../../shared/cultureExperiment";
+import { cultureExperimentRequestSchema, DEFAULT_EXPERIMENT_FIXED, CULTURE_EXPERIMENT_SITUATIONS, cultureExperimentSituations, type ExperimentVariant } from "../../shared/cultureExperiment";
 import { newCultureValues, cultureSnapshotSchema } from "../../shared/cultureMap";
 import { runCultureExperiment } from "../../server/services/cultureMap/experiment";
 import { buildActorCultureLayer } from "../../server/services/cultureMap/prompt";
@@ -80,6 +80,28 @@ describe("controlled Culture Map experiment (mocked providers, NOT live validati
     expect(result.fixed.organization).toBe(original.fixed.organization);
     expect((result.variants[1].culture as any).intensity).toBe(70);
     expect(result.policy).toEqual(policy);
+  });
+  it.each(["en", "ja", "zh"] as const)("sends %s situations, messages and language, and records the run language", async language => {
+    const generateStreamingResponse = vi.fn(async (..._args: any[]) => (async function* () {})());
+    const input = { ...requestInput("provider"), language };
+    const result = await runCultureExperiment(input, variants(), { policy, service: { generateStreamingResponse }, estimateCost });
+    expect(result.language).toBe(language);
+    const situations = cultureExperimentSituations(language);
+    for (const [index, args] of generateStreamingResponse.mock.calls.entries()) {
+      const situation = situations[Math.floor(index / 4)];
+      expect(args[0].context.situation).toBe(situation.situation);
+      expect(args[3]).toContain(situation.userMessage);
+      expect(args[4]).toBe(language);
+      // Fixed inputs here are the Korean defaults; everything the server adds must not be Korean.
+      expect(JSON.stringify([args[0].context.situation, args[2].responseStyle, args[2].goals, args[3], args[5]])).not.toMatch(/[가-힣]/);
+    }
+    expect(result.cases[0].error).not.toMatch(/[가-힣]/);
+    const mock = await runCultureExperiment({ ...requestInput(), language }, variants(), { policy, estimateCost });
+    expect(mock.cases[0].content).not.toMatch(/[가-힣]/);
+  });
+  it("defaults to Korean and rejects unsupported run languages", () => {
+    expect(requestInput().language).toBe("ko");
+    expect(cultureExperimentRequestSchema.safeParse({ ...requestInput(), language: "fr" }).success).toBe(false);
   });
   it("requires explicit consent and validates all snapshots before the first provider call", async () => {
     const generateStreamingResponse = vi.fn();

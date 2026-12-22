@@ -1,9 +1,10 @@
 import {
-  cultureExperimentAutofillSchema, CULTURE_EXPERIMENT_SITUATIONS,
+  cultureExperimentAutofillSchema, cultureExperimentSituations,
   type CultureExperimentAutofill,
 } from "../../../shared/cultureExperiment";
+import type { ConversationLanguage } from "../../../shared/conversationLanguage";
 import type { CultureProfile } from "../../../shared/cultureMap";
-import type { AIServiceInterface } from "../aiService";
+import { LANGUAGE_INSTRUCTIONS, type AIServiceInterface } from "../aiService";
 import { CultureError } from "./service";
 
 export function validateAutofillProfiles(value: unknown, profiles: CultureProfile[]): CultureExperimentAutofill {
@@ -20,10 +21,13 @@ export async function generateExperimentAutofill(
   profiles: CultureProfile[],
   service: Pick<AIServiceInterface, "generateText">,
   signal: AbortSignal,
+  language: ConversationLanguage,
 ) {
   const candidates = profiles.map(({ id, version, name, country, dimensions }) => ({ id, version, name, country, dimensions }));
-  const prompt = `문화 행동 비교용 업무 맥락을 한국어로 작성하세요. JSON 객체 하나만 반환하세요. 코드 펜스나 설명 금지.
-고정 업무 상황(변경 불가): ${JSON.stringify(CULTURE_EXPERIMENT_SITUATIONS)}
+  const languageName = { ko: "한국어", en: "영어(English)", ja: "일본어(日本語)", zh: "중국어 간체(简体中文)" }[language];
+  const prompt = `문화 행동 비교용 업무 맥락을 ${languageName}로 작성하세요. JSON 객체 하나만 반환하세요. 코드 펜스나 설명 금지.
+fixed의 모든 문자열 값(이름 포함)은 후보 데이터의 언어와 관계없이 ${languageName}로만 작성하세요. ${LANGUAGE_INSTRUCTIONS[language]}
+고정 업무 상황(변경 불가): ${JSON.stringify(cultureExperimentSituations(language))}
 다섯 고정 입력은 네 상황 모두에 어울리는 일관된 팀 업무 맥락이어야 합니다.
 Actor는 프로젝트 실무 담당자, 학습자는 그 상급 책임자로 설정하세요. 이름은 가상 인물로 작성하세요.
 성격은 개인의 비문화적 특성만 기술하세요. 국적·국가 고정관념·문화 차원의 행동 경향을 성격에 섞지 마세요.

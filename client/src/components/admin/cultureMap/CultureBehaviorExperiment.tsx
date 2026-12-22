@@ -12,19 +12,22 @@ import {
   CULTURE_BEHAVIOR_CHECKS,
   CULTURE_EXPERIMENT_NOTICE,
   CULTURE_EXPERIMENT_SITUATIONS,
+  cultureExperimentSituations,
+  type CultureExperimentSituation,
   DEFAULT_EXPERIMENT_FIXED,
   cultureExperimentAutofillSchema,
   type CultureExperimentRequest,
   type CultureExperimentResult,
   type ExperimentVariant,
 } from "@shared/cultureExperiment";
+import { isConversationLanguage, type ConversationLanguage } from "@shared/conversationLanguage";
 import type { CultureProfile } from "@shared/cultureMap";
 import { usesKoreanCultureDisplay } from "@shared/cultureMapLocalization";
 import { useLocalizedCulture } from "./useLocalizedCulture";
 
 type ExperimentConfig = {
   policy: { provider: string; model: string };
-  situations: typeof CULTURE_EXPERIMENT_SITUATIONS;
+  situations: CultureExperimentSituation[];
   notice: string;
   maxCalls: number;
 };
@@ -59,6 +62,7 @@ export function CultureBehaviorExperiment() {
   const isAdmin = user?.role === "admin";
   const localize = useLocalizedCulture();
   const korean = usesKoreanCultureDisplay(i18n.language);
+  const languageName = (code: ConversationLanguage) => new Intl.DisplayNames([i18n.language], { type: "language" }).of(code);
   const variantLabel = (variant: ExperimentVariant) => {
     if (variant.culture.enabled === false) return t("admin.contentManagement.cultureExperiment.cultureOff");
     if (!("snapshotVersion" in variant.culture)) return variant.label;
@@ -67,16 +71,18 @@ export function CultureBehaviorExperiment() {
     const { name } = localize({ ...variant.culture, translations: profile?.translations });
     return t("admin.contentManagement.cultureExperiment.variantLabel", { name, intensity });
   };
-  // Fixed situations are sent to the model in Korean; other UI languages see a translation.
-  const situationText = (item: ExperimentConfig["situations"][number], field: "title" | "situation" | "userMessage") =>
-    korean ? item[field] : t(`admin.contentManagement.cultureExperiment.situations.${item.id}.${field}`, { defaultValue: item[field] });
-  const [fixed, setFixed] = useState(() => korean ? { ...DEFAULT_EXPERIMENT_FIXED } : {
+  // The selected screen language is the run language for the next run or autofill.
+  const baseLanguage = i18n.language.split("-")[0];
+  const language: ConversationLanguage = isConversationLanguage(baseLanguage) ? baseLanguage : "ko";
+  const defaultFixed = () => korean ? { ...DEFAULT_EXPERIMENT_FIXED } : {
     name: t("admin.contentManagement.cultureExperiment.defaults.name"),
     personality: t("admin.contentManagement.cultureExperiment.defaults.personality"),
     organization: t("admin.contentManagement.cultureExperiment.defaults.organization"),
     role: t("admin.contentManagement.cultureExperiment.defaults.role"),
     playerRole: t("admin.contentManagement.cultureExperiment.defaults.playerRole"),
-  });
+  };
+  const [fixed, setFixed] = useState(defaultFixed);
+  const untouchedDefaults = useRef(fixed);
   const [variants, setVariants] = useState<VariantDraft[]>([{ profileId: "", intensity: 50 }]);
   const [repetitions, setRepetitions] = useState(1);
   const [confirmPaidRun, setConfirmPaidRun] = useState(false);
@@ -100,6 +106,17 @@ export function CultureBehaviorExperiment() {
       setGenerating(false);
     }
   }, [isAdmin]);
+
+  useEffect(() => {
+    // Untouched defaults follow the run language; anything typed or autofilled is kept.
+    const previous = untouchedDefaults.current;
+    const next = defaultFixed();
+    untouchedDefaults.current = next;
+    setFixed(current => (Object.keys(previous) as (keyof typeof previous)[])
+      .every(key => current[key] === previous[key]) ? next : current);
+    // A suggestion requested in the old language must not be applied.
+    if (generation.current) cancelAutofill();
+  }, [language]);
 
   const profilesQuery = useQuery<CultureProfile[]>({
     queryKey: profileKey,
@@ -168,7 +185,7 @@ export function CultureBehaviorExperiment() {
     setAutofillNotice("");
     const timer = window.setTimeout(() => controller.abort(), 50000);
     try {
-      const response = await apiRequest("POST", "/api/simulation/culture-experiment/autofill", {}, { signal: controller.signal });
+      const response = await apiRequest("POST", "/api/simulation/culture-experiment/autofill", { language }, { signal: controller.signal });
       const parsed = cultureExperimentAutofillSchema.safeParse(await response.json());
        if (!parsed.success) throw new Error(t("admin.contentManagement.cultureExperiment.invalidAiResponse"));
       // Fetch current candidates rather than silently binding a stale cached version.
@@ -196,11 +213,13 @@ export function CultureBehaviorExperiment() {
     setGenerating(false);
      setAutofillNotice(t("admin.contentManagement.cultureExperiment.cancelledAutofill"));
   };
+  const localizedSituations = cultureExperimentSituations(language);
   const submit = (mode: "mock" | "provider") => {
     if (!canRun || runController.current || generation.current) return;
     if (mode === "provider" && !confirmPaidRun) return;
     const request: CultureExperimentRequest = {
       mode,
+      language,
       confirmPaidRun: mode === "provider" && confirmPaidRun,
       fixed: { ...fixed },
       variants: variants.map((variant, index) => ({
@@ -213,7 +232,7 @@ export function CultureBehaviorExperiment() {
       repetitions,
     };
     setRunError("");
-    runMutation.mutate({ request, situations: config!.situations });
+    runMutation.mutate({ request, situations: localizedSituations });
   };
   const updateObservation = (key: string, patch: Partial<Observation>) => {
     setObservations((current) => ({
@@ -240,7 +259,7 @@ export function CultureBehaviorExperiment() {
 
   const currentResultIsPrevious = !!savedRun && !!runError;
   const result = savedRun?.result;
-  const situations = result && savedRun ? savedRun.situations : config?.situations ?? CULTURE_EXPERIMENT_SITUATIONS;
+  const situations = result && savedRun ? savedRun.situations : localizedSituations;
   const groupedCases = result ? situations.map((situation) => ({
     situation,
     repetitions: Array.from({ length: result.repetitions }, (_, index) => ({
@@ -347,11 +366,11 @@ export function CultureBehaviorExperiment() {
 
           <section className="rounded-md border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="experiment-situations-heading">
             <h3 id="experiment-situations-heading" className="font-semibold text-slate-900">{t("admin.contentManagement.cultureExperiment.fixedSituations")}</h3>
-            <p className="mb-3 mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.sameLearnerUtterance")}{!korean && <> {t("admin.contentManagement.cultureExperiment.sentInKorean")}</>}</p>
+            <p className="mb-3 mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.sameLearnerUtterance")}</p>
             <ol className="space-y-2">
-              {situations.map((item, index) => <li key={item.id} className="grid gap-1 rounded-md bg-slate-50 p-3 sm:grid-cols-[30px_minmax(0,1fr)]">
+              {localizedSituations.map((item, index) => <li key={item.id} className="grid gap-1 rounded-md bg-slate-50 p-3 sm:grid-cols-[30px_minmax(0,1fr)]">
                 <span className="font-mono text-xs text-teal-800">0{index + 1}</span>
-                <div><h4 className="text-sm font-semibold text-slate-800">{situationText(item, "title")}</h4><p className="mt-1 text-sm text-slate-600">{situationText(item, "situation")}</p><p className="mt-2 border-l-2 border-teal-300 pl-2 text-sm text-slate-700">“{situationText(item, "userMessage")}”</p></div>
+                <div><h4 className="text-sm font-semibold text-slate-800">{item.title}</h4><p className="mt-1 text-sm text-slate-600">{item.situation}</p><p className="mt-2 border-l-2 border-teal-300 pl-2 text-sm text-slate-700">“{item.userMessage}”</p></div>
               </li>)}
             </ol>
           </section>
@@ -362,7 +381,8 @@ export function CultureBehaviorExperiment() {
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("admin.contentManagement.cultureExperiment.preflight")}</p>
             <div className="mt-3 space-y-2 text-sm">
               <div className="flex justify-between gap-3"><span className="text-slate-600">{t("admin.contentManagement.cultureExperiment.policyModel")}</span><strong className="text-right text-slate-800">{config ? `${config.policy.provider} / ${config.policy.model}` : t("admin.contentManagement.cultureExperiment.modelRequired")}</strong></div>
-              <div className="flex justify-between gap-3"><span className="text-slate-600">{t("admin.contentManagement.cultureExperiment.comparisonCases")}</span><strong className="font-mono text-slate-800">{(variants.length + 1) * situations.length * repetitions}</strong></div>
+              <div className="flex justify-between gap-3"><span className="text-slate-600">{t("admin.contentManagement.cultureExperiment.comparisonCases")}</span><strong className="font-mono text-slate-800">{(variants.length + 1) * localizedSituations.length * repetitions}</strong></div>
+              <div className="flex justify-between gap-3"><span className="text-slate-600">{t("admin.contentManagement.cultureExperiment.runLanguage")}</span><strong className="text-right text-slate-800" data-testid="experiment-run-language">{languageName(language)}</strong></div>
               {config && <p className="border-t border-slate-100 pt-2 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.maxCases", { count: config.maxCalls })}</p>}
             </div>
             <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
@@ -397,7 +417,7 @@ export function CultureBehaviorExperiment() {
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${result.mode === "provider" ? "bg-amber-100 text-amber-900" : "bg-teal-100 text-teal-900"}`} data-testid="experiment-result-mode">{result.mode === "provider" ? t("admin.contentManagement.cultureExperiment.providerActual") : t("admin.contentManagement.cultureExperiment.mockResult")}</span>
               {currentResultIsPrevious && <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">{t("admin.contentManagement.cultureExperiment.previousRun")}</span>}
             </div>
-            <p className="mt-1 text-sm text-slate-600">{t("admin.contentManagement.cultureExperiment.runId", { id: result.id })} · {new Date(result.startedAt).toLocaleString(i18n.language)} · {result.policy.provider} / {result.policy.model}</p>
+            <p className="mt-1 text-sm text-slate-600">{t("admin.contentManagement.cultureExperiment.runId", { id: result.id })} · {new Date(result.startedAt).toLocaleString(i18n.language)} · {result.policy.provider} / {result.policy.model} · <span data-testid="experiment-result-language">{t("admin.contentManagement.cultureExperiment.runLanguage")}: {languageName(result.language)}</span></p>
           </div>
           <Button type="button" variant="outline" className="gap-2" data-testid="experiment-download-json" onClick={downloadResult}><Download className="h-4 w-4" />{t("admin.contentManagement.cultureExperiment.downloadJson")}</Button>
         </header>
@@ -419,7 +439,7 @@ export function CultureBehaviorExperiment() {
 
         <div className="space-y-4">
           {groupedCases.map(({ situation, repetitions: repetitionGroups }) => <article key={situation.id} className="overflow-hidden rounded-md border border-slate-200 bg-white">
-            <header className="border-b border-slate-200 bg-slate-50 px-4 py-3"><h3 className="font-semibold text-slate-900">{situationText(situation, "title")}</h3><p className="mt-1 text-sm text-slate-600">{situationText(situation, "situation")}</p><p className="mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.learnerUtterance", { text: situationText(situation, "userMessage") })}</p></header>
+            <header className="border-b border-slate-200 bg-slate-50 px-4 py-3"><h3 className="font-semibold text-slate-900">{situation.title}</h3><p className="mt-1 text-sm text-slate-600">{situation.situation}</p><p className="mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.learnerUtterance", { text: situation.userMessage })}</p></header>
             <div className="space-y-4 p-4">
               {repetitionGroups.map(({ repetition, cases }) => <section key={repetition} className="space-y-3" aria-label={t("admin.contentManagement.cultureExperiment.repetitionLabel", { count: repetition })}>
                 <h4 className="border-l-2 border-teal-600 pl-2 text-sm font-semibold text-slate-800">{t("admin.contentManagement.cultureExperiment.repetitionLabel", { count: repetition })}</h4>

@@ -14,6 +14,7 @@ const { apiRequest, authState } = vi.hoisted(() => ({
 vi.mock("@/lib/queryClient", () => ({ apiRequest }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => authState }));
 
+import i18n from "@/lib/i18n";
 import { CultureBehaviorExperiment } from "@/components/admin/cultureMap/CultureBehaviorExperiment";
 
 const profile: CultureProfile = {
@@ -49,6 +50,7 @@ const result = (mode: "mock" | "provider" = "mock"): CultureExperimentResult => 
   startedAt: "2025-01-01T00:00:00.000Z",
   finishedAt: "2025-01-01T00:00:02.000Z",
   mode,
+  language: "ko",
   fixed: {
     name: "업무 담당자",
     personality: "책임감 있고 신중하다.",
@@ -223,6 +225,28 @@ describe("Culture behavior experiment", () => {
     fireEvent.click(screen.getByText("이 실행의 고정 입력과 출처 보기"));
     expect(screen.getByText(/"name": "업무 담당자"/)).toBeTruthy();
     expect(screen.queryByText(/"name": "화면에서 바꾼 이름"/)).toBeNull();
+  });
+
+  it("uses the selected English language for situations, autofill and the run, keeping consent required", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      const previous = apiRequest.getMockImplementation()!;
+      apiRequest.mockImplementation((method, url, body, options) => url.endsWith("/autofill")
+        ? Promise.reject(new Error("stop")) : method === "POST" ? response({ ...result(), language: "en" }) : previous(method, url, body, options));
+      renderWithQuery();
+      await screen.findByRole("option", { name: /v3/ });
+      expect(screen.getByText(/It will be hard to meet the Friday deadline/)).toBeTruthy();
+      expect((screen.getByTestId("experiment-run-provider") as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(screen.getByTestId("experiment-autofill"));
+      await screen.findByTestId("experiment-autofill-error");
+      expect(apiRequest).toHaveBeenCalledWith("POST", "/api/simulation/culture-experiment/autofill", { language: "en" }, expect.anything());
+      fireEvent.change(screen.getByTestId("experiment-profile-0"), { target: { value: profile.id } });
+      fireEvent.click(screen.getByTestId("experiment-run-mock"));
+      expect((await screen.findByTestId("experiment-result-language")).textContent).toContain("English");
+      expect(apiRequest).toHaveBeenCalledWith("POST", "/api/simulation/culture-experiment", expect.objectContaining({
+        language: "en", confirmPaidRun: false, fixed: expect.objectContaining({ name: "Team member" }),
+      }), expect.anything());
+    } finally { await i18n.changeLanguage("ko"); }
   });
 
   const suggestion = () => ({

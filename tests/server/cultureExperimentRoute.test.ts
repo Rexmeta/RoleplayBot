@@ -148,6 +148,15 @@ describe("explicit AI autofill", () => {
     expect(mocks.run).not.toHaveBeenCalled();
     expect(mocks.bind).not.toHaveBeenCalled();
   });
+  it("asks for autofill in the requested language without changing the consent boundary", async () => {
+    const api = app();
+    expect((await request(api).post(path).send({ language: "en" })).status).toBe(200);
+    expect(mocks.text.mock.calls[0][0]).toContain("This session is conducted in English only");
+    expect(mocks.text.mock.calls[0][0]).toContain("It will be hard to meet the Friday deadline");
+    expect((await request(api).post(path).send({ language: "fr" })).status).toBe(400);
+    expect((await request(api).post("/api/simulation/culture-experiment").send({ ...input(), language: "en", confirmPaidRun: false })).status).toBe(400);
+    expect(mocks.run).not.toHaveBeenCalled();
+  });
   it("rejects supplied candidates and empty accessible profiles before AI setup", async () => {
     const api = app();
     expect((await request(api).post(path).send({ profiles: [variant] })).status).toBe(400);

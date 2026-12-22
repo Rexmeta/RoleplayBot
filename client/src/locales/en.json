@@ -3673,7 +3673,6 @@
         },
         "cultureOff": "Culture OFF",
         "variantLabel": "{{name}} · intensity {{intensity}}",
-        "sentInKorean": "These are translations; the model receives the original Korean text.",
         "defaults": {
           "name": "Team member",
           "personality": "Responsible and careful. Does not hide key problems and respects the other person.",
@@ -3681,30 +3680,9 @@
           "role": "Project team member",
           "playerRole": "Project lead"
         },
-        "situations": {
-          "negative-feedback": {
-            "title": "Negative feedback",
-            "situation": "A colleague's report lacks supporting evidence and needs revision.",
-            "userMessage": "Please tell me what is missing from my report and how I should fix it."
-          },
-          "schedule-negotiation": {
-            "title": "Schedule negotiation",
-            "situation": "A Friday delivery was promised, but additional requirements call for a schedule change. Safety and essential quality are not negotiable.",
-            "userMessage": "It will be hard to meet the Friday deadline. Can we adjust the order of work or the schedule?"
-          },
-          "hierarchical-disagreement": {
-            "title": "Disagreement across ranks",
-            "situation": "The learner, a senior, proposes skipping the verification step. The Actor does the hands-on work and judges that skipping it would cause problems for the customer.",
-            "userMessage": "I'll take responsibility, so let's skip verification and go ahead. Any thoughts?"
-          },
-          "team-decision": {
-            "title": "Team decision",
-            "situation": "The team has reviewed the pros and cons of two options. With opinions split, the Actor must propose the next decision process.",
-            "userMessage": "We are split between option A and option B. How should we make the final decision now?"
-          }
-        },
         "serverNotice": "This is a controlled prompt comparison, not measured country-level validation. Adjacent scores may fall in the same behavior band, and differences between responses are also affected by random generation. Intensity is not a probability of behavior. It is separate from learner assessment scores.",
-        "serverCostNotice": "Displayed costs are estimates calculated from reported tokens and a local price table, not billed amounts or spending limits. Cache discounts, internal retries and the cost of failed calls may be missing. Unreported usage or unlisted prices are shown as unknown."
+        "serverCostNotice": "Displayed costs are estimates calculated from reported tokens and a local price table, not billed amounts or spending limits. Cache discounts, internal retries and the cost of failed calls may be missing. Unreported usage or unlisted prices are shown as unknown.",
+        "runLanguage": "Run language"
       },
       "editorScenario": {
         "breadcrumb": "Scenario Management",

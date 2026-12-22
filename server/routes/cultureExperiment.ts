@@ -17,7 +17,8 @@ export default function createCultureExperimentRouter(isAuthenticated: any) {
     res.json({ policy: { provider, model }, situations: CULTURE_EXPERIMENT_SITUATIONS, notice: CULTURE_EXPERIMENT_NOTICE, maxCalls: 32 });
   }));
   router.post("/culture-experiment/autofill", asyncHandler(async (req: any, res) => {
-    if (!cultureExperimentAutofillRequestSchema.safeParse(req.body).success)
+    const request = cultureExperimentAutofillRequestSchema.safeParse(req.body);
+    if (!request.success)
       return res.status(400).json({ error: "자동 채움 요청을 확인해 주세요." });
     try {
       const result = await withCultureExperimentLease(req.user.id, async (signal, assertActive) => {
@@ -28,7 +29,7 @@ export default function createCultureExperimentRouter(isAuthenticated: any) {
         signal.throwIfAborted();
         const service = AIServiceFactory.createServiceWithPolicy(policy, { strict: true });
         await assertActive();
-        const suggestion = await generateExperimentAutofill(profiles, service, signal);
+        const suggestion = await generateExperimentAutofill(profiles, service, signal, request.data.language);
         signal.throwIfAborted();
         // Recheck access and versions after the provider call; no snapshot or DB writes.
         return validateAutofillProfiles(suggestion, await listCultureProfiles(req.user));

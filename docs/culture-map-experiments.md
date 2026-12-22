@@ -38,9 +38,15 @@ but cannot see or invoke this experiment.
   before any paid call; inaccessible/deleted or nonexistent versions fail first.
 - Fixed situations: negative feedback, schedule negotiation, disagreement with a
   superior, and team decision-making. Each case is a fresh one-turn response with
-  the same empty history, Korean language, fixed task/safety goal, identity,
+  the same empty history, run language, fixed task/safety goal, identity,
   organization and role inputs. The situation and learner message do not vary
   across cultural conditions.
+- The run language is the screen language (ko/en/ja/zh) at the time of the request.
+  Fixed situations, learner messages, the experiment's own prompt text, mock and
+  failure messages, and AI autofill use it; the result records it as `language`.
+  Requests without `language` default to `ko`. Inputs typed by the admin are sent
+  as written and are not translated. The shared provider prompt scaffolding is the
+  same as in normal chat.
 - Only bound Actor culture differs across conditions. Original Persona CRUD,
   scenario authoring, learner runs, simulation state, feedback/report generation
   and scoring are not written or invoked.
