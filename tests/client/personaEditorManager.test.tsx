@@ -159,7 +159,7 @@ it('keeps persona cards compact and shows full details in the details dialog', a
   expect(screen.getByText('차분하고 명확한 어조')).toBeTruthy();
 });
 
-it('shows English template portraits on persona cards when available', () => {
+it('keeps default portraits on cards until an image language is chosen', () => {
   controls.personaImages = {
     base: 'personas/persona-review/male/neutral.webp',
     male: { expressions: { 중립: 'personas/persona-review/male/neutral.webp' } },
@@ -172,11 +172,9 @@ it('shows English template portraits on persona cards when available', () => {
     },
   };
   render(<PersonaManager />);
-
   expect((screen.getByAltText('persona-review male') as HTMLImageElement).getAttribute('src'))
-    .toContain(encodeURIComponent('personas/persona-review/versions/en/male/neutral.webp'));
-  expect((screen.getByAltText('persona-review female') as HTMLImageElement).getAttribute('src'))
-    .toContain(encodeURIComponent('personas/persona-review/versions/en/female/neutral.webp'));
+    .toContain(encodeURIComponent('personas/persona-review/male/neutral.webp'));
+  expect(screen.getByLabelText('카드 이미지 언어')).toBeTruthy();
 });
 
 it('keeps the default persona portraits visible when there is no English set', () => {

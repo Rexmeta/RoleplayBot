@@ -525,6 +525,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
   const [mbtiFilter, setMbtiFilter] = useState('all');
   const [avatarModeFilter, setAvatarModeFilter] = useState('all');
   const [personaUsageFilter, setPersonaUsageFilter] = useState('all');
+  // 카드에 표시할 언어·지역 이미지 세트 (학습자 화면의 언어별 이미지 전환 결과를 미리 확인)
+  const [previewImageTemplate, setPreviewImageTemplate] = useState('default');
 
   const { data: videoAvatarAccess } = useQuery<{ operatorEnabled: boolean }>({
     queryKey: ['/api/settings/video-avatar-access'],
@@ -2239,6 +2241,18 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             ],
           },
           {
+            id: 'image-template',
+            label: '카드 이미지 언어',
+            value: previewImageTemplate,
+            defaultValue: 'default',
+            onChange: setPreviewImageTemplate,
+            widthClassName: 'w-[165px]',
+            options: [
+              { value: 'default', label: '기본 (한국어) 이미지' },
+              ...BUILTIN_PERSONA_IMAGE_TEMPLATES.filter((tpl) => tpl.key !== 'ko').map((tpl) => ({ value: tpl.key, label: `${tpl.labelKo} 이미지` })),
+            ],
+          },
+          {
             id: 'usage',
             label: '활용 상태',
             value: personaUsageFilter,
@@ -2260,9 +2274,10 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         {filteredPersonas.map((persona: MBTIPersona) => {
           const scenarioUsage = getPersonaUsageInScenarios(persona.id);
 
-          const maleNeutralKey = extractGenderExpressionsEn(persona.images?.variants?.en, 'male').base
+          const previewVariant = previewImageTemplate === 'default' ? null : persona.images?.variants?.[previewImageTemplate];
+          const maleNeutralKey = (previewVariant && extractGenderExpressionsEn(previewVariant, 'male').base)
             || extractGenderExpressionsEn(persona.images, 'male').base;
-          const femaleNeutralKey = extractGenderExpressionsEn(persona.images?.variants?.en, 'female').base
+          const femaleNeutralKey = (previewVariant && extractGenderExpressionsEn(previewVariant, 'female').base)
             || extractGenderExpressionsEn(persona.images, 'female').base;
           const maleNeutralUrl = maleNeutralKey ? toMediaUrl(maleNeutralKey) : null;
           const femaleNeutralUrl = femaleNeutralKey ? toMediaUrl(femaleNeutralKey) : null;
