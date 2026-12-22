@@ -74,4 +74,25 @@ describe("persona image runtime company inheritance", () => {
   it("accepts company-scoped custom images as derived persona portraits", () => {
     expect(isConventionPersonaPortrait("personas/estj/company/company-1/male/neutral.webp")).toBe(true);
   });
+
+  it("keeps the Korean default set for Korean users even when an English set exists", async () => {
+    state.storage.getCompanyPersonaImageSettings.mockResolvedValue(undefined);
+    state.storage.getOrganizationPersonaImageSettings.mockResolvedValue({
+      defaultTemplateKey: null,
+      languageTemplateMap: { en: "en", ko: "ko" },
+      personaOverrides: {},
+    });
+
+    const ko = await resolvePersonaForRuntime(
+      { mbti: "ESTJ", gender: "male", image: "personas/estj/male/neutral.webp" },
+      { organizationId: "org-1", language: "ko" },
+    );
+    const en = await resolvePersonaForRuntime(
+      { mbti: "ESTJ", gender: "male", image: "personas/estj/male/neutral.webp" },
+      { organizationId: "org-1", language: "en" },
+    );
+
+    expect(ko.image).toBe("personas/estj/male/neutral.webp");
+    expect(en.image).toBe("personas/estj/templates/en/male/neutral.webp");
+  });
 });
