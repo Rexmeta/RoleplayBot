@@ -820,7 +820,9 @@
           "pressure": "Maximum pressure and emotional tension.",
           "feedback": "Immediate strong feedback on mistakes and contradictions. Retry demands are delivered with pressure."
         }
-      }
+      },
+      "contentLanguage": "Guideline language",
+      "loadFailed": "Failed to load difficulty settings."
     },
     "aiUsage": "AI Usage",
     "translations": "Translation Management",
@@ -1640,6 +1642,14 @@
           "positiveIndicatorsPlaceholder": "Specific phrasing, empathy...",
           "negativeIndicatorsLabel": "Negative indicators (comma-separated, optional)",
           "negativeIndicatorsPlaceholder": "Logical leaps, dismissing the other party..."
+        },
+        "dryRunSample": {
+          "userPrefix": "User",
+          "user1": "Hello. I would like to report on the progress of this project.",
+          "ai1": "Sure, go ahead.",
+          "user2": "To start with the conclusion, we are two weeks behind schedule. The main cause was an external API integration issue, which is now resolved and work is on track.",
+          "ai2": "Are there any other reasons for the delay?",
+          "user3": "Yes. Besides the API issue, one team member was on sick leave, which affected the schedule. We aim to reach 80% of the original plan in two weeks."
         }
       },
       "persona": {

@@ -842,7 +842,9 @@
           "pressure": "최고 수준의 압박과 감정적 긴장.",
           "feedback": "실수·모순에 대해 즉각적으로 강하게 피드백. 재시도 요구도 압박감 있게 전달."
         }
-      }
+      },
+      "contentLanguage": "지침 언어",
+      "loadFailed": "난이도 설정을 불러오지 못했습니다."
     },
     "aiUsage": "AI 사용량",
     "translations": "번역 관리",
@@ -1662,6 +1664,14 @@
           "positiveIndicatorsPlaceholder": "구체적 발화, 공감 표현...",
           "negativeIndicatorsLabel": "부정 지표 (쉼표 구분, 선택)",
           "negativeIndicatorsPlaceholder": "논리 비약, 상대 무시..."
+        },
+        "dryRunSample": {
+          "userPrefix": "사용자",
+          "user1": "안녕하세요. 이번 프로젝트 진행 상황을 보고드리려고 합니다.",
+          "ai1": "네, 말씀해 보세요.",
+          "user2": "결론부터 말씀드리면 일정이 2주 지연되었습니다. 주요 원인은 외부 API 연동 이슈였고, 현재 해결 완료하여 정상 진행 중입니다.",
+          "ai2": "지연된 이유가 더 있나요?",
+          "user3": "네, API 이슈 외에도 인원 1명이 병가를 내어 일정에 영향을 주었습니다. 2주 뒤 원래 일정 대비 80% 완료를 목표로 하고 있습니다."
         }
       },
       "persona": {

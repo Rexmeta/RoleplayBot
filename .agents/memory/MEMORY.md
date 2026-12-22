@@ -51,3 +51,4 @@
 - [Agent authoring boundaries](agent-authoring-boundaries.md) — 에이전트 키 쓰기 권한은 초안만, 소유 운영자 범위 안, 공개·승인은 사람이 한다.
 - [Agent play link & game context](agent-play-link-design.md) — 페이지 GET은 링크 미소비, redeem이 원자적 소비; 마운트 순서와 _gameContext 예약 키 주의.
 - [UI 현지화 점검](ui-localization-audit.md) — 한글 검색만으로는 영어 하드코딩 화면을 놓침; 모듈 수준 라벨은 getter, blockers 네임스페이스 분리.
+- [Evaluation criteria base language](evaluation-criteria-base-language.md) — base rows have no language; infer it from text and edit the original, never the translated view.

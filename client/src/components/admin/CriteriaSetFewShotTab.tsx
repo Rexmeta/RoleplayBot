@@ -495,7 +495,7 @@ export function CriteriaSetFewShotTab({
   criteriaSetId: string;
   dimensions: EvaluationDimension[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -550,7 +550,7 @@ export function CriteriaSetFewShotTab({
   async function handleInfer() {
     setIsInferring(true);
     try {
-      const res = await apiRequest("POST", `/api/admin/evaluation-criteria/${criteriaSetId}/infer-dimension-criteria`, {});
+      const res = await apiRequest("POST", `/api/admin/evaluation-criteria/${criteriaSetId}/infer-dimension-criteria`, { language: i18n.resolvedLanguage || i18n.language });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: res.statusText }));
         throw new Error(err.message || res.statusText);

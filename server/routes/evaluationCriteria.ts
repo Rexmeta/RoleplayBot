@@ -3,16 +3,27 @@ import { storage } from "../storage";
 import { isOperatorOrAdmin, isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { validateEvaluationCriteriaSet, validateEvaluationDimension, calculateRubricQualityScore } from "../services/evaluationEngine";
-import { RUBRIC_TEMPLATES } from "../data/rubricTemplates";
+import { getRubricTemplates } from "../data/localizedRubricTemplates";
+import { detectContentLocale, mergeTranslatedRubric, toContentLocale, type ContentLocale } from "../../shared/contentLocale";
+import { DEFAULT_EVALUATION_DIMENSIONS, RUBRIC_LEVEL_LABELS } from "../../shared/defaultEvaluationDimensions";
+import {
+  DIFFICULTY_CATEGORY, difficultySettingKey, getDefaultDifficultySettings, invalidateDifficultyCache,
+  refreshDifficultySettings, resolveDifficultySettings,
+} from "../services/conversationDifficultyPolicy";
 import { generateFeedback, getAIServiceForFeature, getModelForFeature } from "../services/aiServiceFactory";
 import { trackUsage } from "../services/aiUsageTracker";
 import { checkTokenQuota } from "../middleware/tokenQuotaMiddleware";
 
-const CREATION_PLACEHOLDER_DIMENSIONS = [
-  { key: 'clarityLogic', name: '명확성 & 논리성', description: '의사 표현의 명확성과 논리적 구성', weight: 20, minScore: 1, maxScore: 10 },
-  { key: 'listeningEmpathy', name: '경청 & 공감', description: '상대방의 말을 듣고 공감하는 능력', weight: 20, minScore: 1, maxScore: 10 },
-  { key: 'appropriatenessAdaptability', name: '적절성 & 상황대응', description: '상황에 맞는 적절한 대응', weight: 20, minScore: 1, maxScore: 10 },
-];
+const creationPlaceholderDimensions = (language: ContentLocale) =>
+  DEFAULT_EVALUATION_DIMENSIONS[language].slice(0, 3).map(({ key, name, description, weight }) =>
+    ({ key, name, description, weight, minScore: 1, maxScore: 10 }));
+
+const OUTPUT_LANGUAGE: Record<ContentLocale, string> = { ko: 'Korean', en: 'English', ja: 'Japanese', zh: 'Simplified Chinese' };
+
+async function refreshAfterDifficultyWrite(): Promise<void> {
+  invalidateDifficultyCache();
+  await refreshDifficultySettings();
+}
 
 function classifyTranslationError(error: unknown): { isFatal: boolean; userMessage: string } {
   const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
@@ -130,10 +141,12 @@ async function assertOperatorRubricAccess(set: any, user: any): Promise<void> {
 
 export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
   const router = Router();
+  // 첫 대화부터 저장된 난이도 지침이 적용되도록 미리 읽어 둔다.
+  void refreshDifficultySettings();
 
   // ── 루브릭 템플릿 목록 조회 ──
-  router.get("/api/admin/evaluation-criteria/templates", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (_req, res) => {
-    const templates = RUBRIC_TEMPLATES.map(t => ({
+  router.get("/api/admin/evaluation-criteria/templates", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
+    const templates = getRubricTemplates(toContentLocale(req.query.lang) ?? 'ko').map(t => ({
       id: t.id,
       name: t.name,
       description: t.description,
@@ -152,12 +165,13 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
 
   // ── 템플릿으로 루브릭 생성 ──
   router.post("/api/admin/evaluation-criteria/from-template", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
-    const { templateId, name, description, categoryId } = req.body;
+    const { templateId, name, description, categoryId, language } = req.body;
+    const locale = toContentLocale(language) ?? 'ko';
     const user = req.user as any;
 
     if (!templateId) throw createHttpError(400, "templateId is required");
 
-    const template = RUBRIC_TEMPLATES.find(t => t.id === templateId);
+    const template = getRubricTemplates(locale).find(t => t.id === templateId);
     if (!template) throw createHttpError(404, `Template "${templateId}" not found`);
 
     // Operators scope check
@@ -177,7 +191,7 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
       }
     }
 
-    const setName = name?.trim() || `${template.name} (복사본)`;
+    const setName = name?.trim() || `${template.name} (${{ ko: '복사본', en: 'copy', ja: 'コピー', zh: '副本' }[locale]})`;
     const criteriaSet = await storage.createEvaluationCriteriaSet({
       name: setName,
       description: description || template.description,
@@ -228,14 +242,16 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
       criteriaSets = filtered;
     }
 
-    if (lang && lang !== 'ko') {
+    if (lang) {
       const translatedSets = await Promise.all(criteriaSets.map(async (set) => {
+        if (detectContentLocale(set.name, set.description) === lang) return set;
         const translation = await storage.getEvaluationCriteriaSetTranslation(set.id, lang);
         if (translation) {
           return {
             ...set,
             name: translation.name || set.name,
             description: translation.description || set.description,
+            original: { name: set.name, description: set.description },
           };
         }
         return set;
@@ -272,18 +288,24 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
     }
     await assertOperatorRubricAccess(criteriaSetWithDimensions, req.user);
 
-    if (lang && lang !== 'ko') {
-      const setTranslation = await storage.getEvaluationCriteriaSetTranslation(id, lang);
+    if (lang) {
+      const baseIsRequested = (item: { name: string; description?: string | null }) =>
+        detectContentLocale(item.name, item.description) === lang;
+      const setTranslation = baseIsRequested(criteriaSetWithDimensions)
+        ? undefined
+        : await storage.getEvaluationCriteriaSetTranslation(id, lang);
 
       const translatedDimensions = await Promise.all(
         (criteriaSetWithDimensions.dimensions || []).map(async (dim: any) => {
+          if (baseIsRequested(dim)) return dim;
           const dimTranslation = await storage.getEvaluationDimensionTranslation(dim.id, lang);
           if (dimTranslation) {
             return {
               ...dim,
               name: dimTranslation.name || dim.name,
               description: dimTranslation.description || dim.description,
-              scoringRubric: dimTranslation.scoringRubric || dim.scoringRubric,
+              scoringRubric: mergeTranslatedRubric<any>(dim.scoringRubric, dimTranslation.scoringRubric as any),
+              original: { name: dim.name, description: dim.description, scoringRubric: dim.scoringRubric },
             };
           }
           return dim;
@@ -295,6 +317,7 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
         name: setTranslation?.name || criteriaSetWithDimensions.name,
         description: setTranslation?.description || criteriaSetWithDimensions.description,
         dimensions: translatedDimensions,
+        ...(setTranslation ? { original: { name: criteriaSetWithDimensions.name, description: criteriaSetWithDimensions.description } } : {}),
       });
     }
 
@@ -361,7 +384,7 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
 
   router.post("/api/admin/evaluation-criteria", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
     const user = req.user;
-    const { name, description, isDefault, isActive, categoryId, dimensions, autoTranslate } = req.body;
+    const { name, description, isDefault, isActive, categoryId, dimensions, autoTranslate, language } = req.body;
 
     if (!name || name.trim() === "") {
       throw createHttpError(400, "Name is required");
@@ -371,7 +394,7 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
     // immediately usable without blocking the operator with a validation error.
     const resolvedDimensions = Array.isArray(dimensions) && dimensions.length > 0
       ? dimensions
-      : CREATION_PLACEHOLDER_DIMENSIONS;
+      : creationPlaceholderDimensions(toContentLocale(language) ?? 'ko');
 
     if (isDefault) {
       throw createHttpError(400, "새로 생성된 루브릭은 초안(draft) 상태이므로 기본값으로 설정할 수 없습니다. 루브릭을 승인한 후 기본값으로 지정하세요.");
@@ -430,7 +453,7 @@ export default function createEvaluationCriteriaRouter(isAuthenticated: any) {
     }
 
     if (autoTranslate) {
-      const sourceLocale = 'ko';
+      const sourceLocale = detectContentLocale(criteriaSet.name, criteriaSet.description);
       const createdDimensionsFinal = createdDimensions;
 
       const languages = await storage.getActiveSupportedLanguages();
@@ -501,7 +524,7 @@ Return JSON: {"name": "translated name", "description": "translated description"
 
               for (const dim of createdDimensionsFinal) {
                 const rubricText = dim.scoringRubric?.map((r: any) =>
-                  `Score ${r.score} (${r.label}): ${r.description}`
+                  `Score ${r.score} (${r.label}): ${r.description}${r.behaviorAnchor ? `\n  behaviorAnchor: ${r.behaviorAnchor}` : ''}`
                 ).join('\n') || '';
 
                 const dimPrompt = `Translate the following ${languageNames[sourceLocale] || sourceLocale} evaluation dimension into ${languageNames[targetLocale] || targetLocale}. 
@@ -517,7 +540,7 @@ ${rubricText}
 Return JSON: {
   "name": "translated name",
   "description": "translated description",
-  "scoringRubric": [{"score": 1, "label": "label", "description": "description"}, ...]
+  "scoringRubric": [{"score": 1, "label": "label", "description": "description", "behaviorAnchor": "translated anchor if the source has one"}, ...]
 }`;
 
                 const dimResponse = await aiService.generateText(dimPrompt);
@@ -1096,14 +1119,14 @@ Return JSON: {
 
   router.post("/api/admin/evaluation-criteria/:id/auto-translate", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
     const { id } = req.params;
-    const { sourceLocale = 'ko' } = req.body;
-
     const criteriaSet = await storage.getEvaluationCriteriaSetWithDimensions(id);
     if (!criteriaSet) {
       throw createHttpError(404, "평가 기준 세트를 찾을 수 없습니다");
     }
     await assertOperatorRubricAccess(criteriaSet, req.user);
 
+    // 원문 언어는 관리자 UI 언어가 아니라 저장된 원문에서 판정한다.
+    const sourceLocale = detectContentLocale(criteriaSet.name, criteriaSet.description);
     const languages = await storage.getActiveSupportedLanguages();
     const targetLocales = languages.filter(l => l.code !== sourceLocale).map(l => l.code);
 
@@ -1185,7 +1208,7 @@ Return JSON: {"name": "translated name", "description": "translated description"
       for (const dim of criteriaSet.dimensions || []) {
         if (fatalError) break;
         const rubricText = dim.scoringRubric?.map((r: any) =>
-          `Score ${r.score} (${r.label}): ${r.description}`
+          `Score ${r.score} (${r.label}): ${r.description}${r.behaviorAnchor ? `\n  behaviorAnchor: ${r.behaviorAnchor}` : ''}`
         ).join('\n') || '';
 
         const dimPrompt = `Translate the following ${languageNames[sourceLocale] || sourceLocale} evaluation dimension into ${languageNames[targetLocale] || targetLocale}. 
@@ -1201,7 +1224,7 @@ ${rubricText}
 Return JSON: {
   "name": "translated name",
   "description": "translated description",
-  "scoringRubric": [{"score": 1, "label": "label", "description": "description"}, ...]
+  "scoringRubric": [{"score": 1, "label": "label", "description": "description", "behaviorAnchor": "translated anchor if the source has one"}, ...]
 }`;
 
         try {
@@ -1240,62 +1263,51 @@ Return JSON: {
     });
   }));
 
+  // ── 언어별 대화 난이도 설정 ──
+  const requireDifficultyLanguage = (value: unknown): ContentLocale => {
+    if (value === undefined || value === '') return 'ko';
+    const language = toContentLocale(value);
+    if (!language) throw createHttpError(400, "Unsupported language");
+    return language;
+  };
+  const requireLevel = (value: string): number => {
+    const level = Number(value);
+    if (!Number.isInteger(level) || level < 1 || level > 4) throw createHttpError(400, "Invalid level. Must be 1-4.");
+    return level;
+  };
+  const toDifficultySetting = (level: number, body: any) => {
+    const { name, description, responseLength, tone, pressure, feedback, constraints } = body ?? {};
+    if (!name || !description || !responseLength || !tone || !pressure || !feedback) return null;
+    return { level, name, description, responseLength, tone, pressure, feedback, constraints: constraints || [] };
+  };
+  const saveDifficultySetting = (setting: { level: number }, language: ContentLocale, userId?: string) =>
+    storage.upsertSystemSetting({
+      category: DIFFICULTY_CATEGORY,
+      key: difficultySettingKey(setting.level, language),
+      value: JSON.stringify(setting),
+      description: `Difficulty level ${setting.level} settings (${language})`,
+      updatedBy: userId,
+    });
+  const loadDifficultySettings = async (language: ContentLocale) =>
+    resolveDifficultySettings(await storage.getSystemSettingsByCategory(DIFFICULTY_CATEGORY), language);
+
   router.get("/api/admin/difficulty-settings", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
-    const settings = await storage.getSystemSettingsByCategory('difficulty');
-    const difficultySettings: Record<number, any> = {};
-    for (const setting of settings) {
-      if (setting.key.startsWith('level_')) {
-        const level = parseInt(setting.key.replace('level_', ''));
-        try {
-          difficultySettings[level] = JSON.parse(setting.value);
-        } catch (e) {
-          console.warn(`Failed to parse difficulty setting for level ${level}:`, e);
-        }
-      }
-    }
-    res.json(difficultySettings);
+    res.json(await loadDifficultySettings(requireDifficultyLanguage(req.query.lang)));
   }));
 
   router.get("/api/admin/difficulty-settings/:level", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
-    const level = parseInt(req.params.level);
-    if (isNaN(level) || level < 1 || level > 4) {
-      throw createHttpError(400, "Invalid level. Must be 1-4.");
-    }
-    const settings = await storage.getSystemSettingsByCategory('difficulty');
-    const levelSetting = settings.find((s: any) => s.key === `level_${level}`);
-    if (levelSetting) {
-      try {
-        res.json(JSON.parse(levelSetting.value));
-      } catch (e) {
-        throw createHttpError(500, "Failed to parse difficulty setting");
-      }
-    } else {
-      const { getDifficultyGuidelines } = await import('../services/conversationDifficultyPolicy');
-      res.json(getDifficultyGuidelines(level));
-    }
+    const level = requireLevel(req.params.level);
+    res.json((await loadDifficultySettings(requireDifficultyLanguage(req.query.lang)))[level]);
   }));
 
   router.put("/api/admin/difficulty-settings/:level", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
-    const level = parseInt(req.params.level);
-    if (isNaN(level) || level < 1 || level > 4) {
-      throw createHttpError(400, "Invalid level. Must be 1-4.");
-    }
-    const { name, description, responseLength, tone, pressure, feedback, constraints } = req.body;
-    if (!name || !description || !responseLength || !tone || !pressure || !feedback) {
-      throw createHttpError(400, "Missing required fields");
-    }
-    const user = req.user as any;
-    const settingValue = { level, name, description, responseLength, tone, pressure, feedback, constraints: constraints || [] };
-    await storage.upsertSystemSetting({
-      category: 'difficulty',
-      key: `level_${level}`,
-      value: JSON.stringify(settingValue),
-      description: `Difficulty level ${level} settings`,
-      updatedBy: user?.id,
-    });
-    const { invalidateDifficultyCache } = await import('../services/conversationDifficultyPolicy');
-    invalidateDifficultyCache();
-    res.json({ success: true, setting: settingValue });
+    const level = requireLevel(req.params.level);
+    const language = requireDifficultyLanguage(req.query.lang);
+    const setting = toDifficultySetting(level, req.body);
+    if (!setting) throw createHttpError(400, "Missing required fields");
+    await saveDifficultySetting(setting, language, (req.user as any)?.id);
+    await refreshAfterDifficultyWrite();
+    res.json({ success: true, language, setting });
   }));
 
   router.put("/api/admin/difficulty-settings", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
@@ -1303,30 +1315,23 @@ Return JSON: {
     if (!settings || typeof settings !== 'object') {
       throw createHttpError(400, "Settings must be an object with level keys");
     }
-    const user = req.user as any;
+    const language = requireDifficultyLanguage(req.query.lang);
     const savedSettings: Record<number, any> = {};
-    for (const [levelKey, setting] of Object.entries(settings)) {
-      const level = parseInt(levelKey);
-      if (isNaN(level) || level < 1 || level > 4) continue;
-      const { name, description, responseLength, tone, pressure, feedback, constraints } = setting as any;
-      if (!name || !description || !responseLength || !tone || !pressure || !feedback) continue;
-      const settingValue = { level, name, description, responseLength, tone, pressure, feedback, constraints: constraints || [] };
-      await storage.upsertSystemSetting({
-        category: 'difficulty',
-        key: `level_${level}`,
-        value: JSON.stringify(settingValue),
-        description: `Difficulty level ${level} settings`,
-        updatedBy: user?.id,
-      });
-      savedSettings[level] = settingValue;
+    for (const [levelKey, body] of Object.entries(settings)) {
+      const level = Number(levelKey);
+      if (!Number.isInteger(level) || level < 1 || level > 4) continue;
+      const setting = toDifficultySetting(level, body);
+      if (!setting) continue;
+      await saveDifficultySetting(setting, language, (req.user as any)?.id);
+      savedSettings[level] = setting;
     }
-    const { invalidateDifficultyCache } = await import('../services/conversationDifficultyPolicy');
-    invalidateDifficultyCache();
-    res.json({ success: true, settings: savedSettings });
+    await refreshAfterDifficultyWrite();
+    res.json({ success: true, language, settings: savedSettings });
   }));
 
   router.post("/api/evaluation-criteria/generate-rubric-anchors", isAuthenticated, isOperatorOrAdmin, checkTokenQuota, asyncHandler(async (req, res) => {
-    const { dimensionName, dimensionDescription, minScore, maxScore, positiveOverview, negativeOverview, rubricScores } = req.body;
+    const { dimensionName, dimensionDescription, minScore, maxScore, positiveOverview, negativeOverview, rubricScores, language } = req.body;
+    const outputLocale = toContentLocale(language) ?? 'ko';
 
     if (!dimensionName) throw createHttpError(400, "dimensionName is required");
     if (!positiveOverview && !negativeOverview) throw createHttpError(400, "긍정적 행동 개요 또는 부정적 행동 개요 중 하나 이상을 입력하세요.");
@@ -1345,7 +1350,7 @@ Return JSON: {
       scores[4] = scoreMax;
     }
 
-    const LABELS = ['매우 미흡', '미흡', '보통', '우수', '탁월'];
+    const LABELS = RUBRIC_LEVEL_LABELS[outputLocale];
 
     const prompt = `You are an expert rubric designer for workplace communication training.
 
@@ -1395,7 +1400,7 @@ Return ONLY valid JSON in this exact format:
   }
 ]
 
-Write in Korean. Each behaviorAnchor should be 1-2 sentences with a specific quoted example where appropriate. Each indicators array should have 2-3 items.`;
+Write in ${OUTPUT_LANGUAGE[outputLocale]}. Each behaviorAnchor should be 1-2 sentences with a specific quoted example where appropriate. Each indicators array should have 2-3 items.`;
 
     const startMs = Date.now();
     const [aiService, rubricModel] = await Promise.all([
@@ -1629,6 +1634,7 @@ Write in Korean. Each behaviorAnchor should be 1-2 sentences with a specific quo
 
   // ── 채점 로직 역산 → 차원 기준 생성 ──
   router.post("/api/admin/evaluation-criteria/:id/infer-dimension-criteria", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
+    const outputLocale = toContentLocale(req.body?.language) ?? 'ko';
     const { id } = req.params;
     const existing = await storage.getEvaluationCriteriaSet(id);
     if (!existing) throw createHttpError(404, "Evaluation criteria set not found");
@@ -1687,7 +1693,9 @@ ${examplesText}
     {"score": 10, "label": "탁월", "description": "간략 설명", "behaviorAnchor": "관찰 가능한 구체적 행동 묘사"}
   ],
   "evaluationPrompt": "AI 채점 시 이 차원을 어떻게 평가해야 하는지 구체적 지침 (2-4문장)"
-}`;
+}
+
+Write every label, description, behaviorAnchor and evaluationPrompt value in ${OUTPUT_LANGUAGE[outputLocale]}.`;
 
         const startMs = Date.now();
         const raw = await aiService.generateText(prompt);
@@ -1765,20 +1773,13 @@ ${examplesText}
   }));
 
   router.post("/api/admin/difficulty-settings/reset", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
-    const user = req.user as any;
-    const { getDefaultDifficultySettings, invalidateDifficultyCache } = await import('../services/conversationDifficultyPolicy');
-    const defaultSettings = getDefaultDifficultySettings();
-    for (const [level, setting] of Object.entries(defaultSettings)) {
-      await storage.upsertSystemSetting({
-        category: 'difficulty',
-        key: `level_${level}`,
-        value: JSON.stringify(setting),
-        description: `Difficulty level ${level} settings (reset to default)`,
-        updatedBy: user?.id,
-      });
+    const language = requireDifficultyLanguage(req.query.lang);
+    const settings = getDefaultDifficultySettings(language);
+    for (const setting of Object.values(settings)) {
+      await saveDifficultySetting(setting, language, (req.user as any)?.id);
     }
-    invalidateDifficultyCache();
-    res.json({ success: true, settings: defaultSettings });
+    await refreshAfterDifficultyWrite();
+    res.json({ success: true, language, settings });
   }));
 
   return router;

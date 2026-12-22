@@ -47,9 +47,9 @@ describe("PersonaX prompt builder", () => {
   it("reflects difficulty in both modes and changes with the level", () => {
     const low = buildPersonaXPrompt({ ...base, difficulty: 1 }, "voice");
     const high = buildPersonaXPrompt({ ...base, difficulty: 4 }, "voice");
-    expect(low).toContain("[대화 난이도: Level 1");
-    expect(high).toContain("[대화 난이도: Level 4");
-    expect(buildPersonaXPrompt({ ...base, difficulty: 4 }, "text")).toContain("[대화 난이도: Level 4");
+    expect(low).toContain("[Conversation difficulty: Level 1");
+    expect(high).toContain("[Conversation difficulty: Level 4");
+    expect(buildPersonaXPrompt({ ...base, difficulty: 4 }, "text")).toContain("[Conversation difficulty: Level 4");
   });
 
   it("builds text and voice inputs identically from a stored run", () => {

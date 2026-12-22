@@ -26,12 +26,13 @@ interface CriteriaDetails {
 
 /** Read-only authoring preview; never changes the selected rubric or its weights. */
 export function ScenarioCriteriaPreview({ criteriaSetId }: { criteriaSetId?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage || i18n.language;
   const query = useQuery<CriteriaDetails>({
-    queryKey: ["/api/admin/evaluation-criteria", criteriaSetId],
+    queryKey: ["/api/admin/evaluation-criteria", criteriaSetId, lang],
     enabled: !!criteriaSetId,
     queryFn: async () => {
-      const response = await apiRequest("GET", `/api/admin/evaluation-criteria/${encodeURIComponent(criteriaSetId!)}`);
+      const response = await apiRequest("GET", `/api/admin/evaluation-criteria/${encodeURIComponent(criteriaSetId!)}?lang=${encodeURIComponent(lang)}`);
       return response.json();
     },
   });

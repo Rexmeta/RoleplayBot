@@ -661,7 +661,9 @@
           "pressure": "最高级别的压力和情绪紧张。",
           "feedback": "对错误和矛盾立即给出强烈反馈。重试要求也带有压力传达。"
         }
-      }
+      },
+      "contentLanguage": "指南语言",
+      "loadFailed": "无法加载难度设置。"
     },
     "aiUsage": "AI使用量",
     "translations": "翻译管理",
@@ -1481,6 +1483,14 @@
           "positiveIndicatorsPlaceholder": "具体表达、共情表述...",
           "negativeIndicatorsLabel": "负向指标（逗号分隔，可选）",
           "negativeIndicatorsPlaceholder": "逻辑跳跃、忽视对方..."
+        },
+        "dryRunSample": {
+          "userPrefix": "用户",
+          "user1": "您好，我想汇报一下这个项目的进展。",
+          "ai1": "好的，请讲。",
+          "user2": "先说结论，进度延迟了两周。主要原因是外部API对接问题，现已解决，工作正常推进中。",
+          "ai2": "延迟还有其他原因吗？",
+          "user3": "有的。除了API问题，还有一名成员请了病假，影响了进度。我们计划两周后完成原定计划的80%。"
         }
       },
       "persona": {

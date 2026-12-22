@@ -88,7 +88,7 @@ export class OpenAIProvider implements AIServiceInterface {
       })();
 
       // 난이도 지침 (conversationContextBuilder 공유 로직)
-      const difficultyGuidelines = buildDifficultyGuidelines(scenarioObj.difficulty);
+      const difficultyGuidelines = buildDifficultyGuidelines(scenarioObj.difficulty, language);
 
       // 모드 전환 힌트 (음성→텍스트 전환 시)
       const modeTransitionHint = scenarioObj.modeTransitionHint;
@@ -215,7 +215,7 @@ ${overridePromptBlock ? `\n${overridePromptBlock}\n` : ''}${gameContextPromptSec
     const softClose = scenarioObj.targetTurns
       ? getSoftClosingInstruction(userTurns, scenarioObj.targetTurns, language)
       : null;
-    const difficultyGuidelines = buildDifficultyGuidelines(scenarioObj.difficulty);
+    const difficultyGuidelines = buildDifficultyGuidelines(scenarioObj.difficulty, language);
 
     const metaInstruction = `대화 내용을 자연스럽게 작성하세요. 모든 내용 작성 후, 반드시 마지막 줄에만 이 마커를 추가하세요 (대화 내용에 절대 포함하지 마세요):\n[META:{"emotion":"기쁨|슬픔|분노|놀람|중립|호기심|불안|피로|실망|당혹","emotionReason":"감정이유","complete":false}]\n대화를 마무리해야 할 경우 complete를 true로 설정하세요.`;
 

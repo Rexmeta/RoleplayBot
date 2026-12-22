@@ -11,6 +11,9 @@ const treeValues: Record<string, unknown> = {
   "/api/admin/organizations": [{ id: "org-1", name: "운영 조직", code: "TEAM", description: "기존 설명", companyId: "company-1", isActive: true, company: { id: "company-1", name: "운영 회사", code: "ORG" } }],
   "/api/admin/categories": [{ id: "category-1", name: "기존 카테고리", description: "설명", order: 3, organizationId: "org-1" }],
 };
+import { DEFAULT_DIFFICULTY_SETTINGS } from "../../server/data/difficultyDefaults";
+
+const difficultyDefaults = DEFAULT_DIFFICULTY_SETTINGS.ko;
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { role: state.role, assignedCompanyId: "company-1", assignedCategoryId: state.categoryLevel ? "category-1" : null } }),
 }));
@@ -18,7 +21,7 @@ vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest: api, queryClient: { invalidateQueries: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
-    data: queryKey[0] === "/api/admin/difficulty-settings" ? undefined : state.tree ? treeValues[queryKey[0]] ?? empty : empty,
+    data: queryKey[0] === "/api/admin/difficulty-settings" ? difficultyDefaults : state.tree ? treeValues[queryKey[0]] ?? empty : empty,
     isLoading: false,
   }),
   useMutation: (options: any) => ({
@@ -107,7 +110,7 @@ it("retains difficulty behavior and constraints while changing the definition", 
   const constraints = Array.from(document.querySelectorAll<HTMLTextAreaElement>('[data-testid^="input-difficulty-constraint-1-"]'));
   await user.type(constraints.at(-1)!, "추가 운영 지침");
   fireEvent.submit(form());
-  await waitFor(() => expect(api).toHaveBeenCalledWith("PUT", "/api/admin/difficulty-settings/1", expect.objectContaining({
+  await waitFor(() => expect(api).toHaveBeenCalledWith("PUT", "/api/admin/difficulty-settings/1?lang=ko", expect.objectContaining({
     name: "맞춤 난이도", tone: originalTone, constraints: expect.arrayContaining(["추가 운영 지침"]),
   })));
 });

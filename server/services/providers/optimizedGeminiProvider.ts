@@ -406,7 +406,7 @@ ${experience ? `- 경력: ${experience}` : ''}
 
     // 대화 난이도 지침 (conversationContextBuilder에서 중앙 관리)
     console.log(`🎯 대화 난이도: Level ${scenario.difficulty ?? 4} (사용자 선택)`);
-    const difficultyGuidelines = buildDifficultyGuidelines(scenario.difficulty);
+    const difficultyGuidelines = buildDifficultyGuidelines(scenario.difficulty, language);
 
     // 소프트 마감 유도 지시 (목표 턴 수의 80% 도달 시 주입)
     const currentUserTurns = messages.filter(m => m.sender === 'user').length;

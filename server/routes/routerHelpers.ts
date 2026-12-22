@@ -1,3 +1,4 @@
+import { detectContentLocale, mergeTranslatedRubric } from "../../shared/contentLocale";
 import { Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { fileManager } from "../services/fileManager";
@@ -130,7 +131,9 @@ export async function loadEvaluationCriteria(
   const applyTranslations = async (criteriaSet: any): Promise<any> => {
     let translatedName = criteriaSet.name;
     let translatedDescription = criteriaSet.description;
-    if (userLanguage !== 'ko') {
+    const needsTranslation = (item: { name: string; description?: string | null }) =>
+      detectContentLocale(item.name, item.description) !== userLanguage;
+    if (needsTranslation(criteriaSet)) {
       const setTr = await storage.getEvaluationCriteriaSetTranslation(criteriaSet.id, userLanguage);
       if (setTr) {
         translatedName = setTr.name;
@@ -139,10 +142,10 @@ export async function loadEvaluationCriteria(
     }
     const translatedDimensions = await Promise.all(
       (criteriaSet.dimensions || []).filter((d: any) => d.isActive).map(async (dim: any) => {
-        if (userLanguage !== 'ko') {
+        if (needsTranslation(dim)) {
           const dimTr = await storage.getEvaluationDimensionTranslation(dim.id, userLanguage);
           if (dimTr) {
-            return { ...dim, name: dimTr.name, description: dimTr.description || dim.description, scoringRubric: dimTr.scoringRubric || dim.scoringRubric };
+            return { ...dim, name: dimTr.name, description: dimTr.description || dim.description, scoringRubric: mergeTranslatedRubric<any>(dim.scoringRubric, dimTr.scoringRubric as any) };
           }
         }
         return dim;

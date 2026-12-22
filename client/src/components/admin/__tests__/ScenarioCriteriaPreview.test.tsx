@@ -35,18 +35,18 @@ describe("scenario rubric preview in create and edit forms", () => {
     await userEvent.click(screen.getByText("점수별 기준 및 행동 지표 보기"));
     expect(screen.getByText("긍정 지표: 대안 제시")).toBeTruthy();
     expect(screen.getByText("부정 지표: 책임 회피")).toBeTruthy();
-    expect(api).toHaveBeenCalledWith("GET", "/api/admin/evaluation-criteria/one");
+    expect(api).toHaveBeenCalledWith("GET", "/api/admin/evaluation-criteria/one?lang=ko");
   });
   it("does not show stale indicators after switching to another set or default", async () => {
     let resolveSecond: (value: unknown) => void = () => {};
-    api.mockImplementation(async (_method, url) => url.endsWith("/two")
+    api.mockImplementation(async (_method, url) => url.includes("/two?")
       ? new Promise(resolve => { resolveSecond = resolve; })
       : { json: async () => rubric });
     const { rerender, view } = setup("one");
     await screen.findByText("갈등 해결");
     rerender(view("two"));
     expect(screen.queryByText("갈등 해결")).toBeNull();
-    await waitFor(() => expect(api).toHaveBeenCalledWith("GET", "/api/admin/evaluation-criteria/two"));
+    await waitFor(() => expect(api).toHaveBeenCalledWith("GET", "/api/admin/evaluation-criteria/two?lang=ko"));
     resolveSecond({ json: async () => ({ id: "two", name: "두 번째 기준", dimensions: [] }) });
     expect(await screen.findByText("등록된 하위 평가 지표가 없습니다.")).toBeTruthy();
     rerender(view());

@@ -243,9 +243,9 @@ export function buildHierarchySpeechGuide(
  * 난이도 레벨에 해당하는 텍스트 모드 지침 문자열 반환
  * conversationDifficultyPolicy.ts 의 getTextModeGuidelines 를 래핑한다.
  */
-export function buildDifficultyGuidelines(level: number | undefined): string {
+export function buildDifficultyGuidelines(level: number | undefined, language: string = "ko"): string {
   const validatedLevel = validateDifficultyLevel(level);
-  return getTextModeGuidelines(validatedLevel);
+  return getTextModeGuidelines(validatedLevel, language);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
