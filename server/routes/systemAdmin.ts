@@ -5,6 +5,8 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { toContentLocale } from "@shared/contentLocale";
+import { localizeOrganizations } from "../services/localizedContent";
 import { duplexConfigSchema } from '@shared/duplexMode';
 import { storage } from "../storage";
 import { isSystemAdmin } from "../middleware/authMiddleware";
@@ -430,7 +432,7 @@ export default function createSystemAdminRouter(isAuthenticated: any) {
 
   router.get("/organizations", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {
     const organizations = await storage.getAllOrganizations();
-    res.json(organizations);
+    res.json(await localizeOrganizations(organizations, toContentLocale(req.query.lang)));
   }));
 
   router.post("/organizations", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {

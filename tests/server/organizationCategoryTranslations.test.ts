@@ -53,6 +53,18 @@ describe("organization and category language overlay", () => {
     expect(organization).toMatchObject({ name: "Head office", baseName: "본부" });
   });
 
+  it("localizes the sign-up list without exposing other fields or inactive records", async () => {
+    storage.getAllOrganizations.mockResolvedValue([
+      { id: "o1", name: "본부", description: "내부 설명", companyId: "co1", isActive: true },
+      { id: "o2", name: "폐지 조직", companyId: "co1", isActive: false },
+    ]);
+    storage.getAllCompanies.mockResolvedValue([{ id: "co1", name: "회사", isActive: true }, { id: "co2", name: "비활성", isActive: false }]);
+    expect((await request(app()).get("/api/public/companies")).body).toEqual([{ id: "co1", name: "회사" }]);
+    expect((await request(app()).get("/api/public/organizations?companyId=co1&lang=en")).body)
+      .toEqual([{ id: "o1", name: "Head office", companyId: "co1" }]);
+    expect((await request(app()).get("/api/public/organizations?companyId=co1")).body[0].name).toBe("본부");
+  });
+
   it("stores translations with the detected source language", async () => {
     await request(app()).put("/api/admin/organizations/o1/translations/en").send({ name: " Head office " }).expect(200);
     expect(storage.upsertOrganizationTranslation).toHaveBeenCalledWith({ organizationId: "o1", locale: "en", sourceLocale: "ko", name: "Head office", description: null });

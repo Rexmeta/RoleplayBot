@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { 
   Loader2, Plus, Pencil, Trash2, Building2, Users, FolderTree, 
   ChevronRight, ChevronDown, MoreHorizontal, UserCircle, MapPin
@@ -50,6 +51,9 @@ interface Company {
 interface Organization {
   id: string;
   name: string;
+  // Authored original; \`name\`/\`description\` are translated for display.
+  baseName?: string;
+  baseDescription?: string | null;
   code: string | null;
   description: string | null;
   companyId: string;
@@ -60,6 +64,9 @@ interface Organization {
 interface Category {
   id: string;
   name: string;
+  // Authored original; \`name\`/\`description\` are translated for display.
+  baseName?: string;
+  baseDescription?: string | null;
   description: string | null;
   organizationId: string | null;
   companyId: string | null;
@@ -109,13 +116,9 @@ export function HierarchyTreeManager() {
     queryKey: ["/api/system-admin/companies"],
   });
 
-  const { data: organizations = [] } = useQuery<Organization[]>({
-    queryKey: ["/api/system-admin/organizations"],
-  });
+  const { data: organizations = [] } = useLocalizedQuery<Organization[]>("/api/system-admin/organizations");
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["/api/admin/categories"],
-  });
+  const { data: categories = [] } = useLocalizedQuery<Category[]>("/api/admin/categories");
 
   const { data: users = [] } = useQuery<User[]>({
     queryKey: ["/api/system-admin/users"],
@@ -317,18 +320,18 @@ export function HierarchyTreeManager() {
     } else if (type === 'organization') {
       const org = item as Organization;
       setFormData({
-        name: org.name,
+        name: org.baseName ?? org.name,
         code: org.code || "",
-        description: org.description || "",
+        description: (org.baseName !== undefined ? org.baseDescription : org.description) || "",
         companyId: org.companyId,
         organizationId: "",
       });
     } else if (type === 'category') {
       const cat = item as Category;
       setFormData({
-        name: cat.name,
+        name: cat.baseName ?? cat.name,
         code: "",
-        description: cat.description || "",
+        description: (cat.baseName !== undefined ? cat.baseDescription : cat.description) || "",
         companyId: cat.companyId || "",
         organizationId: cat.organizationId || "",
       });

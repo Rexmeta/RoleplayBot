@@ -611,14 +611,15 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
 
   router.get("/api/public/companies", asyncHandler(async (req, res) => {
     const companies = await storage.getAllCompanies();
-    res.json(companies.map((c: any) => ({ id: c.id, name: c.name })));
+    res.json(companies.filter((c: any) => c.isActive !== false).map((c: any) => ({ id: c.id, name: c.name })));
   }));
 
   router.get("/api/public/organizations", asyncHandler(async (req, res) => {
     const companyId = req.query.companyId as string | undefined;
     const allOrgs = await storage.getAllOrganizations();
-    const filtered = companyId ? allOrgs.filter((o: any) => String(o.companyId) === companyId) : allOrgs;
-    res.json(filtered.map((o: any) => ({ id: o.id, name: o.name, companyId: o.companyId })));
+    const filtered = allOrgs.filter((o: any) => o.isActive !== false && (!companyId || String(o.companyId) === companyId));
+    const localized = await localizeOrganizations(filtered, toContentLocale(req.query.lang));
+    res.json(localized.map((o: any) => ({ id: o.id, name: o.name, companyId: o.companyId })));
   }));
 
   return router;

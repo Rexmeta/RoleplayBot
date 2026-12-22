@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
+import { toContentLocale } from "@shared/contentLocale";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -27,7 +28,6 @@ interface Company {
   id: string;
   name: string;
   code: string;
-  isActive: boolean;
 }
 
 interface Organization {
@@ -35,7 +35,6 @@ interface Organization {
   name: string;
   code: string;
   companyId: string;
-  isActive: boolean;
 }
 
 type RegisterFormData = {
@@ -64,6 +63,8 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
   const [integrationError, setIntegrationError] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState<string>(i18n.language || 'ko');
 
+  const contentLocale = toContentLocale(i18n.language) ?? "ko";
+
   const registerSchema = z.object({
     name: z.string().min(1, t('auth.nameRequired')).max(50, t('auth.nameMax')),
     email: z.string().email(t('auth.emailInvalid')),
@@ -85,21 +86,23 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
       const res = await fetch('/api/public/companies');
       if (!res.ok) return [];
       const data = await res.json();
-      return Array.isArray(data) ? data.filter((c: Company) => c.isActive) : [];
+      return Array.isArray(data) ? data : [];
     },
     staleTime: 1000 * 60 * 30,
   });
 
   const { data: organizations = [] } = useQuery<Organization[]>({
-    queryKey: ['/api/public/organizations', selectedCompanyId],
+    queryKey: ['/api/public/organizations', selectedCompanyId, contentLocale],
     queryFn: async () => {
       if (!selectedCompanyId) return [];
-      const res = await fetch(`/api/public/organizations?companyId=${selectedCompanyId}`);
+      const res = await fetch(`/api/public/organizations?companyId=${selectedCompanyId}&lang=${contentLocale}`);
       if (!res.ok) return [];
       const data = await res.json();
-      return Array.isArray(data) ? data.filter((o: Organization) => o.isActive) : [];
+      return Array.isArray(data) ? data : [];
     },
     enabled: !!selectedCompanyId,
+    // Keeps the chosen organization displayed while a language switch reloads names.
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === selectedCompanyId ? previous : undefined,
     staleTime: 1000 * 60 * 30,
   });
 
