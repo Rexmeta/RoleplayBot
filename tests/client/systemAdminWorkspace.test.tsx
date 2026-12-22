@@ -18,9 +18,6 @@ const categories = [{ id: "category-review", name: "기존 카테고리", organi
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin-1", role: "admin" } }) }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: () => <div>시스템 관리</div> }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string, fallback?: unknown) => typeof fallback === "string" ? fallback : key, i18n: { language: "ko" } }),
-}));
 vi.mock("@/lib/queryClient", () => ({ apiRequest: api, queryClient: { invalidateQueries: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
@@ -68,7 +65,7 @@ async function editUser() {
   const user = userEvent.setup();
   render(<SystemAdmin />);
   await user.click(screen.getByTestId("button-edit-operator-review"));
-  await user.click(await screen.findByRole("menuitem", { name: "systemAdmin.users.edit" }));
+  await user.click(await screen.findByRole("menuitem", { name: "수정" }));
   return user;
 }
 function section(index: number) {
@@ -80,7 +77,7 @@ it("uses the shared editor for user permissions and protects unsaved changes", a
   const user = await editUser();
   expect(screen.getByTestId("dialog-edit-user").classList.contains("scenario-editor")).toBe(true);
   await user.click(screen.getByTestId("select-edit-role"));
-  await user.click(screen.getByRole("option", { name: "systemAdmin.roles.user", exact: true }));
+  await user.click(screen.getByRole("option", { name: "일반유저", exact: true }));
   section(1);
   section(0);
   await user.click(screen.getByRole("button", { name: "편집 닫기" }));
@@ -92,7 +89,7 @@ it("uses the shared editor for user permissions and protects unsaved changes", a
 it("saves changed role through the existing diff-only user PATCH", async () => {
   const user = await editUser();
   await user.click(screen.getByTestId("select-edit-role"));
-  await user.click(screen.getByRole("option", { name: "systemAdmin.roles.admin", exact: true }));
+  await user.click(screen.getByRole("option", { name: "시스템관리자", exact: true }));
   const editor = screen.getByTestId("dialog-edit-user");
   fireEvent.submit(editor.querySelector("form")!);
   await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/system-admin/users/operator-review", expect.objectContaining({ role: "admin" })));
@@ -105,7 +102,7 @@ it("preserves user edits on save failure and blocks closing while saving", async
   state.fail = true;
   const user = await editUser();
   await user.click(screen.getByTestId("select-edit-role"));
-  await user.click(screen.getByRole("option", { name: "systemAdmin.roles.admin", exact: true }));
+  await user.click(screen.getByRole("option", { name: "시스템관리자", exact: true }));
   fireEvent.submit(screen.getByTestId("dialog-edit-user").querySelector("form")!);
   await waitFor(() => expect(screen.getByTestId("dialog-edit-user")).toBeTruthy());
   cleanup();

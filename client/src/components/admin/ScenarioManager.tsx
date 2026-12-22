@@ -138,7 +138,7 @@ interface ScenarioManagerProps {
 const VIDEO_MODELS = [
   { value: 'veo-3.1-lite-generate-preview', label: 'Veo 3.1 Lite (720p)' },
   { value: 'veo-3.1-fast-generate-preview', label: 'Veo 3.1 Fast (720p)' },
-  { value: 'veo-3.1-generate-preview', label: 'Veo 3.1 (1080p · 오디오 포함)', recommended: true },
+  { value: 'veo-3.1-generate-preview', label: 'Veo 3.1 (1080p)', recommended: true, audioIncluded: true },
 ] as const;
 
 const OBJECTIVE_TYPES: [string, string][] = [
@@ -239,6 +239,7 @@ function ScenarioQualityPanel({
   isLive?: boolean;
   savedScore?: number;
 }) {
+  const { t } = useTranslation();
   const editorNavigation = useScenarioEditorNavigation();
   if (!validation) return null;
 
@@ -262,7 +263,7 @@ function ScenarioQualityPanel({
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
         <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-blue-500" />
       </span>
-      실시간
+      {t('admin.contentManagement.scenario.live')}
     </span>
   ) : null;
 
@@ -270,11 +271,11 @@ function ScenarioQualityPanel({
     return (
       <div id="scenario-quality-panel" className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-3">
         <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
-        <span className="text-sm font-semibold text-green-700">품질 통과</span>
-        <span className="text-xs text-green-600 ml-1">— 점수: {score}/100</span>
+        <span className="text-sm font-semibold text-green-700">{t('admin.contentManagement.scenario.qualityPass')}</span>
+        <span className="text-xs text-green-600 ml-1">{t('admin.contentManagement.scenario.scoreValue', { score })}</span>
         {liveBadge}
         {isLive && savedScore !== undefined && savedScore !== score && (
-          <span className="text-xs text-slate-400 ml-auto">저장된 점수: {savedScore}/100</span>
+            <span className="text-xs text-slate-400 ml-auto">{t('admin.contentManagement.scenario.savedScore', { score: savedScore })}</span>
         )}
       </div>
     );
@@ -294,14 +295,14 @@ function ScenarioQualityPanel({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <AlertTriangle className={`h-4 w-4 flex-shrink-0 ${scoreColor}`} />
-          <span className={`text-sm font-semibold ${scoreColor}`}>품질 점수: {score}/100</span>
+          <span className={`text-sm font-semibold ${scoreColor}`}>{t('admin.contentManagement.scenario.score', { score })}</span>
           {liveBadge}
         </div>
         <div className="flex items-center gap-3">
           {isLive && savedScore !== undefined && savedScore !== score && (
-            <span className="text-xs text-slate-400">저장된 점수: {savedScore}/100</span>
+            <span className="text-xs text-slate-400">{t('admin.contentManagement.scenario.savedScore', { score: savedScore })}</span>
           )}
-          <span className="text-xs text-slate-500">{issues.length}개 항목 미충족</span>
+          <span className="text-xs text-slate-500">{t('admin.contentManagement.scenario.issues', { count: issues.length })}</span>
         </div>
       </div>
       <div className="space-y-1.5">
@@ -310,14 +311,14 @@ function ScenarioQualityPanel({
           return (
             <div key={`${issue.check}-${issue.key}`} className="flex items-start gap-2 bg-white/80 rounded-md px-3 py-2">
               {severityIcon(issue.severity)}
-              <span className="text-xs text-slate-700 flex-1 leading-relaxed">{issue.message}</span>
+              <span className="text-xs text-slate-700 flex-1 leading-relaxed">{t(`admin.contentManagement.scenario.managementUi.validationMessages.${issue.key}`, { defaultValue: issue.message })}</span>
               {sectionId && (
                 <button
                   type="button"
                   onClick={() => scrollToSection(sectionId)}
                   className="text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap ml-2 flex-shrink-0"
                 >
-                  바로가기 →
+                  {t('admin.contentManagement.scenario.goToSection')}
                 </button>
               )}
             </div>
@@ -376,7 +377,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         return { valid: true, usingDefaults: true, affectiveAxes: DEF_AXES, maxCallsPerTurn: 2, maxDeltaPerCall: 30, allowedTypes: DEF_TYPES, globalCooldownSec: 60, perTypeCooldownSec: 120, stateUpdatesEnabled: true, preferredSignals: {} as Record<string, string>, fieldErrors: {} as Record<string, string> };
       }
       let raw: unknown;
-      try { raw = JSON.parse(harnessRawJson); } catch { return { valid: false, parseError: 'JSON 구문 오류', fieldErrors: {} as Record<string, string> }; }
+      try { raw = JSON.parse(harnessRawJson); } catch { return { valid: false, parseError: true, fieldErrors: {} as Record<string, string> }; }
       const result = simulationHarnessSchema.safeParse(raw);
       if (!result.success) {
         const fieldErrors: Record<string, string> = {};
@@ -419,19 +420,19 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (!harnessEffective?.valid) return [];
     const warnings: string[] = [];
     if ((harnessEffective.allowedTypes?.length ?? 0) === 0) {
-      warnings.push('허용 이벤트 유형이 없습니다 — 인시던트가 전혀 발생하지 않습니다.');
+      warnings.push(t("admin.contentManagement.scenario.managementUi.harness.warningNoTypes"));
     }
     if (harnessEffective.maxCallsPerTurn === 0) {
-      warnings.push('턴당 최대 어펙티브 상태 업데이트 횟수가 0입니다 — NPC 상태가 업데이트되지 않습니다.');
+      warnings.push(t("admin.contentManagement.scenario.managementUi.harness.warningNoCalls"));
     }
     if (harnessEffective.globalCooldownSec === 0) {
-      warnings.push('전역 쿨다운이 0초입니다 — 인시던트가 매 턴 반복될 수 있습니다.');
+      warnings.push(t("admin.contentManagement.scenario.managementUi.harness.warningNoGlobalCooldown"));
     }
     if (harnessEffective.perTypeCooldownSec === 0) {
-      warnings.push('유형별 쿨다운이 0초입니다 — 동일 인시던트가 연속 발생할 수 있습니다.');
+      warnings.push(t("admin.contentManagement.scenario.managementUi.harness.warningNoTypeCooldown"));
     }
     return warnings;
-  }, [harnessEffective]);
+  }, [harnessEffective, t]);
 
   const [isGeneratingEvaluationHarness, setIsGeneratingEvaluationHarness] = useState(false);
   const [isGeneratingPlayerConstraints, setIsGeneratingPlayerConstraints] = useState(false);
@@ -844,7 +845,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       } else if (data.translatedCount === 0) {
         toast({
           title: t('admin.evaluationCriteria.translationFailed'),
-          description: "번역 대상 언어가 설정되지 않았습니다. 시스템 언어 설정을 확인하세요.",
+          description: t("admin.contentManagement.scenario.managementUi.translationTargetsMissing"),
           variant: "destructive",
         });
       } else {
@@ -857,7 +858,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     onError: (error: any) => {
       toast({ 
         title: t('admin.evaluationCriteria.translationFailed'), 
-        description: error.message, 
+        description: t("admin.contentManagement.common.requestFailed"),
         variant: "destructive" 
       });
     },
@@ -949,14 +950,18 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/scenarios'] });
       toast({
-        title: variables.isPublic ? '시나리오가 공개되었습니다' : '시나리오가 비공개로 변경되었습니다',
-        description: variables.isPublic ? '일반 사용자에게 노출됩니다' : '관리자/운영자만 접근 가능합니다',
+        title: variables.isPublic
+          ? t("admin.contentManagement.scenario.managementUi.visibilityPublicSuccess")
+          : t("admin.contentManagement.scenario.managementUi.visibilityPrivateSuccess"),
+        description: variables.isPublic
+          ? t("admin.contentManagement.scenario.managementUi.visibilityPublicDescription")
+          : t("admin.contentManagement.scenario.managementUi.visibilityPrivateDescription"),
       });
     },
     onError: () => {
       toast({
-        title: '변경 실패',
-        description: '공개 설정을 변경하지 못했습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.changeFailed"),
+        description: t("admin.contentManagement.scenario.managementUi.visibilityFailed"),
         variant: 'destructive',
       });
     }
@@ -969,10 +974,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/scenarios'] });
-      toast({ title: '시나리오 복제 완료', description: '시나리오가 복제되었습니다.' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.duplicateSuccess"), description: t("admin.contentManagement.scenario.managementUi.duplicateDescription") });
     },
     onError: () => {
-      toast({ title: '복제 실패', description: '시나리오를 복제하지 못했습니다.', variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.changeFailed"), description: t("admin.contentManagement.scenario.managementUi.duplicateFailed"), variant: 'destructive' });
     },
   });
 
@@ -1058,8 +1063,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       || (!(scenario as any)._translated ? scenario : null);
     if (!originalScenario) {
       toast({
-        title: isLoadingOriginalScenarios ? '원본 시나리오를 불러오는 중입니다' : '원본 시나리오를 찾을 수 없습니다',
-        description: '번역된 제목을 원본 시나리오로 저장하지 않도록 잠시 후 다시 시도해 주세요.',
+        title: isLoadingOriginalScenarios
+          ? t("admin.contentManagement.scenario.managementUi.sourceScenarioLoading")
+          : t("admin.contentManagement.scenario.managementUi.sourceScenarioMissing"),
+        description: t("admin.contentManagement.scenario.managementUi.retrySourceScenario"),
         variant: 'destructive',
       });
       return;
@@ -1199,8 +1206,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (invalidCultureActors.size > 0) {
       revealScenarioEditorTarget(`scenario-actor-${Math.min(...Array.from(invalidCultureActors))}`);
       toast({
-        title: '문화적 특성 설정을 확인해 주세요',
-        description: '문화적 특성을 켠 Actor는 프로필을 선택해야 저장할 수 있습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.cultureActorInvalid"),
+        description: t("admin.contentManagement.scenario.managementUi.cultureActorInvalidDescription"),
         variant: 'destructive',
       });
       return;
@@ -1224,8 +1231,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (parsedFlowGraph) {
       const result = flowGraphSchema.safeParse(parsedFlowGraph);
       if (!result.success) {
-        const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-        toast({ title: 'flowGraph 구조 오류', description: msg, variant: 'destructive' });
+        toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.flowGraph"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
         return null;
       }
       parsedFlowGraph = result.data;
@@ -1234,8 +1240,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (parsedPSR) {
       const result = personaSwitchRulesSchema.safeParse(parsedPSR);
       if (!result.success) {
-        const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-        toast({ title: 'personaSwitchRules 구조 오류', description: msg, variant: 'destructive' });
+        toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.personaSwitchRules"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
         return null;
       }
       parsedPSR = result.data;
@@ -1245,8 +1250,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (evaluationHarnessValue) {
       const result = evaluationHarnessSchema.safeParse(evaluationHarnessValue);
       if (!result.success) {
-        const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-        toast({ title: 'evaluationHarness 구조 오류', description: msg, variant: 'destructive' });
+        toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.evaluationHarness"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
         return null;
       }
       parsedEH = result.data;
@@ -1256,8 +1260,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (parsedTR) {
       const result = terminationRulesSchema.safeParse(parsedTR);
       if (!result.success) {
-        const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-        toast({ title: 'terminationRules 구조 오류', description: msg, variant: 'destructive' });
+        toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.terminationRules"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
         return null;
       }
       parsedTR = result.data;
@@ -1270,15 +1273,14 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
           try {
             raw = JSON.parse(harnessRawJson);
           } catch {
-            setHarnessRawJsonError('시뮬레이션 정책 JSON이 유효하지 않습니다. 형식을 확인하세요.');
-            toast({ title: '시뮬레이션 정책 JSON 오류', description: '시뮬레이션 정책 JSON을 확인하세요.', variant: 'destructive' });
+            setHarnessRawJsonError(t("admin.contentManagement.scenario.managementUi.rawJsonInvalid"));
+            toast({ title: t("admin.contentManagement.scenario.managementUi.rawJsonErrorTitle"), description: t("admin.contentManagement.scenario.managementUi.rawJsonInvalid"), variant: 'destructive' });
             return null;
           }
           const result = simulationHarnessSchema.safeParse(raw);
           if (!result.success) {
-            const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-            setHarnessRawJsonError(`시뮬레이션 정책 구조 오류: ${msg}`);
-            toast({ title: '시뮬레이션 정책 구조 오류', description: msg, variant: 'destructive' });
+            setHarnessRawJsonError(t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"));
+            toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.simulationHarness"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
             return null;
           }
           parsedHarness = result.data;
@@ -1296,8 +1298,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         if (Object.keys(preferredSignals).length > 0) built.preferredSignals = preferredSignals;
         const result = simulationHarnessSchema.safeParse(built);
         if (!result.success) {
-          const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-          toast({ title: '시뮬레이션 정책 구조 오류', description: msg, variant: 'destructive' });
+          toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.simulationHarness"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
           return null;
         }
         parsedHarness = result.data;
@@ -1308,8 +1309,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (playerConstraintsValue) {
       const result = playerConstraintsSchema.safeParse(playerConstraintsValue);
       if (!result.success) {
-        const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-        toast({ title: 'playerConstraints 구조 오류', description: msg, variant: 'destructive' });
+        toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.playerConstraints"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
         return null;
       }
       parsedPC = result.data;
@@ -1319,8 +1319,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (difficultyProfileValue) {
       const result = difficultyProfileSchema.safeParse(difficultyProfileValue);
       if (!result.success) {
-        const msg = result.error.issues[0]?.message ?? '스키마 검증 실패';
-        toast({ title: 'difficultyProfile 구조 오류', description: msg, variant: 'destructive' });
+        toast({ title: t("admin.contentManagement.scenario.managementUi.schemaErrors.difficultyProfile"), description: t("admin.contentManagement.scenario.managementUi.schemaValidationFailure"), variant: 'destructive' });
         return null;
       }
       parsedDP = result.data;
@@ -1341,16 +1340,16 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     const normalizedTitle = formData.title.trim();
     if (!normalizedTitle) {
       toast({
-        title: '시나리오 제목이 필요합니다',
-        description: '시나리오 제목을 먼저 입력해 주세요.',
+        title: t("admin.contentManagement.scenario.managementUi.scenarioTitleRequired"),
+        description: t('admin.scenarioManager.toast.titleRequiredDesc'),
         variant: 'destructive',
       });
       return;
     }
     if (invalidCultureActors.size > 0) {
       toast({
-        title: '문화적 특성 설정을 확인해 주세요',
-        description: '문화적 특성을 켠 Actor는 프로필을 선택해야 저장할 수 있습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.cultureActorInvalid"),
+        description: t("admin.contentManagement.scenario.managementUi.cultureActorInvalidDescription"),
         variant: 'destructive',
       });
       return;
@@ -1359,8 +1358,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (!submitData) return;
     const afterSave = () => {
       toast({
-        title: '시나리오 저장됨',
-        description: '페르소나 생성 화면으로 이동합니다.',
+        title: t("admin.contentManagement.scenario.managementUi.scenarioSaved"),
+        description: t("admin.contentManagement.scenario.managementUi.goToPersonaCreation"),
       });
       onGoToPersonas?.();
     };
@@ -1423,8 +1422,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     } catch (error: any) {
       console.error('Image generation error:', error);
       toast({
-        title: t('admin.scenarioManager.toast.imageGenerateFailed', 'Image Generation Failed'),
-        description: error.message || t('admin.scenarioManager.toast.imageGenerateFailed', 'An error occurred during image generation.'),
+          title: t('admin.scenarioManager.toast.imageGenerateFailed'),
+          description: t("admin.contentManagement.common.requestFailed"),
         variant: "destructive",
       });
     } finally {
@@ -1445,14 +1444,14 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         situation: formData.context.situation,
         playerRole: formData.context.playerRole,
       });
-      if (!data.success || !data.evaluationHarness) throw new Error('AI 응답이 올바르지 않습니다');
+      if (!data.success || !data.evaluationHarness) throw new Error(t("admin.contentManagement.scenario.managementUi.aiResponseInvalid"));
       setAiPreviewData(data.evaluationHarness);
       setAiPreviewEdited(data.evaluationHarness);
       setAiPreviewExisting(evaluationHarnessValue);
       setAiPreviewType('evaluationHarness');
       setAiPreviewOpen(true);
     } catch (error: any) {
-      toast({ title: 'AI 생성 실패', description: error.message || '오류가 발생했습니다.', variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.aiGenerationFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     } finally {
       setIsGeneratingEvaluationHarness(false);
     }
@@ -1469,14 +1468,14 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         situation: formData.context.situation,
         playerRole: formData.context.playerRole,
       });
-      if (!data.success || !data.playerConstraints) throw new Error('AI 응답이 올바르지 않습니다');
+      if (!data.success || !data.playerConstraints) throw new Error(t("admin.contentManagement.scenario.managementUi.aiResponseInvalid"));
       setAiPreviewData(data.playerConstraints);
       setAiPreviewEdited(data.playerConstraints);
       setAiPreviewExisting(playerConstraintsValue);
       setAiPreviewType('playerConstraints');
       setAiPreviewOpen(true);
     } catch (error: any) {
-      toast({ title: 'AI 생성 실패', description: error.message || '오류가 발생했습니다.', variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.aiGenerationFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     } finally {
       setIsGeneratingPlayerConstraints(false);
     }
@@ -1498,18 +1497,18 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
           tradeoff: persona.tradeoff,
         },
       });
-      if (!data.success || !data.npcBehaviorHarness) throw new Error('AI 응답이 올바르지 않습니다');
+      if (!data.success || !data.npcBehaviorHarness) throw new Error(t("admin.contentManagement.scenario.managementUi.aiResponseInvalid"));
 
       if (persona.npcBehaviorHarness) {
-        const confirmed = window.confirm('이미 입력된 NPC Behavior Harness가 있습니다. AI가 생성한 내용으로 덮어쓰시겠습니까?');
+        const confirmed = window.confirm(t("admin.contentManagement.scenario.managementUi.overwriteNpcHarness"));
         if (!confirmed) return;
       }
       const newPersonas = [...formData.personas];
       newPersonas[index] = { ...persona, npcBehaviorHarness: data.npcBehaviorHarness };
       setFormData(prev => ({ ...prev, personas: newPersonas }));
-      toast({ title: 'AI 생성 완료', description: `${persona.name || `페르소나 ${index + 1}`}의 NPC Behavior Harness가 채워졌습니다.` });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.aiGenerationSuccess"), description: t("admin.contentManagement.scenario.managementUi.npcHarnessGenerated", { name: persona.name || t("admin.contentManagement.scenario.managementUi.personaCount", { count: index + 1 }) }) });
     } catch (error: any) {
-      toast({ title: 'AI 생성 실패', description: error.message || '오류가 발생했습니다.', variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.aiGenerationFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     } finally {
       setIsGeneratingNpcBehaviorHarness(prev => ({ ...prev, [index]: false }));
     }
@@ -1530,10 +1529,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     if (aiPreviewType === 'evaluationHarness') {
       setEvaluationHarnessValue(dataToApply as EvaluationHarness);
       setBuilderKey(k => k + 1);
-      toast({ title: 'AI 생성 완료', description: '평가 기준(evaluationHarness)이 채워졌습니다.' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.aiGenerationSuccess"), description: t("admin.contentManagement.scenario.managementUi.evaluationHarnessGenerated") });
     } else {
       setPlayerConstraintsValue(dataToApply as PlayerConstraints);
-      toast({ title: 'AI 생성 완료', description: '플레이어 제약(playerConstraints)이 채워졌습니다.' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.aiGenerationSuccess"), description: t("admin.contentManagement.scenario.managementUi.playerConstraintsGenerated") });
     }
     closeAiPreviewDialog();
   };
@@ -1545,8 +1544,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       if (Date.now() > deadline) {
         setIsGeneratingVideo(false);
         toast({
-          title: t('admin.scenarioManager.toast.videoGenerateFailed', '비디오 생성 시간 초과'),
-          description: '비디오 생성 시간이 초과되었습니다. 다시 시도해주세요.',
+          title: t('admin.scenarioManager.toast.videoGenerateFailed'),
+          description: t("admin.contentManagement.scenario.managementUi.videoTimeout"),
           variant: 'destructive',
         });
         return;
@@ -1558,8 +1557,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         if (statusRes.status === 404) {
           setIsGeneratingVideo(false);
           toast({
-            title: '서버 재시작',
-            description: '서버가 재시작되어 작업 정보를 찾을 수 없습니다. 다시 시도해주세요.',
+            title: t("admin.contentManagement.scenario.managementUi.serverRestarted"),
+            description: t("admin.contentManagement.scenario.managementUi.serverRestarted"),
             variant: 'destructive',
           });
           return;
@@ -1576,15 +1575,15 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
             introVideoModel: data.result.model || prev.introVideoModel || '',
           }));
           toast({
-            title: t('admin.scenarioManager.toast.videoGenerated', '비디오 생성 완료'),
-            description: t('admin.scenarioManager.toast.videoGeneratedDesc', '인트로 비디오가 생성되었습니다.'),
+            title: t('admin.scenarioManager.toast.videoGenerated'),
+            description: t('admin.scenarioManager.toast.videoGeneratedDesc'),
           });
           queryClient.invalidateQueries({ queryKey: ['/api/admin/scenarios'] });
         } else if (data.status === 'error') {
           setIsGeneratingVideo(false);
           toast({
-            title: t('admin.scenarioManager.toast.videoGenerateFailed', '비디오 생성 실패'),
-            description: data.error || '비디오 생성 중 오류가 발생했습니다.',
+            title: t('admin.scenarioManager.toast.videoGenerateFailed'),
+            description: t("admin.contentManagement.common.requestFailed"),
             variant: 'destructive',
           });
         } else {
@@ -1596,8 +1595,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         if (msg.includes('404') || msg.includes('Job not found')) {
           setIsGeneratingVideo(false);
           toast({
-            title: '서버 재시작',
-            description: '서버가 재시작되어 작업 정보를 찾을 수 없습니다. 다시 시도해주세요.',
+            title: t("admin.contentManagement.scenario.managementUi.serverRestarted"),
+            description: t("admin.contentManagement.scenario.managementUi.serverRestarted"),
             variant: 'destructive',
           });
           return;
@@ -1645,12 +1644,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       const data = await response.json();
 
       if (!data.jobId) {
-        throw new Error(data.error || '작업 ID를 받지 못했습니다.');
+        throw new Error(t("admin.contentManagement.scenario.managementUi.videoJobMissing"));
       }
 
       toast({
-        title: '비디오 생성 시작',
-        description: '인트로 비디오 생성 중… 완료되면 자동으로 반영됩니다. (최대 5분)',
+        title: t("admin.contentManagement.scenario.managementUi.videoStart"),
+        description: t("admin.contentManagement.scenario.managementUi.videoStartDescription"),
       });
 
       const TIMEOUT_MS = 10 * 60_000; // 10 minutes
@@ -1659,8 +1658,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       console.error('Video generation error:', error);
       setIsGeneratingVideo(false);
       toast({
-        title: t('admin.scenarioManager.toast.videoGenerateFailed', 'Video Generation Failed'),
-        description: error.message || t('admin.scenarioManager.toast.videoGenerateFailed', 'An error occurred during video generation.'),
+        title: t('admin.scenarioManager.toast.videoGenerateFailed'),
+        description: t("admin.contentManagement.common.requestFailed"),
         variant: "destructive",
       });
     }
@@ -1702,15 +1701,15 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       if (data.success && data.prompt) {
         setFormData(prev => ({ ...prev, imagePrompt: data.prompt }));
         toast({
-          title: t('admin.scenarioManager.toast.promptLoaded', '프롬프트 로드됨'),
-          description: t('admin.scenarioManager.toast.promptLoadedDesc', '기본 프롬프트가 로드되었습니다. 편집 후 사용하세요.'),
+          title: t('admin.scenarioManager.toast.promptLoaded'),
+          description: t('admin.scenarioManager.toast.promptLoadedDesc'),
         });
       }
     } catch (error: any) {
       console.error('Error loading default image prompt:', error);
       toast({
-        title: t('admin.scenarioManager.toast.promptLoadFailed', '프롬프트 로드 실패'),
-        description: error.message,
+        title: t('admin.scenarioManager.toast.promptLoadFailed'),
+        description: t("admin.contentManagement.common.requestFailed"),
         variant: "destructive",
       });
     }
@@ -1767,8 +1766,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     setImageLoadFailed(false);
     setShowImageSelector(false);
     toast({
-      title: t('admin.scenarioManager.toast.imageSelected', '이미지 선택됨'),
-      description: t('admin.scenarioManager.toast.imageSelectedDesc', '기존 이미지가 선택되었습니다.'),
+      title: t('admin.scenarioManager.toast.imageSelected'),
+      description: t('admin.scenarioManager.toast.imageSelectedDesc'),
     });
   };
 
@@ -1779,8 +1778,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     setSelectedVideoSignedUrl(signedUrl);
     setShowVideoSelector(false);
     toast({
-      title: t('admin.scenarioManager.toast.videoSelected', '비디오 선택됨'),
-      description: t('admin.scenarioManager.toast.videoSelectedDesc', '기존 비디오가 선택되었습니다.'),
+      title: t('admin.scenarioManager.toast.videoSelected'),
+      description: t('admin.scenarioManager.toast.videoSelectedDesc'),
     });
   };
 
@@ -1807,15 +1806,15 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       if (data.success && data.prompt) {
         setFormData(prev => ({ ...prev, videoPrompt: data.prompt }));
         toast({
-          title: t('admin.scenarioManager.toast.promptLoaded', '프롬프트 로드됨'),
-          description: t('admin.scenarioManager.toast.promptLoadedDesc', '기본 프롬프트가 로드되었습니다. 편집 후 사용하세요.'),
+          title: t('admin.scenarioManager.toast.promptLoaded'),
+          description: t('admin.scenarioManager.toast.promptLoadedDesc'),
         });
       }
     } catch (error: any) {
       console.error('Error loading default video prompt:', error);
       toast({
-        title: t('admin.scenarioManager.toast.promptLoadFailed', '프롬프트 로드 실패'),
-        description: error.message,
+        title: t('admin.scenarioManager.toast.promptLoadFailed'),
+        description: t("admin.contentManagement.common.requestFailed"),
         variant: "destructive",
       });
     }
@@ -1833,18 +1832,18 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       if (data.success) {
         setFormData(prev => ({ ...prev, introVideoUrl: '', introVideoMode: 'none', introVideoModel: '' }));
         toast({
-          title: t('admin.scenarioManager.toast.videoDeleted', 'Video Deleted'),
-          description: t('admin.scenarioManager.toast.videoDeletedDesc', 'Intro video has been deleted.'),
+          title: t('admin.scenarioManager.toast.videoDeleted'),
+          description: t('admin.scenarioManager.toast.videoDeletedDesc'),
         });
         queryClient.invalidateQueries({ queryKey: ['/api/admin/scenarios'] });
       } else {
-        throw new Error(data.error || t('admin.scenarioManager.toast.videoDeleteFailed', 'Video deletion failed'));
+        throw new Error(t('admin.scenarioManager.toast.videoDeleteFailed'));
       }
     } catch (error: any) {
       console.error('Video deletion error:', error);
       toast({
-        title: t('admin.scenarioManager.toast.videoDeleteFailed', 'Video Deletion Failed'),
-        description: error.message || t('admin.scenarioManager.toast.videoDeleteFailed', 'An error occurred during video deletion.'),
+        title: t('admin.scenarioManager.toast.videoDeleteFailed'),
+        description: t("admin.contentManagement.common.requestFailed"),
         variant: "destructive",
       });
     }
@@ -1855,8 +1854,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     const validTypes = ['video/webm', 'video/mp4'];
     if (!validTypes.includes(file.type)) {
       toast({
-        title: '지원하지 않는 형식',
-        description: 'WebM 또는 MP4 형식의 비디오 파일만 업로드할 수 있습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.unsupportedVideoFormat"),
+        description: t("admin.contentManagement.scenario.managementUi.supportedVideoFormats"),
         variant: 'destructive',
       });
       return;
@@ -1877,20 +1876,20 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || '업로드 실패');
+        throw new Error(t("admin.contentManagement.scenario.managementUi.uploadFailed"));
       }
 
       toast({
-        title: '기본 비디오 업로드 완료',
-        description: '기본 인트로 비디오가 성공적으로 교체되었습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.defaultVideoUploaded"),
+        description: t("admin.contentManagement.scenario.managementUi.defaultVideoUploadedDescription"),
       });
       refetchDefaultVideo();
       queryClient.invalidateQueries({ queryKey: ['/api/media/default-intro-video'] });
     } catch (error: any) {
       console.error('Default video upload error:', error);
       toast({
-        title: '업로드 실패',
-        description: error.message || '기본 인트로 비디오 업로드 중 오류가 발생했습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.uploadFailed"),
+        description: t("admin.contentManagement.scenario.managementUi.defaultVideoUploadFailed"),
         variant: 'destructive',
       });
     } finally {
@@ -1909,12 +1908,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         headers,
         credentials: 'include',
       });
-      if (!res.ok) throw new Error('초기화 실패');
-      toast({ title: '기본 비디오 초기화 완료', description: '기본 인트로 비디오가 정적 파일로 되돌아갔습니다.' });
+      if (!res.ok) throw new Error(t("admin.contentManagement.scenario.managementUi.resetFailed"));
+      toast({ title: t("admin.contentManagement.scenario.managementUi.defaultVideoReset"), description: t("admin.contentManagement.scenario.managementUi.defaultVideoResetDescription") });
       refetchDefaultVideo();
       queryClient.invalidateQueries({ queryKey: ['/api/media/default-intro-video'] });
     } catch (error: any) {
-      toast({ title: '초기화 실패', description: error.message, variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.resetFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     }
   };
 
@@ -1953,10 +1952,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
   // 완성도 계산 헬퍼
   const getCompleteness = (scenario: ComplexScenario) => {
     const checks = [
-      { key: 'image', label: '이미지', icon: ImageOff, ok: !!(scenario.image && !scenario.image.includes('unsplash')) },
-      { key: 'personas', label: '페르소나', icon: UserX, ok: (scenario.personas || []).length > 0 },
-      { key: 'objectives', label: '목표', icon: ListX, ok: (scenario.objectives || []).length > 0 },
-      { key: 'evaluationCriteria', label: '평가기준', icon: BarChart2, ok: !!(scenario as any).evaluationCriteriaSetId },
+      { key: 'image', icon: ImageOff, ok: !!(scenario.image && !scenario.image.includes('unsplash')) },
+      { key: 'personas', icon: UserX, ok: (scenario.personas || []).length > 0 },
+      { key: 'objectives', icon: ListX, ok: (scenario.objectives || []).length > 0 },
+      { key: 'evaluationCriteria', icon: BarChart2, ok: !!(scenario as any).evaluationCriteriaSetId },
     ];
     const score = checks.filter(c => c.ok).length;
     const percent = Math.round((score / checks.length) * 100);
@@ -1981,18 +1980,18 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
   // Export: 전체 시나리오를 시나리오별 JSON ZIP으로 다운로드
   const handleExport = () => {
     if (!scenarios || scenarios.length === 0) {
-      toast({ title: '내보낼 시나리오가 없습니다', variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.noJsonExportScenarios"), variant: 'destructive' });
       return;
     }
     try {
       const zip = createScenariosZip(scenarios);
       downloadBlob(new Blob([zip], { type: 'application/zip' }), `scenarios-export-${new Date().toISOString().slice(0, 10)}.zip`);
-      toast({ title: `${scenarios.length}개 시나리오를 내보냈습니다` });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.exportedScenarioCount", { count: scenarios.length }) });
     } catch (error: any) {
       console.error('Scenario ZIP export error:', error);
       toast({
-        title: '내보내기 실패',
-        description: error?.message || 'ZIP 파일을 생성하거나 다운로드하지 못했습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.exportFailed"),
+        description: t("admin.contentManagement.scenario.managementUi.exportFailedDescription"),
         variant: 'destructive',
       });
     }
@@ -2005,12 +2004,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         new Blob([scenarioJson(scenario)], { type: 'application/json' }),
         safeScenarioFileName(scenario),
       );
-      toast({ title: '시나리오를 내보냈습니다' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.jsonExportSuccess") });
     } catch (error: any) {
       console.error('Scenario export error:', error);
       toast({
-        title: '내보내기 실패',
-        description: error?.message || 'JSON 파일을 생성하거나 다운로드하지 못했습니다.',
+        title: t("admin.contentManagement.scenario.managementUi.exportFailed"),
+        description: t("admin.contentManagement.scenario.managementUi.jsonExportFailedDescription"),
         variant: 'destructive',
       });
     } finally {
@@ -2031,10 +2030,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       parsed = result.items;
       parseFailures = result.invalidEntries;
       if (parsed.length === 0 && parseFailures > 0) {
-        throw new Error('유효한 시나리오 JSON이 없습니다');
+        throw new Error(t("admin.contentManagement.scenario.managementUi.noValidScenarioJson"));
       }
     } catch (err: any) {
-      toast({ title: '파일 파싱 실패', description: err.message || 'JSON 또는 ZIP 파일을 읽지 못했습니다', variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.scenario.managementUi.fileParseFailed"), description: t("admin.contentManagement.scenario.managementUi.fileParseFailedDescription"), variant: 'destructive' });
       return;
     }
 
@@ -2055,8 +2054,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
     setIsImporting(false);
     queryClient.invalidateQueries({ queryKey: ['/api/admin/scenarios'] });
     toast({
-      title: '가져오기 완료',
-      description: `성공 ${successCount}개, 실패 ${failCount}개`,
+      title: t("admin.contentManagement.scenario.managementUi.importSuccess"),
+      description: t("admin.contentManagement.scenario.managementUi.importSummary", { success: successCount, failed: failCount }),
       variant: failCount > 0 ? 'destructive' : 'default',
     });
   };
@@ -2096,10 +2095,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   data-testid="button-import-scenarios"
                 >
                   {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                  가져오기
+                  {t("admin.contentManagement.scenario.managementUi.import")}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">JSON 파일에서 시나리오를 가져옵니다</TooltipContent>
+                  <TooltipContent side="bottom">{t("admin.contentManagement.scenario.managementUi.importTooltip")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -2110,10 +2109,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   data-testid="button-export-scenarios"
                 >
                   <Download className="mr-2 h-4 w-4" />
-                  내보내기
+                  {t("admin.contentManagement.scenario.managementUi.export")}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">시나리오별 JSON을 ZIP 파일로 내보냅니다</TooltipContent>
+              <TooltipContent side="bottom">{t("admin.contentManagement.scenario.managementUi.exportTooltip")}</TooltipContent>
             </Tooltip>
             <AIScenarioGenerator onGenerated={handleAIGenerated} />
             <Tooltip>
@@ -2131,7 +2130,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   {t('admin.scenarioManager.createManually')}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">새 시나리오를 직접 작성합니다</TooltipContent>
+              <TooltipContent side="bottom">{t("admin.contentManagement.scenario.managementUi.newTooltip")}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
         </div>
@@ -2156,7 +2155,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
               {/* 품질 패널 — 편집 모드에서만 표시 (실시간 미리보기 우선) */}
               {editingScenario && (
                 <details className="scenario-editor-quality">
-                  <summary>품질 검토 및 수정 필요 항목</summary>
+                  <summary>{t("admin.contentManagement.scenario.managementUi.qualityReview")}</summary>
                 <ScenarioQualityPanel
                   validation={liveValidation ?? validationMap[String(editingScenario.id)]}
                   isLive={!!liveValidation}
@@ -2167,7 +2166,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
               {/* ── 기본 정보 ── */}
               <ScenarioEditorRegion sections="basic" className="se-stack">
-                <EditorGroup title="개요" description="목록과 시작 화면에서 학습자가 가장 먼저 보는 정보입니다.">
+                <EditorGroup title={t('admin.contentManagement.scenario.overviewTitle')} description={t('admin.contentManagement.scenario.overviewDescription')}>
                   <Field label={t('admin.scenarioManager.form.scenarioTitle')} htmlFor="title" required>
                     <Input
                       id="title"
@@ -2210,7 +2209,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       </Select>
                     </Field>
                     <Field label={t('admin.scenarioManager.form.estimatedTime', 'Estimated Time')} htmlFor="estimatedTime" required
-                      hint="목록에 표시되는 안내 문구입니다. 실제 대화 길이는 평가 방식에서 정합니다.">
+                      hint={t('admin.contentManagement.scenario.estimatedTimeHint')}>
                       <Input
                         id="estimatedTime"
                         value={formData.estimatedTime}
@@ -2235,7 +2234,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   </Field>
                 </EditorGroup>
 
-                <EditorGroup title="연습할 역량" description="이 시나리오로 키우려는 역량입니다. 쉼표로 구분해 입력하면 태그로 정리됩니다.">
+                <EditorGroup title={t('admin.contentManagement.scenario.skillsTitle')} description={t('admin.contentManagement.scenario.skillsDescription')}>
                   <Field label={t('admin.scenarioManager.form.skills')} htmlFor="skills">
                     <Input
                       id="skills"
@@ -2250,14 +2249,14 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                     />
                   </Field>
                   {formData.skills.length > 0 && (
-                    <ul className="se-tags" aria-label="입력된 역량">
+                    <ul className="se-tags" aria-label={t("admin.contentManagement.scenario.managementUi.competencies")}>
                       {formData.skills.map((skill, index) => (
                         <li key={index} className="se-tag">
                           {skill}
                           <button
                             type="button"
                             onClick={() => removeSkill(index)}
-                            aria-label={`${skill} 삭제`}
+                            aria-label={t("admin.contentManagement.scenario.managementUi.removeSkill", { skill })}
                             data-testid={`remove-skill-${index}`}
                           >
                             <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2271,7 +2270,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
               {/* ── 상황과 학습자 역할 ── */}
               <ScenarioEditorRegion sections="situation" className="se-stack">
-                <EditorGroup title="상황" description="대화가 시작되기 직전까지 무슨 일이 있었는지 적습니다.">
+                <EditorGroup title={t('admin.contentManagement.scenario.situationTitle')} description={t('admin.contentManagement.editorScenario.sections.situation.description')}>
                   <Field label={t('admin.scenarioManager.form.situation')} htmlFor="situation">
                     <AutoResizeTextarea
                       id="situation"
@@ -2315,7 +2314,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   </FieldGrid>
                 </EditorGroup>
 
-                <EditorGroup title="학습자 역할" description="학습자가 맡을 인물입니다. 대화 상대는 이 정보를 기준으로 반응합니다.">
+                <EditorGroup title={t('admin.contentManagement.scenario.playerRoleTitle')} description={t('admin.contentManagement.scenario.playerRoleDescription')}>
                   <FieldGrid>
                     {([
                       { key: 'position', id: 'position', testId: 'input-position', label: t('admin.scenarioManager.form.playerPosition', 'Player Position'), placeholder: t('admin.scenarioManager.form.playerPositionPlaceholder', 'e.g., Junior Developer') },
@@ -2340,10 +2339,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   </FieldGrid>
                 </EditorGroup>
 
-                <AdvancedDisclosure summary="학습자 행동 제약과 난이도 조정" description="필요할 때만 설정합니다. 비워 두면 기본 동작을 따릅니다.">
+                <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.constraintsDisclosure")} description={t("admin.contentManagement.scenario.managementUi.constraintsDescription")}>
                   <EditorGroup flat id="section-player-constraints"
-                    title={<>학습자 행동 제약<SectionIssueIcon sectionId="section-player-constraints" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
-                    description="학습자가 해서는 안 되는 말이나 반드시 지켜야 할 조건입니다."
+                    title={<>{t("admin.contentManagement.scenario.managementUi.constraintsTitle")}<SectionIssueIcon sectionId="section-player-constraints" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
+                    description={t("admin.contentManagement.scenario.managementUi.constraintsDescription")}
                     actions={<AiGenerateButton onClick={handleGeneratePlayerConstraints} loading={isGeneratingPlayerConstraints}
                       disabled={!canGenerateAI || isGeneratingPlayerConstraints || isAnyGenerating}
                       blockedReason={aiBlockedReason({ needsContext: !canGenerateAI, otherRunning: isAnyGenerating && !isGeneratingPlayerConstraints })} />}>
@@ -2352,7 +2351,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       onChange={setPlayerConstraintsValue}
                     />
                   </EditorGroup>
-                  <EditorGroup flat title="난이도 프로파일" description="대화 상대의 저항 강도와 단서 제공 정도를 조정합니다.">
+                  <EditorGroup flat title={t("admin.contentManagement.scenario.managementUi.difficultyTitle")} description={t("admin.contentManagement.scenario.managementUi.difficultyDescription")}>
                     <DifficultyProfileBuilder
                       value={difficultyProfileValue}
                       onChange={setDifficultyProfileValue}
@@ -2367,10 +2366,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   <div className="min-w-0">
                     <p className="se-toolbar-title">
                       {t('admin.scenarioManager.form.personaManagement')}
-                      <span className="se-count">{formData.personas.length}명</span>
+                      <span className="se-count">{t("admin.contentManagement.scenario.managementUi.actorCount", { count: formData.personas.length })}</span>
                       <SectionIssueIcon sectionId="section-personas" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} />
                     </p>
-                    <p className="se-toolbar-hint">기본 이미지와 아바타 설정을 확인하고, 카드를 펼쳐 프로필과 반응 방식을 편집하세요.</p>
+                    <p className="se-toolbar-hint">{t("admin.contentManagement.scenario.managementUi.personaMediaHint")}</p>
                   </div>
                   <Button
                     type="button"
@@ -2404,13 +2403,13 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                 {invalidCultureActors.size > 0 && (
                   <div role="alert" className="se-alert is-warn">
                     <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>문화적 특성을 켠 대화 상대는 프로필 선택이 필요합니다. 미완료: {Array.from(invalidCultureActors).sort((a, b) => a - b).map((i) => `${i + 1}번`).join(', ')}</span>
+                    <span>{t("admin.contentManagement.scenario.managementUi.cultureRequired", { actors: Array.from(invalidCultureActors).sort((a, b) => a - b).map((i) => i + 1).join(", ") })}</span>
                   </div>
                 )}
 
                 {formData.personas.length >= 2 && (
-                  <EditorGroup title="상대 전환 방식" description="둘 이상의 상대가 등장할 때 새 상대가 들어오는 방식입니다.">
-                    <Field label="전환 방식" htmlFor="persona-switch-mode" className="se-narrow">
+                  <EditorGroup title={t("admin.contentManagement.scenario.managementUi.switchTitle")} description={t("admin.contentManagement.scenario.managementUi.switchDescription")}>
+                    <Field label={t("admin.contentManagement.scenario.managementUi.switchMode")} htmlFor="persona-switch-mode" className="se-narrow">
                       <Select
                         value={formData.personaSwitchMode ?? 'replace'}
                         onValueChange={(value: 'replace' | 'join' | 'none') =>
@@ -2423,20 +2422,20 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         <SelectContent>
                           <SelectItem value="replace">
                             <div>
-                              <div className="font-medium">교체</div>
-                              <div className="text-xs text-slate-500">다음 상대가 이전 상대를 대신합니다</div>
+                              <div className="font-medium">{t("admin.contentManagement.scenario.managementUi.replace")}</div>
+                              <div className="text-xs text-slate-500">{t("admin.contentManagement.scenario.managementUi.replaceDescription")}</div>
                             </div>
                           </SelectItem>
                           <SelectItem value="join">
                             <div>
-                              <div className="font-medium">합류</div>
-                              <div className="text-xs text-slate-500">다음 상대가 기존 상대와 함께 참여합니다</div>
+                              <div className="font-medium">{t("admin.contentManagement.scenario.managementUi.join")}</div>
+                              <div className="text-xs text-slate-500">{t("admin.contentManagement.scenario.managementUi.joinDescription")}</div>
                             </div>
                           </SelectItem>
                           <SelectItem value="none">
                             <div>
-                              <div className="font-medium">전환 안 함</div>
-                              <div className="text-xs text-slate-500">첫 번째 상대만 대화에 남습니다</div>
+                              <div className="font-medium">{t("admin.contentManagement.scenario.managementUi.noSwitch")}</div>
+                              <div className="text-xs text-slate-500">{t("admin.contentManagement.scenario.managementUi.noSwitchDescription")}</div>
                             </div>
                           </SelectItem>
                         </SelectContent>
@@ -2458,16 +2457,16 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       <summary className="se-actor-summary flex-wrap">
                         <span className="se-actor-index" aria-hidden="true">{index + 1}</span>
                         <span className="se-actor-name">
-                          {persona.name || `${index + 1}번 대화 상대`}
-                          <small>{[persona.department, persona.position, persona.mbti].filter(Boolean).join(' · ') || '프로필 미입력'}</small>
+                          {persona.name || t("admin.contentManagement.scenario.managementUi.actorNumber", { number: index + 1 })}
+                          <small>{[persona.department, persona.position, persona.mbti].filter(Boolean).join(' · ') || t("admin.contentManagement.scenario.managementUi.profileMissing")}</small>
                         </span>
                         <PersonaMediaPreview persona={template} gender={persona.gender} />
-                        {persona.isPrimary && <span className="se-chip is-info">주 상대</span>}
-                        {persona.culture && <span className="se-chip">문화 설정</span>}
+                        {persona.isPrimary && <span className="se-chip is-info">{t("admin.contentManagement.scenario.managementUi.primaryPersona")}</span>}
+                        {persona.culture && <span className="se-chip">{t("admin.contentManagement.scenario.managementUi.cultureSettings")}</span>}
                         <ChevronDown className="se-actor-chevron h-4 w-4" aria-hidden="true" />
                       </summary>
                       <div className="se-actor-body">
-                        <EditorGroup flat title="프로필" description="등록된 페르소나를 고르면 성격 유형이 자동으로 채워집니다."
+                        <EditorGroup flat title={t("admin.contentManagement.scenario.managementUi.profile")} description={t("admin.contentManagement.scenario.managementUi.profileDescription")}
                           actions={
                             <Button
                               type="button"
@@ -2488,11 +2487,11 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               variant="ghost"
                               size="sm"
                               className="se-danger-ghost"
-                              aria-label={`${index + 1}번 대화 상대 삭제`}
+                              aria-label={t("admin.contentManagement.scenario.managementUi.removeActor", { number: index + 1 })}
                               data-testid={`remove-persona-${index}`}
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              <span>삭제</span>
+                              <span>{t("admin.contentManagement.scenario.managementUi.delete")}</span>
                             </Button>
                           }>
                           <FieldGrid cols={3}>
@@ -2525,7 +2524,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                   <SelectItem value="__new_persona__">
                                     <div className="flex items-center gap-2 font-medium text-[color:var(--editor-sky)]">
                                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                                      <span>페르소나 신규 생성</span>
+                      <span>{t('admin.contentManagement.scenario.createPersona')}</span>
                                     </div>
                                   </SelectItem>
                                   {getAvailablePersonasForSlot().length === 0 ? (
@@ -2551,17 +2550,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 id={`persona-name-${index}`}
                                 value={persona.name}
                                 onChange={(e) => updatePersona({ name: e.target.value })}
-                                placeholder={t('admin.scenarioManager.form.personaNamePlaceholder', '예: 김서연')}
+                                placeholder={t('admin.scenarioManager.form.personaNamePlaceholder')}
                                 data-testid={`input-persona-name-${index}`}
                                 className="bg-white"
                               />
                             </Field>
-                            <Field label={t('admin.scenarioManager.form.personaNameEn', '영어 이름')} htmlFor={`persona-name-en-${index}`}>
+                            <Field label={t('admin.scenarioManager.form.personaNameEn')} htmlFor={`persona-name-en-${index}`}>
                               <Input
                                 id={`persona-name-en-${index}`}
                                 value={(persona as any).nameEn ?? ''}
                                 onChange={(e) => updatePersona({ nameEn: e.target.value } as any)}
-                                placeholder="e.g. Seoyeon Kim (로컬 언어 외에서 표시)"
+                                placeholder={t("admin.contentManagement.scenario.managementUi.personaNameEnPlaceholder")}
                                 data-testid={`input-persona-name-en-${index}`}
                                 className="bg-white"
                               />
@@ -2613,7 +2612,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           </FieldGrid>
                         </EditorGroup>
 
-                        <EditorGroup flat title="대화 속 입장" description="이 인물이 무엇을 원하고, 무엇을 양보할 수 있는지 정합니다.">
+                        <EditorGroup flat title={t("admin.contentManagement.scenario.managementUi.conversationPosition")} description={t("admin.contentManagement.scenario.managementUi.conversationPositionDescription")}>
                           <Field label={t('admin.scenarioManager.form.personaStance')} htmlFor={`persona-stance-${index}`} required>
                             <AutoResizeTextarea
                               id={`persona-stance-${index}`}
@@ -2648,7 +2647,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           </FieldGrid>
                         </EditorGroup>
 
-                        <AdvancedDisclosure summary="등장 방식과 음성" description="여러 상대가 순서대로 등장할 때 사용합니다.">
+                        <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.appearanceVoice")} description={t("admin.contentManagement.scenario.managementUi.appearanceVoiceDescription")}>
                           <label htmlFor={`persona-isprimary-${index}`} className="se-check">
                             <input
                               type="checkbox"
@@ -2669,10 +2668,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 setFormData(prev => ({ ...prev, personas: newPersonas }));
                               }}
                             />
-                            <span><strong>주 상대로 지정</strong><small>대화를 처음 시작하는 인물입니다. 한 명만 지정할 수 있습니다.</small></span>
+                            <span><strong>{t("admin.contentManagement.scenario.managementUi.primarySpeaker")}</strong><small>{t("admin.contentManagement.scenario.managementUi.primarySpeakerDescription")}</small></span>
                           </label>
                           <FieldGrid>
-                            <Field label="음성 ID" htmlFor={`persona-voiceid-${index}`} optional hint="ElevenLabs 음성 ID. 비워 두면 기본 음성을 씁니다.">
+                            <Field label={t("admin.contentManagement.scenario.managementUi.voiceId")} htmlFor={`persona-voiceid-${index}`} optional hint={t("admin.contentManagement.scenario.managementUi.voiceIdHint")}>
                               <Input
                                 id={`persona-voiceid-${index}`}
                                 value={persona.voiceId ?? ''}
@@ -2681,17 +2680,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 className="bg-white font-mono text-sm"
                               />
                             </Field>
-                            <Field label="첫 대사" htmlFor={`persona-entryline-${index}`} optional hint="이 인물이 대화에 들어올 때 처음 하는 말입니다.">
+                            <Field label={t("admin.contentManagement.scenario.managementUi.entryLine")} htmlFor={`persona-entryline-${index}`} optional hint={t("admin.contentManagement.scenario.managementUi.entryLineHint")}>
                               <Input
                                 id={`persona-entryline-${index}`}
                                 value={persona.entryLine ?? ''}
                                 onChange={(e) => updatePersona({ entryLine: e.target.value })}
-                                placeholder="예: 잠깐 제가 이야기를 이어받겠습니다."
+                                placeholder={t("admin.contentManagement.scenario.managementUi.entryLinePlaceholder")}
                                 className="bg-white"
                               />
                             </Field>
                           </FieldGrid>
-                          <Field label="등장 계기가 되는 표현" htmlFor={`persona-triggerhints-${index}`} optional hint="한 줄에 하나씩 입력합니다. 학습자가 이런 말을 하면 이 인물로 전환됩니다.">
+                          <Field label={t("admin.contentManagement.scenario.managementUi.triggerExpressions")} htmlFor={`persona-triggerhints-${index}`} optional hint={t("admin.contentManagement.scenario.managementUi.triggerExpressionsHint")}>
                             <AutoResizeTextarea
                               id={`persona-triggerhints-${index}`}
                               value={(persona.triggerHints ?? []).join('\n')}
@@ -2699,15 +2698,15 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 const hints = e.target.value.split('\n').map((s: string) => s.trim()).filter(Boolean);
                                 updatePersona({ triggerHints: hints });
                               }}
-                              placeholder={'예: 예산 승인\n법무 검토 필요'}
+                              placeholder={t("admin.contentManagement.scenario.managementUi.triggerHintsPlaceholder")}
                               className="bg-white whitespace-pre-wrap text-sm"
                             />
                           </Field>
                         </AdvancedDisclosure>
 
-                        <AdvancedDisclosure summary="반응 방식" description="감정 변화, 말투, 양보 조건 등 세부 반응을 정합니다.">
+                        <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.reactions")} description={t("admin.contentManagement.scenario.managementUi.reactionsDescription")}>
                           <div className="se-inline-actions">
-                            <p className="se-field-hint">시나리오 내용을 바탕으로 초안을 만든 뒤 다듬을 수 있습니다.</p>
+                            <p className="se-field-hint">{t("admin.contentManagement.scenario.managementUi.draftHint")}</p>
                             <AiGenerateButton
                               onClick={() => handleGenerateNpcBehaviorHarness(index)}
                               loading={!!isGeneratingNpcBehaviorHarness[index]}
@@ -2743,19 +2742,19 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   {formData.personas.length === 0 && (
                     <div className="se-empty">
                       <UserX className="h-6 w-6" aria-hidden="true" />
-                      <p className="se-empty-title">아직 대화 상대가 없습니다</p>
+                      <p className="se-empty-title">{t('admin.contentManagement.scenario.noConversationPartners')}</p>
                       <p>{t('admin.scenarioManager.form.personaRequired')}</p>
                     </div>
                   )}
                 </div>
 
-                <EditorGroup title="아바타 표시" description="실시간 아바타 허용 정책은 아래의 정책 저장 버튼으로 별도 반영합니다. 영상 클립 설정은 상단 저장에 포함됩니다.">
+                <EditorGroup title={t("admin.contentManagement.scenario.managementUi.avatarDisplay")} description={t("admin.contentManagement.scenario.managementUi.avatarPolicyDescription")}>
                   <ScenarioLiveAvatarPolicy key={editingScenario?.id ?? "new"} scenarioId={editingScenario?.id} />
                   {canManageVideoAvatar && (
                     <ToggleRow
                       id="useVideoAvatar"
-                      label="기본 아바타에 영상 클립 사용"
-                      description={formData.useVideoAvatar ? '페르소나 영상 클립을 재생합니다' : '정적 이미지를 사용합니다'}
+                      label={t("admin.contentManagement.scenario.managementUi.useVideoClips")}
+                      description={formData.useVideoAvatar ? t("admin.contentManagement.scenario.managementUi.videoAvatarOn") : t("admin.contentManagement.scenario.managementUi.videoAvatarOff")}
                       checked={formData.useVideoAvatar || false}
                       onCheckedChange={(checked) => setFormData(prev => ({ ...prev, useVideoAvatar: checked }))}
                     />
@@ -2765,8 +2764,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
               {/* ── 학습 목표와 성공 기준 ── */}
               <ScenarioEditorRegion sections="goals" id="section-success-criteria" className="se-stack">
-                <EditorGroup title={<>학습 목표<SectionIssueIcon sectionId="section-success-criteria" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
-                  description="학습자가 이 대화에서 무엇을 해내야 하는지 정합니다.">
+                <EditorGroup title={<>{t("admin.contentManagement.scenario.managementUi.learningObjectives")}<SectionIssueIcon sectionId="section-success-criteria" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
+                  description={t("admin.contentManagement.scenario.managementUi.learningObjectivesDescription")}>
                   <Field label={t('admin.scenarioManager.form.objectiveType')} htmlFor="objectiveType" className="se-narrow">
                     <Select
                       value={formData.objectiveType || ''}
@@ -2776,11 +2775,11 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         <SelectValue placeholder={t('admin.scenarioManager.form.selectObjectiveType')} />
                       </SelectTrigger>
                       <SelectContent>
-                        {OBJECTIVE_TYPES.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                        {OBJECTIVE_TYPES.map(([value], index) => <SelectItem key={value} value={value}>{t(`admin.contentManagement.scenario.managementUi.objectiveTypeLabels.${index}`)}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field label={t('admin.scenarioManager.form.objectives')} htmlFor="objectives" hint="한 줄에 목표 하나씩 입력합니다.">
+                  <Field label={t('admin.scenarioManager.form.objectives')} htmlFor="objectives" hint={t("admin.contentManagement.scenario.managementUi.objectivesHint")}>
                     <AutoResizeTextarea
                       id="objectives"
                       value={formData.objectives.join('\n')}
@@ -2788,14 +2787,14 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         ...prev,
                         objectives: e.target.value.split('\n').filter(obj => obj.trim())
                       }))}
-                      placeholder={'각 부서의 이해관계와 우려사항 파악\n부서 간 갈등을 중재하고 합의점 도출\n품질과 일정을 균형있게 고려한 현실적 해결책 제시'}
+                      placeholder={t("admin.contentManagement.scenario.managementUi.objectivesPlaceholder")}
                       className="min-h-[100px] bg-white whitespace-pre-wrap"
                       data-testid="textarea-objectives"
                     />
                   </Field>
                 </EditorGroup>
 
-                <EditorGroup title="성공 기준" description="대화 결과를 네 단계로 구분합니다. 위에서 아래로 갈수록 낮은 결과입니다.">
+                <EditorGroup title={t("admin.contentManagement.scenario.managementUi.successCriteria")} description={t("admin.contentManagement.scenario.managementUi.successCriteriaDescription")}>
                   <ol className="se-tiers">
                     {([
                       { key: 'optimal', label: t('admin.scenarioManager.form.optimal'), placeholder: '모든 부서가 만족하는 타협안 도출' },
@@ -2826,8 +2825,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
               {/* ── 대화 흐름 ── */}
               <ScenarioEditorRegion sections="flow" className="se-stack">
                 <EditorGroup id="section-flow-graph"
-                  title={<>대화 단계<SectionIssueIcon sectionId="section-flow-graph" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
-                  description="단계마다 학습자가 할 일과 다음 단계로 넘어가는 조건을 정합니다. 설정하지 않으면 기존 동작을 유지합니다.">
+                  title={<>{t("admin.contentManagement.scenario.managementUi.conversationStages")}<SectionIssueIcon sectionId="section-flow-graph" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
+                  description={t("admin.contentManagement.scenario.managementUi.conversationStagesDescription")}>
                   <FlowGraphBuilder
                     focused
                     key={`fg-${builderKey}`}
@@ -2836,10 +2835,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   />
                 </EditorGroup>
 
-                <AdvancedDisclosure summary="상대 자동 전환과 종료 규칙" description="조건에 따라 대화 상대를 바꾸거나 대화를 끝냅니다.">
+                <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.autoSwitchEnd")} description={t("admin.contentManagement.scenario.managementUi.autoSwitchEndDescription")}>
                   <EditorGroup flat id="section-persona-switch"
-                    title={<>상대 자동 전환<SectionIssueIcon sectionId="section-persona-switch" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
-                    description="조건이 맞으면 다른 대화 상대가 등장합니다.">
+                    title={<>{t("admin.contentManagement.scenario.managementUi.autoSwitch")}<SectionIssueIcon sectionId="section-persona-switch" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
+                    description={t("admin.contentManagement.scenario.managementUi.autoSwitchDescription")}>
                     <PersonaSwitchRulesBuilder
                       key={`psr-${builderKey}`}
                       defaultValue={personaSwitchRulesValue}
@@ -2847,7 +2846,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       personaCount={Math.max(2, formData.personas.length)}
                     />
                   </EditorGroup>
-                  <EditorGroup flat title="자동 종료 조건" description="성공, 실패, 시간 초과 조건 중 하나라도 충족하면 대화를 끝냅니다.">
+                  <EditorGroup flat title={t("admin.contentManagement.scenario.managementUi.endConditions")} description={t("admin.contentManagement.scenario.managementUi.endConditionsDescription")}>
                     <TerminationRulesBuilder
                       key={`tr-${builderKey}`}
                       defaultValue={terminationRulesValue}
@@ -2856,12 +2855,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   </EditorGroup>
                 </AdvancedDisclosure>
 
-                <AdvancedDisclosure summary="시뮬레이션 정책" description="감정 변화 폭, 돌발 상황의 종류와 빈도를 조정합니다. 끄면 전역 기본값을 씁니다.">
+                <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.simulationPolicy")} description={t("admin.contentManagement.scenario.managementUi.simulationPolicyDescription")}>
               <div id="section-simulation-harness" className="se-stack">
                 <ToggleRow
                   id="harness-enabled"
-                  label={<>시나리오 전용 정책 사용<SectionIssueIcon sectionId="section-simulation-harness" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
-                  description={harnessEnabled ? '아래 설정이 이 시나리오에 적용됩니다.' : '전역 기본값이 적용됩니다.'}
+                  label={<>{t("admin.contentManagement.scenario.managementUi.useScenarioPolicy")}<SectionIssueIcon sectionId="section-simulation-harness" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
+                  description={harnessEnabled ? t("admin.contentManagement.scenario.managementUi.harness.enabledDescription") : t("admin.contentManagement.scenario.managementUi.harness.disabledDescription")}
                   checked={harnessEnabled}
                   onCheckedChange={setHarnessEnabled}
                 />
@@ -2870,20 +2869,20 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   <div className="space-y-4">
                     {/* Affective Axes */}
                     <div>
-                      <Label className="text-xs font-semibold text-slate-700 mb-1 block">어펙티브 레이어 축 (쉼표로 구분)</Label>
+                      <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.axes")}</Label>
                       <Input
                         value={harnessAffectiveAxes}
                         onChange={e => setHarnessAffectiveAxes(e.target.value)}
                         placeholder="affective.intensity,relational.trust,cognitive.confusion,motivational.interest"
                         className="text-xs h-8"
                       />
-                      <p className="text-xs text-slate-400 mt-0.5">AI가 조절할 어펙티브 레이어 축 목록 (기본: affective.intensity, relational.trust, cognitive.confusion, motivational.interest)</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{t("admin.contentManagement.scenario.managementUi.harness.axesHelp", { axes: "affective.intensity, relational.trust, cognitive.confusion, motivational.interest" })}</p>
                     </div>
 
                     {/* Emotion Tool Limits */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">턴당 감정 업데이트 횟수 (최대)</Label>
+                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.maxCalls")}</Label>
                         <Input
                           type="number"
                           min={1} max={10}
@@ -2893,7 +2892,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         />
                       </div>
                       <div>
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">호출당 감정 변화량 상한 (1–100)</Label>
+                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.maxDelta")}</Label>
                         <Input
                           type="number"
                           min={1} max={100}
@@ -2906,7 +2905,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
                     {/* Allowed Incident Types */}
                     <div>
-                      <Label className="text-xs font-semibold text-slate-700 mb-1 block">허용 이벤트 유형</Label>
+                      <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.allowedTypes")}</Label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1 gap-x-3">
                         {HARNESS_ALL_INCIDENT_TYPES.map(type => (
                           <label key={type} className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
@@ -2922,7 +2921,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               }}
                               className="h-3.5 w-3.5 accent-blue-600"
                             />
-                            {type}
+                            {t(`admin.contentManagement.scenario.managementUi.harness.incidentTypes.${type}`)}
                           </label>
                         ))}
                       </div>
@@ -2931,7 +2930,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                     {/* Cooldowns */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">전역 이벤트 쿨다운 (초)</Label>
+                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.globalCooldown")}</Label>
                         <Input
                           type="number" min={0}
                           value={harnessGlobalCooldownSec}
@@ -2940,7 +2939,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         />
                       </div>
                       <div>
-                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">동일 유형 이벤트 쿨다운 (초)</Label>
+                        <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.perTypeCooldown")}</Label>
                         <Input
                           type="number" min={0}
                           value={harnessPerTypeCooldownSec}
@@ -2958,45 +2957,45 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         onChange={e => setHarnessStateUpdatesEnabled(e.target.checked)}
                         className="h-4 w-4 accent-blue-600"
                       />
-                      <Label className="text-xs font-semibold text-slate-700 cursor-pointer">시나리오 상태 업데이트 허용 (update_scenario_state)</Label>
+                      <Label className="text-xs font-semibold text-slate-700 cursor-pointer">{t("admin.contentManagement.scenario.managementUi.harness.stateUpdates")}</Label>
                     </div>
 
                     {/* Preferred Signals */}
                     <div>
-                      <Label className="text-xs font-semibold text-slate-700 mb-1 block">선호 신호 (preferredSignals, 선택사항)</Label>
+                      <Label className="text-xs font-semibold text-slate-700 mb-1 block">{t("admin.contentManagement.scenario.managementUi.harness.preferredSignals")}</Label>
                       {harnessPreferredSignals.map((sig, idx) => (
                         <div key={idx} className="flex gap-2 mb-1">
                           <Input
-                            placeholder="감정 축 (예: anger)"
+                            placeholder={t("admin.contentManagement.scenario.managementUi.harness.signalKeyPlaceholder")}
                             value={sig.key}
                             onChange={e => setHarnessPreferredSignals(prev => prev.map((s, i) => i === idx ? { ...s, key: e.target.value } : s))}
                             className="text-xs h-7 flex-1"
                           />
                           <Input
-                            placeholder="신호 설명"
+                            placeholder={t("admin.contentManagement.scenario.managementUi.harness.signalValuePlaceholder")}
                             value={sig.value}
                             onChange={e => setHarnessPreferredSignals(prev => prev.map((s, i) => i === idx ? { ...s, value: e.target.value } : s))}
                             className="text-xs h-7 flex-1"
                           />
-                          <button type="button" onClick={() => setHarnessPreferredSignals(prev => prev.filter((_, i) => i !== idx))} className="text-slate-400 hover:text-red-500 text-xs px-1" aria-label="신호 삭제"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                          <button type="button" onClick={() => setHarnessPreferredSignals(prev => prev.filter((_, i) => i !== idx))} className="text-slate-400 hover:text-red-500 text-xs px-1" aria-label={t("admin.contentManagement.scenario.managementUi.harness.removeSignal")}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                         </div>
                       ))}
                       <button
                         type="button"
                         onClick={() => setHarnessPreferredSignals(prev => [...prev, { key: '', value: '' }])}
                         className="text-xs text-blue-600 hover:text-blue-800 mt-1"
-                      >+ 신호 추가</button>
+                      >{t("admin.contentManagement.scenario.managementUi.harness.addSignal")}</button>
                     </div>
 
                     {/* Effective Settings Live Preview — editable inline (structured mode) */}
                     {!harnessShowRaw && harnessEffective?.valid && (
                       <div className="pt-2 border-t border-slate-100">
-                        <p className="text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">적용될 실제 값 미리보기 <span className="normal-case font-normal text-blue-500">(직접 편집 가능)</span></p>
+                        <p className="text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">{t("admin.contentManagement.scenario.managementUi.harness.effectivePreview")} <span className="normal-case font-normal text-blue-500">{t("admin.contentManagement.scenario.managementUi.harness.editable")}</span></p>
                         <div className="bg-slate-50 rounded-md p-3 text-xs space-y-2.5 text-slate-700">
 
                           {/* Affective Axes — removable chips + add input */}
                           <div>
-                            <span className="font-medium text-slate-500 block mb-1">어펙티브 레이어 축:</span>
+                            <span className="font-medium text-slate-500 block mb-1">{t("admin.contentManagement.scenario.managementUi.harness.axesLabel")}</span>
                             <div className="flex gap-1 flex-wrap items-center">
                               {harnessEffective.affectiveAxes!.map(e => (
                                 <span key={e} className="inline-flex items-center gap-0.5 bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">
@@ -3008,7 +3007,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                       setHarnessAffectiveAxes(updated.join(','));
                                     }}
                                     className="ml-0.5 text-blue-400 hover:text-red-500 leading-none"
-                                    title="제거"
+                                    title={t("admin.contentManagement.scenario.managementUi.harness.remove")}
                                   >×</button>
                                 </span>
                               ))}
@@ -3026,7 +3025,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                     setPreviewEmotionInput('');
                                   }
                                 }}
-                                placeholder="+ 추가"
+                                placeholder={t("admin.contentManagement.scenario.managementUi.harness.add")}
                                 className="border border-dashed border-slate-300 rounded px-1.5 py-0.5 text-xs w-20 focus:outline-none focus:border-blue-400 bg-white"
                               />
                             </div>
@@ -3035,7 +3034,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           {/* Numeric fields row */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                             <label className="flex items-center gap-2">
-                              <span className="font-medium text-slate-500 shrink-0">턴당 최대 호출:</span>
+                              <span className="font-medium text-slate-500 shrink-0">{t("admin.contentManagement.scenario.managementUi.harness.maxCallsLabel")}</span>
                               <input
                                 type="number"
                                 min={1} max={20}
@@ -3045,7 +3044,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               />
                             </label>
                             <label className="flex items-center gap-2">
-                              <span className="font-medium text-slate-500 shrink-0">호출당 변화량:</span>
+                              <span className="font-medium text-slate-500 shrink-0">{t("admin.contentManagement.scenario.managementUi.harness.maxDeltaLabel")}</span>
                               <input
                                 type="number"
                                 min={1} max={100}
@@ -3055,7 +3054,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               />
                             </label>
                             <label className="flex items-center gap-2">
-                              <span className="font-medium text-slate-500 shrink-0">전역 쿨다운:</span>
+                              <span className="font-medium text-slate-500 shrink-0">{t("admin.contentManagement.scenario.managementUi.harness.globalCooldownLabel")}</span>
                               <input
                                 type="number"
                                 min={0}
@@ -3063,10 +3062,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 onChange={e => setHarnessGlobalCooldownSec(e.target.value)}
                                 className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-blue-400 bg-white"
                               />
-                              <span className="text-slate-400">초</span>
+                              <span className="text-slate-400">{t("admin.contentManagement.scenario.managementUi.harness.seconds")}</span>
                             </label>
                             <label className="flex items-center gap-2">
-                              <span className="font-medium text-slate-500 shrink-0">유형 쿨다운:</span>
+                              <span className="font-medium text-slate-500 shrink-0">{t("admin.contentManagement.scenario.managementUi.harness.perTypeCooldownLabel")}</span>
                               <input
                                 type="number"
                                 min={0}
@@ -3074,13 +3073,13 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 onChange={e => setHarnessPerTypeCooldownSec(e.target.value)}
                                 className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-blue-400 bg-white"
                               />
-                              <span className="text-slate-400">초</span>
+                              <span className="text-slate-400">{t("admin.contentManagement.scenario.managementUi.harness.seconds")}</span>
                             </label>
                           </div>
 
                           {/* State updates toggle */}
                           <label className="flex items-center gap-2 cursor-pointer select-none">
-                            <span className="font-medium text-slate-500">상태 업데이트:</span>
+                            <span className="font-medium text-slate-500">{t("admin.contentManagement.scenario.managementUi.harness.stateUpdatesLabel")}</span>
                             <input
                               type="checkbox"
                               checked={harnessStateUpdatesEnabled}
@@ -3088,13 +3087,13 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               className="h-3.5 w-3.5 accent-blue-600"
                             />
                             <span className={harnessStateUpdatesEnabled ? 'text-green-600' : 'text-slate-400'}>
-                              {harnessStateUpdatesEnabled ? '허용' : '비허용'}
+                              {harnessStateUpdatesEnabled ? t("admin.contentManagement.scenario.managementUi.harness.allowed") : t("admin.contentManagement.scenario.managementUi.harness.notAllowed")}
                             </span>
                           </label>
 
                           {/* Allowed incident types — toggleable chips */}
                           <div>
-                            <span className="font-medium text-slate-500 block mb-1">허용 이벤트 ({harnessAllowedTypes.length}):</span>
+                            <span className="font-medium text-slate-500 block mb-1">{t("admin.contentManagement.scenario.managementUi.harness.allowedEvents", { count: harnessAllowedTypes.length })}</span>
                             <div className="flex flex-wrap gap-1">
                               {HARNESS_ALL_INCIDENT_TYPES.map(type => {
                                 const active = harnessAllowedTypes.includes(type);
@@ -3115,7 +3114,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                         : 'bg-white text-slate-400 border-slate-200 hover:border-slate-400 hover:text-slate-600'
                                     }`}
                                   >
-                                    {type}
+                                    {t(`admin.contentManagement.scenario.managementUi.harness.incidentTypes.${type}`)}
                                   </button>
                                 );
                               })}
@@ -3125,7 +3124,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           {/* Preferred signals (read-only display — edited above) */}
                           {Object.keys(harnessEffective.preferredSignals!).length > 0 && (
                             <div>
-                              <span className="font-medium text-slate-500">선호 신호:</span>{' '}
+                              <span className="font-medium text-slate-500">{t("admin.contentManagement.scenario.managementUi.harness.preferredSignalsLabel")}</span>{" "}
                               {Object.entries(harnessEffective.preferredSignals!).map(([k, v]) => (
                                 <span key={k} className="mr-1.5"><span className="font-mono text-blue-600">{k}</span>: {v}</span>
                               ))}
@@ -3165,7 +3164,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           setHarnessShowRaw(v => !v);
                         }}
                         className="text-xs text-slate-500 hover:text-slate-700 underline"
-                      >{harnessShowRaw ? '← 구조화 편집기로 돌아가기' : '고급: JSON 직접 편집'}</button>
+                      >{harnessShowRaw ? t("admin.contentManagement.scenario.managementUi.harness.rawBack") : t("admin.contentManagement.scenario.managementUi.harness.rawEdit")}</button>
                       {harnessShowRaw && (
                         <div className="mt-2 flex gap-3 items-start">
                           <div className="flex-1 min-w-0">
@@ -3179,26 +3178,26 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           </div>
                           {/* Live preview panel for raw JSON mode */}
                           <div className="w-56 shrink-0 bg-slate-50 rounded-md p-3 text-xs border border-slate-200">
-                            <p className="font-semibold text-slate-500 mb-2 uppercase tracking-wide text-[10px]">실시간 미리보기</p>
+                            <p className="font-semibold text-slate-500 mb-2 uppercase tracking-wide text-[10px]">{t("admin.contentManagement.scenario.managementUi.harness.livePreview")}</p>
                             {!harnessEffective?.valid ? (
                               <div className="space-y-1">
                                 {'parseError' in (harnessEffective ?? {}) && (
-                                  <p className="text-red-500 font-medium">{(harnessEffective as any).parseError}</p>
+                                  <p className="text-red-500 font-medium">{t("admin.contentManagement.scenario.managementUi.rawJsonInvalid")}</p>
                                 )}
                                 {harnessEffective && !('parseError' in harnessEffective) && Object.entries(harnessEffective.fieldErrors ?? {}).length > 0 && (
                                   <div>
-                                    <p className="text-red-500 font-medium mb-1">스키마 오류:</p>
-                                    {Object.entries(harnessEffective.fieldErrors!).map(([path, msg]) => (
-                                      <p key={path} className="text-red-400"><span className="font-mono">{path || '(root)'}</span>: {msg}</p>
+                                    <p className="text-red-500 font-medium mb-1">{t("admin.contentManagement.scenario.managementUi.harness.schemaError")}</p>
+                                    {Object.entries(harnessEffective.fieldErrors!).map(([path]) => (
+                                      <p key={path} className="text-red-400"><span className="font-mono">{path || '(root)'}</span>: {t("admin.contentManagement.scenario.managementUi.schemaValidationFailure")}</p>
                                     ))}
                                   </div>
                                 )}
-                                {!harnessEffective && <p className="text-slate-400 italic">JSON을 입력하세요</p>}
+                                {!harnessEffective && <p className="text-slate-400 italic">{t("admin.contentManagement.scenario.managementUi.harness.enterJson")}</p>}
                               </div>
                             ) : (
                               <div className="space-y-2 text-slate-700">
                                 {harnessEffective.usingDefaults && (
-                                  <p className="text-amber-600 text-[10px]">비어있음 — 기본값 표시 중</p>
+                                   <p className="text-amber-600 text-[10px]">{t("admin.contentManagement.scenario.managementUi.harness.usingDefaults")}</p>
                                 )}
                                 {harnessWarnings.length > 0 && (
                                   <div className="rounded bg-amber-50 border border-amber-200 px-2 py-1.5 space-y-1">
@@ -3211,7 +3210,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                   </div>
                                 )}
                                 <div>
-                                  <p className="text-slate-400 text-[10px] mb-0.5">어펙티브 레이어 축</p>
+                                  <p className="text-slate-400 text-[10px] mb-0.5">{t("admin.contentManagement.scenario.managementUi.harness.effectiveAxes")}</p>
                                   <div className="flex flex-wrap gap-0.5">
                                     {harnessEffective.affectiveAxes!.map(e => (
                                       <span key={e} className="bg-blue-100 text-blue-700 px-1 py-0.5 rounded text-[10px]">{e}</span>
@@ -3219,20 +3218,20 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                   </div>
                                 </div>
                                 <div>
-                                  <p className="text-slate-400 text-[10px] mb-0.5">도구 정책</p>
-                                  <p>호출/턴: <span className="font-semibold">{harnessEffective.maxCallsPerTurn}</span></p>
-                                  <p>변화량: <span className="font-semibold">{harnessEffective.maxDeltaPerCall}</span></p>
-                                  <p>전역 쿨다운: <span className="font-semibold">{harnessEffective.globalCooldownSec}s</span></p>
-                                  <p>유형 쿨다운: <span className="font-semibold">{harnessEffective.perTypeCooldownSec}s</span></p>
-                                  <p>상태 업데이트: <span className={`font-semibold ${harnessEffective.stateUpdatesEnabled ? 'text-green-600' : 'text-slate-400'}`}>{harnessEffective.stateUpdatesEnabled ? '켜짐' : '꺼짐'}</span></p>
+                                  <p className="text-slate-400 text-[10px] mb-0.5">{t("admin.contentManagement.scenario.managementUi.harness.toolPolicy")}</p>
+                                  <p>{t("admin.contentManagement.scenario.managementUi.harness.callsPerTurn")} <span className="font-semibold">{harnessEffective.maxCallsPerTurn}</span></p>
+                                  <p>{t("admin.contentManagement.scenario.managementUi.harness.deltaPerCall")} <span className="font-semibold">{harnessEffective.maxDeltaPerCall}</span></p>
+                                  <p>{t("admin.contentManagement.scenario.managementUi.harness.globalCooldownPreview")} <span className="font-semibold">{harnessEffective.globalCooldownSec}s</span></p>
+                                  <p>{t("admin.contentManagement.scenario.managementUi.harness.typeCooldownPreview")} <span className="font-semibold">{harnessEffective.perTypeCooldownSec}s</span></p>
+                                  <p>{t("admin.contentManagement.scenario.managementUi.harness.stateUpdatesLabel")} <span className={`font-semibold ${harnessEffective.stateUpdatesEnabled ? 'text-green-600' : 'text-slate-400'}`}>{harnessEffective.stateUpdatesEnabled ? t("admin.contentManagement.scenario.managementUi.harness.enabled") : t("admin.contentManagement.scenario.managementUi.harness.disabled")}</span></p>
                                 </div>
                                 <div>
-                                  <p className="text-slate-400 text-[10px] mb-0.5">허용 이벤트 ({harnessEffective.allowedTypes!.length})</p>
-                                  <p className="text-slate-600 leading-relaxed">{harnessEffective.allowedTypes!.join(', ') || '없음'}</p>
+                                  <p className="text-slate-400 text-[10px] mb-0.5">{t("admin.contentManagement.scenario.managementUi.harness.allowedEvents", { count: harnessEffective.allowedTypes!.length })}</p>
+                                  <p className="text-slate-600 leading-relaxed">{harnessEffective.allowedTypes!.map(type => t(`admin.contentManagement.scenario.managementUi.harness.incidentTypes.${type}`)).join(", ") || t("admin.contentManagement.scenario.managementUi.harness.none")}</p>
                                 </div>
                                 {Object.keys(harnessEffective.preferredSignals!).length > 0 && (
                                   <div>
-                                    <p className="text-slate-400 text-[10px] mb-0.5">선호 신호</p>
+                                    <p className="text-slate-400 text-[10px] mb-0.5">{t("admin.contentManagement.scenario.managementUi.harness.preferredSignalsLabel")}</p>
                                     {Object.entries(harnessEffective.preferredSignals!).map(([k, v]) => (
                                       <p key={k}><span className="font-mono text-blue-600">{k}</span>: {v}</p>
                                     ))}
@@ -3253,7 +3252,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
               {/* ── 평가 방식 ── */}
               <ScenarioEditorRegion sections="assessment" className="se-stack">
                 <EditorGroup title={t('admin.scenarioManager.form.evaluationCriteria')} description={t('admin.scenarioManager.form.evaluationCriteriaHelp')}>
-                  <Field label="적용할 기준 세트" htmlFor="evaluationCriteria" className="se-narrow">
+                  <Field label={t("admin.contentManagement.scenario.managementUi.assessmentSet")} htmlFor="evaluationCriteria" className="se-narrow">
                     <Select
                       value={formData.evaluationCriteriaSetId || 'default'}
                       onValueChange={(val) => setFormData(prev => ({ ...prev, evaluationCriteriaSetId: val === 'default' ? '' : val }))}
@@ -3287,8 +3286,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                 />
 
                 <EditorGroup id="section-evaluation"
-                  title={<>세부 평가 기준<SectionIssueIcon sectionId="section-evaluation" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
-                  description="점수 항목의 가중치와 판단 신호를 이 시나리오에 맞게 조정합니다. 비워 두면 기준 세트를 그대로 씁니다."
+                  title={<>{t("admin.contentManagement.scenario.managementUi.assessmentDetails")}<SectionIssueIcon sectionId="section-evaluation" issuesBySectionId={liveIssuesBySectionId.size > 0 ? liveIssuesBySectionId : issuesBySectionId} /></>}
+                  description={t("admin.contentManagement.scenario.managementUi.assessmentDetailsDescription")}
                   actions={<AiGenerateButton onClick={handleGenerateEvaluationHarness} loading={isGeneratingEvaluationHarness}
                     disabled={!canGenerateAI || isGeneratingEvaluationHarness || isAnyGenerating}
                     blockedReason={aiBlockedReason({ needsContext: !canGenerateAI, otherRunning: isAnyGenerating && !isGeneratingEvaluationHarness })} />}>
@@ -3299,8 +3298,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   />
                 </EditorGroup>
 
-                <AdvancedDisclosure summary="분석 지표와 비교 그룹" description="리포트에 표시할 섹션과 추적 지표, 비교 기준 그룹을 정합니다.">
-                  <Field label="추적 지표">
+                <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.analyticsGroups")} description={t("admin.contentManagement.scenario.managementUi.analyticsDescription")}>
+                  <Field label={t("admin.contentManagement.scenario.managementUi.trackedMetrics")}>
                     <div className="se-check-grid">
                       {TRACKED_METRICS.map((metric) => (
                         <label key={metric} className="se-check-chip">
@@ -3315,12 +3314,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               }
                             }}
                           />
-                          <span>{metric}</span>
+                          <span>{t(`admin.contentManagement.scenario.managementUi.metrics.${metric}`)}</span>
                         </label>
                       ))}
                     </div>
                   </Field>
-                  <Field label="보고서 섹션" hint="선택한 섹션만 피드백 리포트에 표시됩니다. 비워 두면 모든 섹션이 표시됩니다.">
+                  <Field label={t("admin.contentManagement.scenario.managementUi.reportSections")} hint={t("admin.contentManagement.scenario.managementUi.reportSectionsHint")}>
                     <div className="se-check-grid">
                       {REPORT_SECTIONS.map((sec) => (
                         <label key={sec} className="se-check-chip">
@@ -3335,17 +3334,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               }
                             }}
                           />
-                          <span>{sec}</span>
+                          <span>{t(`admin.contentManagement.scenario.managementUi.reportSectionNames.${sec}`)}</span>
                         </label>
                       ))}
                     </div>
                   </Field>
-                  <Field label="비교 그룹" htmlFor="analytics-benchmark-group" className="se-narrow" hint="같은 그룹의 시나리오끼리 평균 점수를 비교합니다.">
+                  <Field label={t("admin.contentManagement.scenario.managementUi.benchmarkGroup")} htmlFor="analytics-benchmark-group" className="se-narrow" hint={t("admin.contentManagement.scenario.managementUi.benchmarkGroupHint")}>
                     <Input
                       id="analytics-benchmark-group"
                       value={analyticsBenchmarkGroup}
                       onChange={(e) => setAnalyticsBenchmarkGroup(e.target.value)}
-                      placeholder="예: customer-complaint"
+                      placeholder={t("admin.contentManagement.scenario.managementUi.benchmarkGroupPlaceholder")}
                       className="bg-white font-mono text-sm"
                     />
                   </Field>
@@ -3354,25 +3353,25 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
               {/* ── 이미지·영상 ── */}
               <ScenarioEditorRegion sections="media" className="se-stack">
-                <EditorGroup title="시나리오 이미지" description="목록 카드와 시작 화면에 쓰입니다. 생성하거나 이미 만든 이미지를 고르세요."
+                <EditorGroup title={t("admin.contentManagement.scenario.managementUi.scenarioImage")} description={t("admin.contentManagement.scenario.managementUi.scenarioImageDescription")}
                   actions={<Button type="button" variant="outline" size="sm" onClick={handleOpenImageSelector} className="se-secondary-action">
-                    <Folder className="h-4 w-4" aria-hidden="true" />{t('admin.scenarioManager.form.selectExisting', '기존 이미지 선택')}
+                    <Folder className="h-4 w-4" aria-hidden="true" />{t('admin.scenarioManager.form.selectExisting')}
                   </Button>}>
                   <div className="se-media">
                     <div className="se-media-preview">
                       {!formData.image ? (
-                        <div className="se-media-empty"><ImageOff className="h-6 w-6" aria-hidden="true" /><span>아직 이미지가 없습니다</span></div>
+                        <div className="se-media-empty"><ImageOff className="h-6 w-6" aria-hidden="true" /><span>{t("admin.contentManagement.scenario.managementUi.noImage")}</span></div>
                       ) : imageLoadFailed ? (
                         <div className="se-media-empty is-warn">
                           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-                          <span>이미지 파일을 찾을 수 없습니다</span>
+                          <span>{t("admin.contentManagement.scenario.managementUi.imageMissing")}</span>
                           <Button type="button" variant="ghost" size="sm" className="se-danger-ghost"
                             onClick={() => { setFormData(prev => ({ ...prev, image: '' })); setImageLoadFailed(false); }}>
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />이미지 경로 지우기
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />{t("admin.contentManagement.scenario.managementUi.clearImagePath")}
                           </Button>
                         </div>
                       ) : (
-                        <button type="button" className="se-media-frame" aria-label="이미지 크게 보기"
+                        <button type="button" className="se-media-frame" aria-label={t("admin.contentManagement.scenario.managementUi.zoomImage")}
                           onClick={() => setImagePreviewUrl(selectedImageSignedUrl || toMediaUrl(formData.image) || null)}
                           data-testid="image-preview-container">
                           <img
@@ -3382,15 +3381,15 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                             onLoad={() => setImageLoadFailed(false)}
                             data-testid="scenario-image-preview"
                           />
-                          <span className="se-media-zoom"><Eye className="h-3.5 w-3.5" aria-hidden="true" />크게 보기</span>
+                          <span className="se-media-zoom"><Eye className="h-3.5 w-3.5" aria-hidden="true" />{t("admin.contentManagement.scenario.managementUi.zoomImage")}</span>
                         </button>
                       )}
                     </div>
                     <div className="se-media-controls">
-                      <Field label={t('admin.scenarioManager.form.imagePromptLabel', '이미지 생성 설명')} htmlFor="imagePrompt" optional
-                        hint="비워 두면 시나리오 내용으로 자동 작성합니다."
+                      <Field label={t('admin.scenarioManager.form.imagePromptLabel')} htmlFor="imagePrompt" optional
+                        hint={t("admin.contentManagement.scenario.managementUi.imagePromptHint")}
                         action={<button type="button" className="se-link" onClick={handleLoadDefaultImagePrompt} disabled={!formData.title}>
-                          {t('admin.scenarioManager.form.loadDefaultPrompt', '기본 프롬프트 로드')}
+                          {t('admin.scenarioManager.form.loadDefaultPrompt')}
                         </button>}>
                         <AutoResizeTextarea
                           id="imagePrompt"
@@ -3410,9 +3409,9 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         loadingLabel={t('admin.scenarioManager.form.generatingImage')}
                         label={t('admin.scenarioManager.form.generateImage')}
                         disabled={isGeneratingImage || !formData.title || isAnyGenerating}
-                        blockedReason={aiBlockedReason({ needsContext: !formData.title, contextMessage: '시나리오 제목을 먼저 입력해 주세요', otherRunning: isAnyGenerating && !isGeneratingImage })}
+                        blockedReason={aiBlockedReason({ needsContext: !formData.title, contextMessage: t("admin.contentManagement.scenario.managementUi.scenarioTitleNeeded"), otherRunning: isAnyGenerating && !isGeneratingImage })}
                       />
-                      <Field label={t('admin.scenarioManager.form.imageUrl')} htmlFor="image" hint="이미지 경로를 직접 입력할 수도 있습니다.">
+                      <Field label={t('admin.scenarioManager.form.imageUrl')} htmlFor="image" hint={t("admin.contentManagement.scenario.managementUi.imagePathHint")}>
                         <Input
                           id="image"
                           value={formData.image || ''}
@@ -3426,12 +3425,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   </div>
                 </EditorGroup>
 
-                <EditorGroup title={t('admin.scenarioManager.form.introVideo')} description="대화 시작 전에 재생할 영상을 고릅니다.">
-                  <div role="radiogroup" aria-label="시작 영상 방식" className="se-segment">
+                <EditorGroup title={t('admin.scenarioManager.form.introVideo')} description={t("admin.contentManagement.scenario.managementUi.introVideoDescription")}>
+                  <div role="radiogroup" aria-label={t("admin.contentManagement.scenario.managementUi.videoMode")} className="se-segment">
                     {([
-                      { mode: 'none', label: '사용 안 함', hint: '영상 없이 바로 시작', Icon: VideoOff },
-                      { mode: 'default', label: '기본 영상', hint: '모든 시나리오 공통', Icon: Film },
-                      { mode: 'custom', label: '전용 영상', hint: '이 시나리오만의 영상', Icon: Video },
+                      { mode: 'none', label: t("admin.contentManagement.scenario.managementUi.videoModeOptions.none"), hint: t("admin.contentManagement.scenario.managementUi.videoModeOptions.noneHint"), Icon: VideoOff },
+                      { mode: 'default', label: t("admin.contentManagement.scenario.managementUi.videoModeOptions.default"), hint: t("admin.contentManagement.scenario.managementUi.videoModeOptions.defaultHint"), Icon: Film },
+                      { mode: 'custom', label: t("admin.contentManagement.scenario.managementUi.videoModeOptions.custom"), hint: t("admin.contentManagement.scenario.managementUi.videoModeOptions.customHint"), Icon: Video },
                     ] as const).map(({ mode, label, hint, Icon }) => (
                       <button key={mode} type="button" role="radio" aria-checked={formData.introVideoMode === mode}
                         onClick={() => setFormData(prev => ({ ...prev, introVideoMode: mode }))}
@@ -3456,19 +3455,19 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       </div>
                       <div className="se-media-controls">
                         <p className="se-field-hint">
-                          {defaultVideoInfo?.hasCustomVideo ? '교체된 공통 영상을 사용 중입니다.' : '기본 제공 영상을 사용 중입니다.'}
-                          {' '}교체하면 기본 영상을 쓰는 모든 시나리오에 적용됩니다. WebM 또는 MP4를 지원합니다.
+                          {defaultVideoInfo?.hasCustomVideo ? t("admin.contentManagement.scenario.managementUi.defaultVideoInUse") : t("admin.contentManagement.scenario.managementUi.defaultVideoOriginal")}
+                          {' '}{t("admin.contentManagement.scenario.managementUi.defaultVideoWarning")}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <Button type="button" variant="outline" size="sm" className="se-secondary-action"
                             disabled={isUploadingDefaultVideo} onClick={() => defaultVideoInputRef.current?.click()}>
                             {isUploadingDefaultVideo
-                              ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />업로드 중…</>
-                              : <><Upload className="h-4 w-4" aria-hidden="true" />공통 영상 교체</>}
+                              ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{t("admin.contentManagement.scenario.managementUi.uploading")}</>
+                              : <><Upload className="h-4 w-4" aria-hidden="true" />{t("admin.contentManagement.scenario.managementUi.replaceSharedVideo")}</>}
                           </Button>
                           {defaultVideoInfo?.hasCustomVideo && (
                             <Button type="button" variant="ghost" size="sm" className="se-danger-ghost" onClick={handleResetDefaultVideo}>
-                              기본 제공 영상으로 되돌리기
+                              {t("admin.contentManagement.scenario.managementUi.restoreDefaultVideo")}
                             </Button>
                           )}
                         </div>
@@ -3490,9 +3489,9 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                     <div className="se-media is-video">
                       <div className="se-media-preview is-dark">
                         {isGeneratingVideo ? (
-                          <div className="se-media-empty"><Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /><span>영상을 생성하고 있습니다</span></div>
+                          <div className="se-media-empty"><Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /><span>{t("admin.contentManagement.scenario.managementUi.generatingVideo")}</span></div>
                         ) : videoLoadFailed ? (
-                          <div className="se-media-empty is-warn"><AlertTriangle className="h-6 w-6" aria-hidden="true" /><span>영상을 불러올 수 없습니다. 새로 생성해 주세요.</span></div>
+                          <div className="se-media-empty is-warn"><AlertTriangle className="h-6 w-6" aria-hidden="true" /><span>{t("admin.contentManagement.scenario.managementUi.videoMissing")}</span></div>
                         ) : formData.introVideoUrl ? (
                           <div className="se-media-frame is-video" data-testid="video-preview-container">
                             <video
@@ -3511,18 +3510,18 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 <span className="se-chip">{formData.introVideoModel.includes('lite') ? 'Lite' : formData.introVideoModel.includes('fast') ? 'Fast' : 'Full'}</span>
                               )}
                               <button type="button" className="se-link" onClick={() => setVideoPreviewUrl(toMediaUrl(formData.introVideoUrl) || null)}>
-                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />크게 보기
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />{t("admin.contentManagement.scenario.managementUi.zoomVideo")}
                               </button>
                             </div>
                           </div>
                         ) : (
-                          <div className="se-media-empty"><Video className="h-6 w-6" aria-hidden="true" /><span>아직 영상이 없습니다</span></div>
+                          <div className="se-media-empty"><Video className="h-6 w-6" aria-hidden="true" /><span>{t("admin.contentManagement.scenario.managementUi.noVideo")}</span></div>
                         )}
                       </div>
                       <div className="se-media-controls">
                         <div className="flex flex-wrap items-center gap-2">
                           <Button type="button" variant="outline" size="sm" onClick={handleOpenVideoSelector} className="se-secondary-action">
-                            <Folder className="h-4 w-4" aria-hidden="true" />{t('admin.scenarioManager.form.selectExistingVideo', '기존 비디오 선택')}
+                            <Folder className="h-4 w-4" aria-hidden="true" />{t('admin.scenarioManager.form.selectExistingVideo')}
                           </Button>
                           {formData.introVideoUrl && (
                             <Button type="button" variant="ghost" size="sm" onClick={handleDeleteVideo} className="se-danger-ghost" data-testid="button-delete-video">
@@ -3530,9 +3529,9 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                             </Button>
                           )}
                         </div>
-                        <Field label={t('admin.scenarioManager.form.videoPromptLabel', '영상 생성 설명')} htmlFor="videoPrompt" optional
+                        <Field label={t('admin.scenarioManager.form.videoPromptLabel')} htmlFor="videoPrompt" optional
                           action={<button type="button" className="se-link" onClick={handleLoadDefaultVideoPrompt} disabled={!formData.title}>
-                            {t('admin.scenarioManager.form.loadDefaultPrompt', '기본 프롬프트 로드')}
+                            {t('admin.scenarioManager.form.loadDefaultPrompt')}
                           </button>}>
                           <AutoResizeTextarea
                             id="videoPrompt"
@@ -3552,9 +3551,9 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           loadingLabel={t('admin.scenarioManager.form.generatingVideo')}
                           label={editingScenario?.id ? t('admin.scenarioManager.form.generateVideo') : t('admin.scenarioManager.form.videoAfterSave')}
                           disabled={isGeneratingVideo || !editingScenario?.id || isAnyGenerating}
-                          blockedReason={aiBlockedReason({ needsContext: !editingScenario?.id, contextMessage: '시나리오를 먼저 저장해야 영상을 생성할 수 있습니다', otherRunning: isAnyGenerating && !isGeneratingVideo })}
+                          blockedReason={aiBlockedReason({ needsContext: !editingScenario?.id, contextMessage: t("admin.contentManagement.scenario.managementUi.videoScenarioMustSave"), otherRunning: isAnyGenerating && !isGeneratingVideo })}
                         />
-                        <Field label="영상 경로" htmlFor="introVideoUrl" hint="경로를 직접 입력할 수도 있습니다.">
+                        <Field label={t("admin.contentManagement.scenario.managementUi.videoPath")} htmlFor="introVideoUrl" hint={t("admin.contentManagement.scenario.managementUi.videoPathHint")}>
                           <Input
                             id="introVideoUrl"
                             value={formData.introVideoUrl || ''}
@@ -3571,20 +3570,20 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                     </div>
                   )}
 
-                  <AdvancedDisclosure summary="영상 생성 모델" description={formData.modelVideoOverride ? `이 시나리오는 ${VIDEO_MODELS.find(m => m.value === formData.modelVideoOverride)?.label ?? formData.modelVideoOverride} 모델을 사용합니다.` : '전역 기본 모델을 사용합니다.'}>
-                    <Field label="비디오 모델" htmlFor="model-video-override" className="se-narrow" hint="설정하면 시스템 전역 비디오 모델보다 우선 적용됩니다.">
+                  <AdvancedDisclosure summary={t("admin.contentManagement.scenario.managementUi.videoModelSettings")} description={formData.modelVideoOverride ? t("admin.contentManagement.scenario.managementUi.scenarioVideoModelDescription", { model: VIDEO_MODELS.find(m => m.value === formData.modelVideoOverride)?.label ?? formData.modelVideoOverride }) : t("admin.contentManagement.scenario.managementUi.globalVideoModelDescription")}>
+                    <Field label={t("admin.contentManagement.scenario.managementUi.videoModel")} htmlFor="model-video-override" className="se-narrow" hint={t("admin.contentManagement.scenario.managementUi.videoModelHint")}>
                       <Select
                         value={formData.modelVideoOverride || '__global__'}
                         onValueChange={(v) => setFormData(prev => ({ ...prev, modelVideoOverride: v === '__global__' ? '' : v }))}
                       >
                         <SelectTrigger id="model-video-override" className="bg-white">
-                          <SelectValue placeholder="전역 기본값 사용" />
+                          <SelectValue placeholder={t("admin.contentManagement.scenario.managementUi.useGlobalDefault")} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__global__">전역 기본값 사용</SelectItem>
+                          <SelectItem value="__global__">{t("admin.contentManagement.scenario.managementUi.useGlobalDefault")}</SelectItem>
                           {VIDEO_MODELS.map(m => (
                             <SelectItem key={m.value} value={m.value}>
-                              {m.label}{(m as any).recommended ? ' (권장)' : ''}
+                              {m.label}{(m as any).audioIncluded ? ` · ${t("admin.contentManagement.scenario.managementUi.modelAudioIncluded")}` : ''}{(m as any).recommended ? ` (${t("admin.contentManagement.scenario.managementUi.recommended")})` : ''}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -3596,37 +3595,37 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
               {/* ── 공개 설정 ── */}
               <ScenarioEditorRegion sections="publish" className="se-stack">
-                <EditorGroup title="공개 범위" description="누가 이 시나리오를 볼 수 있는지 정합니다.">
+                <EditorGroup title={t("admin.contentManagement.scenario.managementUi.visibility")} description={t("admin.contentManagement.scenario.managementUi.visibilityDescription")}>
                   <ToggleRow
                     id="isPublic"
-                    label={t('admin.scenarioManager.form.isPublic', '공개 시나리오')}
+                    label={t('admin.scenarioManager.form.isPublic')}
                     description={formData.isPublic
-                      ? t('admin.scenarioManager.form.isPublicOn', '일반 사용자에게 노출됩니다')
-                      : t('admin.scenarioManager.form.isPublicOff', '관리자/운영자만 접근 가능합니다')}
+                      ? t('admin.scenarioManager.form.isPublicOn')
+                      : t('admin.scenarioManager.form.isPublicOff')}
                     checked={formData.isPublic || false}
                     onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isPublic: checked }))}
                   />
                   <ToggleRow
                     id="isDemo"
                     label={t('admin.scenarioManager.form.isDemo', 'Guest Demo Scenario')}
-                    description={formData.isDemo ? '로그인하지 않은 방문자도 체험할 수 있습니다.' : '체험 모드에 표시되지 않습니다.'}
+                    description={formData.isDemo ? t("admin.contentManagement.scenario.managementUi.demoOn") : t("admin.contentManagement.scenario.managementUi.demoOff")}
                     checked={formData.isDemo || false}
                     onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isDemo: checked }))}
                   />
                 </EditorGroup>
 
-                <EditorGroup title="콘텐츠 스토어" description="다른 조직이 구매하거나 받을 수 있도록 스토어에 등록합니다.">
+                <EditorGroup title={t("admin.contentManagement.scenario.managementUi.contentStore")} description={t("admin.contentManagement.scenario.managementUi.storeDescription")}>
                   <ToggleRow
                     id="storeListed"
                     icon={<Star className="h-4 w-4 text-[color:var(--editor-amber)]" aria-hidden="true" />}
-                    label="스토어에 등록"
-                    description={formData.storeListed ? '콘텐츠 스토어에 표시됩니다.' : '스토어에 표시되지 않습니다.'}
+                    label={t("admin.contentManagement.scenario.managementUi.publishToStore")}
+                    description={formData.storeListed ? t("admin.contentManagement.scenario.managementUi.storeListedOn") : t("admin.contentManagement.scenario.managementUi.storeListedOff")}
                     checked={formData.storeListed || false}
                     onCheckedChange={(checked) => setFormData(prev => ({ ...prev, storeListed: checked }))}
                   />
                   {formData.storeListed && (
                     <FieldGrid>
-                      <Field label="가격 (USD)" htmlFor="store-price" hint="0이면 무료입니다.">
+                      <Field label={t("admin.contentManagement.scenario.managementUi.priceUsd")} htmlFor="store-price" hint={t("admin.contentManagement.scenario.managementUi.freeAtZero")}>
                         <Input
                           id="store-price"
                           type="number"
@@ -3638,11 +3637,11 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           onChange={e => setFormData(prev => ({ ...prev, storePriceUsd: e.target.value ? parseFloat(e.target.value) : null }))}
                         />
                       </Field>
-                      <Field label="팩 ID" htmlFor="store-pack-id" optional>
+                      <Field label={t("admin.contentManagement.scenario.managementUi.packId")} htmlFor="store-pack-id" optional>
                         <Input
                           id="store-pack-id"
                           type="text"
-                          placeholder="스토어 팩 ID"
+                          placeholder={t("admin.contentManagement.scenario.managementUi.storePackId")}
                           className="bg-white font-mono text-sm"
                           value={formData.storePackId ?? ''}
                           onChange={e => setFormData(prev => ({ ...prev, storePackId: e.target.value || null }))}
@@ -3652,8 +3651,8 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   )}
                 </EditorGroup>
 
-                <EditorGroup id="section-source-locale" title="언어"
-                  description={!editingScenario ? t('admin.evaluationCriteria.autoTranslateDescription') : '원문을 기준으로 지원 언어의 번역을 다시 만듭니다.'}>
+                <EditorGroup id="section-source-locale" title={t("admin.contentManagement.scenario.managementUi.language")}
+                  description={!editingScenario ? t('admin.evaluationCriteria.autoTranslateDescription') : t("admin.contentManagement.scenario.managementUi.sourceLocaleTranslationDescription")}>
                   {!editingScenario ? (
                     <ToggleRow
                       id="autoTranslate"
@@ -3691,62 +3690,62 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
         testId="scenario-filter-bar"
         search={scenarioSearch}
         onSearchChange={setScenarioSearch}
-        searchPlaceholder="시나리오 제목, 설명, 테마, 업종, 역량, 페르소나 검색..."
+        searchPlaceholder={t("admin.contentManagement.scenario.managementUi.searchPlaceholder")}
         totalCount={scenarios?.length ?? 0}
         filteredCount={filteredScenarios.length}
         filters={[
           {
             id: 'category',
-            label: '카테고리',
+            label: t("admin.contentManagement.scenario.managementUi.category"),
             value: categoryFilter,
             onChange: setCategoryFilter,
             widthClassName: 'w-[165px]',
             options: [
-              { value: 'all', label: '전체 카테고리' },
-              { value: '__none__', label: '카테고리 미지정' },
+              { value: 'all', label: t("admin.contentManagement.scenario.managementUi.allCategories") },
+              { value: '__none__', label: t("admin.contentManagement.scenario.managementUi.noCategory") },
               ...(categories ?? []).map((cat: any) => ({ value: String(cat.id), label: cat.name })),
             ],
           },
           {
             id: 'difficulty',
-            label: '난이도',
+            label: t("admin.contentManagement.scenario.managementUi.difficulty"),
             value: difficultyFilter,
             onChange: setDifficultyFilter,
             widthClassName: 'w-[130px]',
             options: [
-              { value: 'all', label: '전체 난이도' },
-              { value: '1', label: 'Lv.1 입문' },
-              { value: '2', label: 'Lv.2 기본' },
-              { value: '3', label: 'Lv.3 도전' },
-              { value: '4', label: 'Lv.4 극한' },
+              { value: 'all', label: t("admin.contentManagement.scenario.managementUi.allDifficulty") },
+              { value: '1', label: t("admin.contentManagement.scenario.managementUi.difficultyOptions.1") },
+              { value: '2', label: t("admin.contentManagement.scenario.managementUi.difficultyOptions.2") },
+              { value: '3', label: t("admin.contentManagement.scenario.managementUi.difficultyOptions.3") },
+              { value: '4', label: t("admin.contentManagement.scenario.managementUi.difficultyOptions.4") },
             ],
           },
           {
             id: 'visibility',
-            label: '공개 범위',
+            label: t("admin.contentManagement.scenario.managementUi.visibilityFilter"),
             value: visibilityFilter,
             onChange: setVisibilityFilter,
             widthClassName: 'w-[140px]',
             options: [
-              { value: 'all', label: '전체 공개범위' },
-              { value: 'public', label: '공개' },
-              { value: 'private', label: '비공개' },
-              { value: 'demo', label: '게스트 데모' },
-              { value: 'store', label: '스토어 등록' },
+              { value: 'all', label: t("admin.contentManagement.scenario.managementUi.allVisibility") },
+              { value: 'public', label: t("admin.contentManagement.scenario.managementUi.public") },
+              { value: 'private', label: t("admin.contentManagement.scenario.managementUi.private") },
+              { value: 'demo', label: t("admin.contentManagement.scenario.managementUi.guestDemo") },
+              { value: 'store', label: t("admin.contentManagement.scenario.managementUi.storeListed") },
             ],
           },
           {
             id: 'status',
-            label: '활용/품질',
+            label: t("admin.contentManagement.scenario.managementUi.usageQuality"),
             value: statusFilter,
             onChange: setStatusFilter,
             widthClassName: 'w-[145px]',
             options: [
-              { value: 'all', label: '전체 상태' },
-              { value: 'used', label: '사용됨' },
-              { value: 'unused', label: '미사용' },
-              { value: 'issues', label: '품질 점검 필요' },
-              { value: 'agent', label: '에이전트 작성' },
+              { value: 'all', label: t("admin.contentManagement.scenario.managementUi.allStatus") },
+              { value: 'used', label: t("admin.contentManagement.scenario.managementUi.used") },
+              { value: 'unused', label: t("admin.contentManagement.scenario.managementUi.unused") },
+              { value: 'issues', label: t("admin.contentManagement.scenario.managementUi.qualityReview") },
+              { value: 'agent', label: t("admin.contentManagement.scenario.managementUi.agentAuthored") },
             ],
           },
         ]}
@@ -3776,7 +3775,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       </CardTitle>
                       {scenario.authoredByAgent && (
                         <Badge variant="outline" className="shrink-0 text-[10px] px-1.5 py-0 h-4 border-amber-300 text-amber-700 bg-amber-50" title={scenario.authoredByAgent.agentKeyName}>
-                          에이전트 작성
+                          {t("admin.contentManagement.scenario.managementUi.agentAuthored")}
                         </Badge>
                       )}
                       {validation && (
@@ -3807,9 +3806,9 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                               </Badge>
                             </TooltipTrigger>
                             <TooltipContent side="bottom" className="max-w-xs p-3 space-y-1.5">
-                              <p className="font-semibold text-sm">품질 점수: {validation.score}/100</p>
+                              <p className="font-semibold text-sm">{t("admin.contentManagement.scenario.managementUi.qualityScoreValue", { score: validation.score })}</p>
                               {validation.issues.length === 0 ? (
-                                <p className="text-xs text-green-700">모든 항목 통과</p>
+                                <p className="text-xs text-green-700">{t("admin.contentManagement.scenario.managementUi.allPassed")}</p>
                               ) : (
                                 <ul className="space-y-1">
                                   {validation.issues.map((issue) => (
@@ -3821,19 +3820,19 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                       }>
                                         {issue.severity === 'error' ? '❌' : issue.severity === 'warning' ? '⚠️' : 'ℹ️'}
                                       </span>
-                                      <span className="text-slate-700">{issue.message}</span>
+                                      <span className="text-slate-700">{t(`admin.contentManagement.scenario.managementUi.validationMessages.${issue.key}`, { defaultValue: issue.message })}</span>
                                     </li>
                                   ))}
                                 </ul>
                               )}
-                              <p className="text-xs text-slate-400 pt-1">클릭하면 품질 패널로 이동합니다</p>
+                              <p className="text-xs text-slate-400 pt-1">{t("admin.contentManagement.scenario.managementUi.qualityPanelLink")}</p>
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       )}
                       {unused && (
                         <Badge variant="secondary" className="text-xs bg-slate-100 text-slate-500 border-slate-200 whitespace-nowrap shrink-0">
-                          미사용
+                          {t("admin.contentManagement.scenario.managementUi.unused")}
                         </Badge>
                       )}
                     </div>
@@ -3850,7 +3849,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         {completeness.checks.filter(c => !c.ok).map(c => (
                           <span key={c.key} className="inline-flex items-center gap-0.5 text-xs text-red-500 bg-red-50 rounded px-1 py-0.5">
                             <c.icon className="w-3 h-3" />
-                            {c.label} 없음
+            {t(`admin.contentManagement.scenario.managementUi.completeness.${c.key}`)}{t("admin.contentManagement.scenario.managementUi.missingItem")}
                           </span>
                         ))}
                       </div>
@@ -3860,7 +3859,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       {categories && (scenario as any).categoryId && (
                         <Badge variant="outline" className="text-xs bg-slate-50 text-slate-700 border-slate-200">
                           <Folder className="w-3 h-3 mr-1" />
-                          {categories.find(c => String(c.id) === String((scenario as any).categoryId))?.name || '미분류'}
+                          {categories.find(c => String(c.id) === String((scenario as any).categoryId))?.name || t("admin.contentManagement.scenario.managementUi.unclassified")}
                         </Badge>
                       )}
                       <div
@@ -3876,16 +3875,16 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           className="scale-75 origin-left"
                         />
                         <span className={`text-xs font-medium ${(scenario as any).isPublic ? 'text-green-700' : 'text-slate-400'}`}>
-                          {(scenario as any).isPublic ? '공개' : '비공개'}
+                          {(scenario as any).isPublic ? t("admin.contentManagement.scenario.managementUi.public") : t("admin.contentManagement.scenario.managementUi.private")}
                         </span>
                       </div>
                       {(() => {
                         const videoMode = (scenario as any).introVideoMode || 'none';
                         const videoModeConfig = {
-                          none:    { emoji: '🚫', label: '없음' },
-                          default: { emoji: '🎬', label: '기본' },
-                          custom:  { emoji: '🎥', label: '커스텀' },
-                        }[videoMode as 'none' | 'default' | 'custom'] ?? { emoji: '🚫', label: '없음' };
+                          none: { emoji: '🚫', label: t("admin.contentManagement.scenario.managementUi.videoModes.none") },
+                          default: { emoji: '🎬', label: t("admin.contentManagement.scenario.managementUi.videoModes.default") },
+                          custom: { emoji: '🎥', label: t("admin.contentManagement.scenario.managementUi.videoModes.custom") },
+                        }[videoMode as 'none' | 'default' | 'custom'] ?? { emoji: '🚫', label: t("admin.contentManagement.scenario.managementUi.videoModes.none") };
                         return (
                           <TooltipProvider>
                             <Tooltip>
@@ -3894,7 +3893,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                   {videoModeConfig.emoji} {videoModeConfig.label}
                                 </Badge>
                               </TooltipTrigger>
-                              <TooltipContent side="bottom">인트로 영상: {videoModeConfig.label}</TooltipContent>
+                              <TooltipContent side="bottom">{t("admin.contentManagement.scenario.managementUi.introVideo")}: {videoModeConfig.label}</TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
                         );
@@ -3905,19 +3904,19 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5" />
-                        <span>{(scenario.personas || []).length}명</span>
+                        <span>{t("admin.contentManagement.scenario.managementUi.personaCount", { count: (scenario.personas || []).length })}</span>
                       </div>
                       {/* 통계 뱃지 */}
                       {stats && stats.completionCount > 0 && (
                         <>
                           <div className="flex items-center gap-1 text-xs text-green-700 bg-green-50 rounded px-1.5 py-0.5">
                             <Users className="w-3 h-3" />
-                            {stats.completionCount}회
+                            {t("admin.contentManagement.scenario.managementUi.completionCount", { count: stats.completionCount })}
                           </div>
                           {stats.averageScore != null && (
                             <div className="flex items-center gap-1 text-xs text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">
                               <Star className="w-3 h-3" />
-                              {Number(stats.averageScore).toFixed(1)}점
+                              {t("admin.contentManagement.scenario.managementUi.scorePoints", { score: Number(stats.averageScore).toFixed(1) })}
                             </div>
                           )}
                         </>
@@ -3940,15 +3939,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                             if (!entry) {
                               icon = '–';
                               colorClass = 'text-slate-400 bg-slate-50 border-slate-200';
-                              tooltip = `${lang.name}: 번역 없음`;
+                              tooltip = t("admin.contentManagement.scenario.managementUi.translationMissing", { language: lang.name });
                             } else if (entry.isMachineTranslated && !entry.isReviewed) {
                               icon = '⚠';
                               colorClass = 'text-amber-600 bg-amber-50 border-amber-200';
-                              tooltip = `${lang.name}: AI 번역 (검토 대기)`;
+                              tooltip = t("admin.contentManagement.scenario.managementUi.translationNeedsReview", { language: lang.name });
                             } else {
                               icon = '✓';
                               colorClass = 'text-green-600 bg-green-50 border-green-200';
-                              tooltip = `${lang.name}: 번역 완료${entry.isReviewed ? ' (검토됨)' : ''}`;
+                              tooltip = entry.isReviewed
+                                ? t("admin.contentManagement.scenario.managementUi.translationReviewed", { language: lang.name })
+                                : t("admin.contentManagement.scenario.managementUi.translationComplete", { language: lang.name });
                             }
                             return (
                               <TooltipProvider key={lang.code}>
@@ -3986,7 +3987,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           data-testid={`button-preview-scenario-${scenario.id}`}
                         >
                           <Eye className="mr-2 w-4 h-4" />
-                          미리보기
+                          {t("admin.contentManagement.scenario.managementUi.preview")}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
@@ -4002,7 +4003,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           data-testid={`button-duplicate-scenario-${scenario.id}`}
                         >
                           <Copy className="mr-2 w-4 h-4" />
-                          복제
+                          {t("admin.contentManagement.scenario.managementUi.duplicate")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => setTranslatingScenario(scenario)}
@@ -4016,7 +4017,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           data-testid={`button-version-history-${scenario.id}`}
                         >
                           <i className="fas fa-history mr-2 w-4 h-4 text-center"></i>
-                          버전 이력
+                          {t("admin.contentManagement.scenario.managementUi.versionHistory")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => handleExportScenario(scenario)}
@@ -4026,7 +4027,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           {exportingScenarioId === scenario.id
                             ? <Loader2 className="mr-2 w-4 h-4 animate-spin" />
                             : <Download className="mr-2 w-4 h-4" />}
-                          JSON 내보내기
+                          {t("admin.contentManagement.scenario.managementUi.exportJson")}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <AlertDialog>
@@ -4075,7 +4076,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                   </div>
                   
                   <div>
-                    <h4 className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">주요 역량</h4>
+                    <h4 className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">{t("admin.contentManagement.scenario.managementUi.mainSkills")}</h4>
                     <div className="flex flex-wrap gap-1.5">
                       {(scenario.skills || []).map((skill, index) => (
                         <Badge 
@@ -4128,7 +4129,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
       {(scenarios?.length ?? 0) > 0 && filteredScenarios.length === 0 && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 시나리오가 없습니다.</p>
+          <p className="text-sm font-medium text-slate-700">{t("admin.contentManagement.scenario.managementUi.noScenarioMatches")}</p>
           <Button
             type="button"
             variant="outline"
@@ -4142,7 +4143,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
               setStatusFilter('all');
             }}
           >
-            필터 초기화
+            {t("admin.contentManagement.scenario.managementUi.resetFilters")}
           </Button>
         </div>
       )}
@@ -4204,7 +4205,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5" />
-              학습자 화면 미리보기
+              {t("admin.contentManagement.scenario.managementUi.previewModal")}
             </DialogTitle>
           </DialogHeader>
           {previewScenario && (() => {
@@ -4240,7 +4241,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                       <div className="flex items-center gap-3 text-sm flex-wrap">
                         <div className="flex items-center gap-1.5 bg-white/20 backdrop-blur-md rounded-full px-3 py-1.5 shadow-sm">
                           <Users className="h-3 w-3" />
-                          <span className="font-medium">{(s.personas || []).length}명</span>
+                          <span className="font-medium">{t("admin.contentManagement.scenario.managementUi.personaCount", { count: (s.personas || []).length })}</span>
                         </div>
                         <div className="flex items-center gap-1.5 bg-white/20 backdrop-blur-md rounded-full px-3 py-1.5 shadow-sm">
                           <Clock className="h-3 w-3" />
@@ -4250,12 +4251,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                           <>
                             <div className="flex items-center gap-1.5 bg-green-500/30 backdrop-blur-md rounded-full px-3 py-1.5 shadow-sm">
                               <Users className="h-3 w-3" />
-                              <span className="font-medium text-xs">{previewStats.completionCount}회 완료</span>
+                              <span className="font-medium text-xs">{t("admin.contentManagement.scenario.managementUi.completionCompleted", { count: previewStats.completionCount })}</span>
                             </div>
                             {previewStats.averageScore != null && (
                               <div className="flex items-center gap-1.5 bg-yellow-500/30 backdrop-blur-md rounded-full px-3 py-1.5 shadow-sm">
                                 <Star className="h-3 w-3" />
-                                <span className="font-medium text-xs">평균 {Number(previewStats.averageScore).toFixed(1)}점</span>
+                                <span className="font-medium text-xs">{t("admin.contentManagement.scenario.managementUi.averageScore", { score: Number(previewStats.averageScore).toFixed(1) })}</span>
                               </div>
                             )}
                           </>
@@ -4264,7 +4265,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 text-xs text-slate-500 text-center">위 카드가 학습자 시나리오 선택 화면에서 보여지는 방식입니다.</div>
+                <div className="mt-3 text-xs text-slate-500 text-center">{t("admin.contentManagement.scenario.managementUi.learnerPreviewDescription")}</div>
               </div>
             );
           })()}
@@ -4277,7 +4278,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Languages className="h-5 w-5" />
-              번역 관리 - {translatingScenario?.title}
+              {t("admin.contentManagement.scenario.managementUi.translationManage")}: {translatingScenario?.title}
             </DialogTitle>
           </DialogHeader>
           {translatingScenario && (
@@ -4336,17 +4337,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       <Dialog open={showImageSelector} onOpenChange={setShowImageSelector}>
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t('admin.scenarioManager.form.selectExisting', '기존 이미지 선택')}</DialogTitle>
+            <DialogTitle>{t('admin.scenarioManager.form.selectExisting')}</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             {loadingImages ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
-                <span className="ml-2 text-slate-500">이미지 목록 로드 중...</span>
+                <span className="ml-2 text-slate-500">{t("admin.contentManagement.scenario.managementUi.imageListLoading")}</span>
               </div>
             ) : existingImages.length === 0 ? (
               <div className="text-center py-8 text-slate-500">
-                생성된 이미지가 없습니다. 먼저 이미지를 생성해주세요.
+                {t("admin.contentManagement.scenario.managementUi.noGeneratedImages")}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -4379,17 +4380,17 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       <Dialog open={showVideoSelector} onOpenChange={setShowVideoSelector}>
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t('admin.scenarioManager.form.selectExistingVideo', '기존 비디오 선택')}</DialogTitle>
+            <DialogTitle>{t('admin.scenarioManager.form.selectExistingVideo')}</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             {loadingVideos ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
-                <span className="ml-2 text-slate-500">비디오 목록 로드 중...</span>
+                <span className="ml-2 text-slate-500">{t("admin.contentManagement.scenario.managementUi.videoListLoading")}</span>
               </div>
             ) : existingVideos.length === 0 ? (
               <div className="text-center py-8 text-slate-500">
-                생성된 비디오가 없습니다. 먼저 비디오를 생성해주세요.
+                {t("admin.contentManagement.scenario.managementUi.noGeneratedVideos")}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -4423,7 +4424,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                         type="button"
                         className="opacity-0 group-hover:opacity-100 bg-blue-600 text-white px-3 py-1.5 rounded-md text-sm font-medium transition-opacity"
                       >
-                        선택
+                        {t("admin.contentManagement.scenario.managementUi.select")}
                       </button>
                     </div>
                     <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-xs p-2 truncate">
@@ -4442,12 +4443,14 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-purple-500" />
-              {aiPreviewType === 'evaluationHarness' ? 'AI 생성 결과 — 평가 기준 (evaluationHarness)' : 'AI 생성 결과 — 플레이어 제약 (playerConstraints)'}
+              {aiPreviewType === 'evaluationHarness'
+                ? t("admin.contentManagement.scenario.managementUi.aiEvaluationResult")
+                : t("admin.contentManagement.scenario.managementUi.aiConstraintsResult")}
             </DialogTitle>
             <DialogDescription>
               {aiPreviewExisting
-                ? '기존 내용과 AI 생성 내용을 비교하세요. AI 버전을 바로 편집한 후 적용할 수 있습니다.'
-                : '아래 내용을 확인한 후 적용하거나 취소할 수 있습니다. 적용하면 현재 입력된 내용이 대체됩니다.'}
+                ? t("admin.contentManagement.scenario.managementUi.aiCompareDescription")
+                : t("admin.contentManagement.scenario.managementUi.aiApplyDescription")}
             </DialogDescription>
           </DialogHeader>
 
@@ -4458,7 +4461,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
               <div className="flex flex-col min-h-0 border rounded-lg overflow-hidden">
                 <div className="flex items-center gap-2 px-3 py-2 bg-slate-100 border-b shrink-0">
                   <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
-                  <span className="text-xs font-semibold text-slate-600">현재 내용</span>
+                  <span className="text-xs font-semibold text-slate-600">{t("admin.contentManagement.scenario.managementUi.currentContent")}</span>
                 </div>
                 <div className="flex-1 overflow-auto p-2">
                   {aiPreviewType === 'evaluationHarness' && (
@@ -4483,7 +4486,7 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
               <div className="flex flex-col min-h-0 border rounded-lg border-purple-200 overflow-hidden">
                 <div className="flex items-center gap-2 px-3 py-2 bg-purple-50 border-b shrink-0">
                   <Sparkles className="w-3 h-3 text-purple-500 shrink-0" />
-                  <span className="text-xs font-semibold text-purple-700">AI 생성 — 편집 후 적용 가능</span>
+                  <span className="text-xs font-semibold text-purple-700">{t("admin.contentManagement.scenario.managementUi.aiEditable")}</span>
                 </div>
                 <div className="flex-1 overflow-auto p-2">
                   {aiPreviewType === 'evaluationHarness' && (
@@ -4525,15 +4528,15 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
 
           <DialogFooter className="gap-2 pt-2 shrink-0">
             <Button type="button" variant="outline" onClick={closeAiPreviewDialog}>
-              취소
+              {t("admin.contentManagement.overrideUi.cancel")}
             </Button>
             {aiPreviewExisting && (
               <Button type="button" variant="outline" onClick={closeAiPreviewDialog}>
-                현재 유지
+                {t("admin.contentManagement.scenario.managementUi.keepCurrent")}
               </Button>
             )}
             <Button type="button" onClick={handleApplyAiPreview}>
-              {aiPreviewExisting ? 'AI 버전 적용' : '적용'}
+              {aiPreviewExisting ? t("admin.contentManagement.scenario.managementUi.applyAiVersion") : t("admin.contentManagement.scenario.managementUi.apply")}
             </Button>
           </DialogFooter>
         </DialogContent>

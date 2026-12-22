@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { avatarTestReady, avatarTestTerminal, type AvatarTestPreflight, type AvatarTestSession } from "@shared/avatar/adminAvatarTest";
@@ -7,6 +8,7 @@ import { AvatarSessionTiming } from "@/components/chat/AvatarSessionTiming";
 
 const base = "/api/live-avatar/stock/anam-persona-default/test";
 export function AnamAvatarTestPanel({ onActivityChange }: { onActivityChange?: (active: boolean) => void }) {
+  const { t } = useTranslation();
   const [preflight, setPreflight] = useState<AvatarTestPreflight>();
   const [session, setSession] = useState<AvatarTestSession>();
   const [playbackSessionId, setPlaybackSessionId] = useState<string>();
@@ -65,11 +67,11 @@ export function AnamAvatarTestPanel({ onActivityChange }: { onActivityChange?: (
           if (cancelled) return;
           sessionRef.current = next; setSession(next);
           if (avatarTestTerminal(next)) void refresh();
-        }).catch(() => { if (!cancelled) setError("세션 상태 조회 실패. 종료를 요청한 뒤 정리 상태를 확인하세요."); })
+        }).catch(() => { if (!cancelled) setError(t("admin.contentManagement.persona.avatarPanels.anamStatusFailed")); })
         .finally(() => { polling = false; });
     }, 2000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [session?.id, terminal, refresh]);
+  }, [session?.id, terminal, refresh, t]);
   const start = async () => {
     if (creating.current) return;
     creating.current = true; setBusy(true); setError(""); setUncertain(true);
@@ -81,7 +83,7 @@ export function AnamAvatarTestPanel({ onActivityChange }: { onActivityChange?: (
       setSession(next); setPlaybackSessionId(next.id); setUncertain(false);
     } catch {
       if (mounted.current) {
-        setError("아바타 라우터 연결 요청을 완료하지 못했습니다.");
+        setError(t("admin.contentManagement.persona.avatarPanels.anamConnectFailed"));
         setUncertain(false);
       }
     } finally {
@@ -96,20 +98,20 @@ export function AnamAvatarTestPanel({ onActivityChange }: { onActivityChange?: (
       const response = await apiRequest("POST", `${base}/sessions/${encodeURIComponent(session.id)}/end`, {});
       const next = await response.json() as AvatarTestSession;
       if (mounted.current) { sessionRef.current = next; setSession(next); }
-    } catch { if (mounted.current) setError("종료를 확인하지 못했습니다. 종료 요청을 다시 시도하세요."); }
+    } catch { if (mounted.current) setError(t("admin.contentManagement.persona.avatarPanels.anamEndFailed")); }
     finally { if (mounted.current) setBusy(false); }
   };
-  return <section className="space-y-3 border-t pt-4" aria-label="기본 아바타 테스트">
-    <h4 className="font-semibold">기본 아바타 연결 진단</h4>
-    <p className="text-sm text-slate-600">외부 서비스가 마이크·대화·음성을 처리합니다. 다른 음성 응답 기능은 동시에 실행하지 않습니다. 이 화면은 기본 진단 배역으로 연결만 확인하며 선택한 페르소나·시나리오의 학습 기록이나 평가를 만들지 않습니다. 실제 배역·기록·피드백은 시나리오의 라이브 아바타 대화에서 확인하세요.</p>
+  return <section className="space-y-3 border-t pt-4" aria-label={t("admin.contentManagement.persona.avatarPanels.anamSectionAria")}>
+    <h4 className="font-semibold">{t("admin.contentManagement.persona.avatarPanels.anamTitle")}</h4>
+    <p className="text-sm text-slate-600">{t("admin.contentManagement.persona.avatarPanels.anamDesc")}</p>
     <div className="flex gap-2">
-      <Button type="button" disabled={busy || !!session && !terminal} onClick={() => void start()}>기본 아바타 테스트 시작</Button>
-      {session && !terminal && <Button type="button" variant="outline" disabled={busy} onClick={() => void end()}>종료 요청</Button>}
+      <Button type="button" disabled={busy || !!session && !terminal} onClick={() => void start()}>{t("admin.contentManagement.persona.avatarPanels.anamStart")}</Button>
+      {session && !terminal && <Button type="button" variant="outline" disabled={busy} onClick={() => void end()}>{t("admin.contentManagement.persona.avatarPanels.anamEnd")}</Button>}
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {session && <p role="status" className="text-sm">{session.status} · {session.rendererState} {session.cleanupPending ? "· 제공자 정리 중" : ""}</p>}
+    {session && <p role="status" className="text-sm">{session.status} · {session.rendererState} {session.cleanupPending ? t("admin.contentManagement.persona.avatarPanels.providerCleanupPending") : ""}</p>}
     {session && <AvatarSessionTiming timing={session.timing} reportFailed={timingReportFailed} />}
-    {session && !terminal && playbackSessionId !== session.id && <p className="text-sm text-amber-800">기존 세션을 복구했습니다. 일회용 연결을 다시 요청하지 않습니다. 종료 후 정리 상태를 확인하세요.</p>}
+    {session && !terminal && playbackSessionId !== session.id && <p className="text-sm text-amber-800">{t("admin.contentManagement.persona.avatarPanels.anamRecovered")}</p>}
     {session && playbackSessionId === session.id && avatarTestReady(session) && !terminal &&
       <div className="h-80 overflow-hidden rounded"><ManagedAvatarRoom endpoint={`${base}/sessions/${encodeURIComponent(session.id)}`}
         reportTiming onTimingReport={state => setTimingReportFailed(state === "failed")} onError={setError} /></div>}

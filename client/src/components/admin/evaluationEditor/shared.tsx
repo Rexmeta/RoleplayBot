@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { AutoResizeTextarea } from "@/components/ui/auto-resize-textarea";
 import { Label } from "@/components/ui/label";
@@ -44,9 +45,9 @@ export interface ScoringRubric {
 }
 
 export const DIMENSION_TYPE_OPTIONS = [
-  { value: 'core', label: '필수 기준', description: '반드시 충족해야 하는 핵심 평가 항목', color: 'text-red-600' },
-  { value: 'standard', label: '일반 기준', description: '표준 평가 항목', color: 'text-blue-600' },
-  { value: 'bonus', label: '가점 기준', description: '추가 가점을 받을 수 있는 항목', color: 'text-green-600' },
+  { value: 'core' as const, labelKey: 'admin.contentManagement.evaluation.rubricEditor.types.core.label', descriptionKey: 'admin.contentManagement.evaluation.rubricEditor.types.core.description', color: 'text-red-600' },
+  { value: 'standard' as const, labelKey: 'admin.contentManagement.evaluation.rubricEditor.types.standard.label', descriptionKey: 'admin.contentManagement.evaluation.rubricEditor.types.standard.description', color: 'text-blue-600' },
+  { value: 'bonus' as const, labelKey: 'admin.contentManagement.evaluation.rubricEditor.types.bonus.label', descriptionKey: 'admin.contentManagement.evaluation.rubricEditor.types.bonus.description', color: 'text-green-600' },
 ];
 
 export function RubricItemsEditor({
@@ -56,31 +57,32 @@ export function RubricItemsEditor({
   rubric: ScoringRubric[];
   onChange: (updated: ScoringRubric[]) => void;
 }) {
+  const { t } = useTranslation();
   if (rubric.length === 0) return null;
   const missingAnchorCount = rubric.filter(r => !r.behaviorAnchor?.trim()).length;
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <Label className="text-xs font-semibold">루브릭 행동 기준 (Behavior Anchors)</Label>
+        <Label className="text-xs font-semibold">{t('admin.contentManagement.evaluation.rubricEditor.title')}</Label>
         {missingAnchorCount > 0 && (
           <span className="text-[10px] text-amber-600 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
-            {missingAnchorCount}개 미입력
+            {t('admin.contentManagement.evaluation.rubricEditor.missingCount', { count: missingAnchorCount })}
           </span>
         )}
       </div>
-      <p className="text-[11px] text-slate-500">각 점수대에서 관찰되는 구체적인 행동 패턴을 입력하세요. 증거 기반 채점에 필수입니다.</p>
+      <p className="text-[11px] text-slate-500">{t('admin.contentManagement.evaluation.rubricEditor.description')}</p>
       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
         {rubric.map((item, idx) => (
           <div key={idx} className={`border rounded-md p-2.5 bg-white space-y-1.5 ${!item.behaviorAnchor?.trim() ? 'border-amber-300' : 'border-slate-200'}`}>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{item.score}점</span>
+              <span className="text-[11px] font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{t('admin.contentManagement.evaluation.rubricEditor.scoreLabel', { score: item.score })}</span>
               <span className="text-xs font-medium text-slate-700">{item.label}</span>
               {!item.behaviorAnchor?.trim() && (
-                <span className="text-[10px] text-amber-600 ml-auto">행동 기준 필요</span>
+                <span className="text-[10px] text-amber-600 ml-auto">{t('admin.contentManagement.evaluation.rubricEditor.anchorRequiredBadge')}</span>
               )}
             </div>
             <div>
-              <label className="text-[11px] text-slate-500 font-medium">행동 기준 *</label>
+              <label className="text-[11px] text-slate-500 font-medium">{t('admin.contentManagement.evaluation.rubricEditor.anchorLabel')}</label>
               <AutoResizeTextarea
                 value={item.behaviorAnchor || ''}
                 onChange={(e) => {
@@ -89,12 +91,12 @@ export function RubricItemsEditor({
                   onChange(updated);
                 }}
                 className={`text-xs mt-0.5 min-h-[48px] ${!item.behaviorAnchor?.trim() ? 'border-amber-300 focus-visible:ring-amber-300' : ''}`}
-                placeholder="이 점수대에서 관찰되는 구체적 행동 패턴 (예: 핵심 메시지를 명확히 전달하고 논리적 근거를 3가지 이상 제시함)"
+                placeholder={t('admin.contentManagement.evaluation.rubricEditor.anchorPlaceholder')}
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-slate-500">긍정 지표 (쉼표 구분, 선택)</label>
+                <label className="text-[11px] text-slate-500">{t('admin.contentManagement.evaluation.rubricEditor.positiveIndicatorsLabel')}</label>
                 <Input
                   value={(item.positiveIndicators || []).join(', ')}
                   onChange={(e) => {
@@ -103,11 +105,11 @@ export function RubricItemsEditor({
                     onChange(updated);
                   }}
                   className="h-7 text-xs mt-0.5"
-                  placeholder="구체적 발화, 공감 표현..."
+                  placeholder={t('admin.contentManagement.evaluation.rubricEditor.positiveIndicatorsPlaceholder')}
                 />
               </div>
               <div>
-                <label className="text-[11px] text-slate-500">부정 지표 (쉼표 구분, 선택)</label>
+                <label className="text-[11px] text-slate-500">{t('admin.contentManagement.evaluation.rubricEditor.negativeIndicatorsLabel')}</label>
                 <Input
                   value={(item.negativeIndicators || []).join(', ')}
                   onChange={(e) => {
@@ -116,7 +118,7 @@ export function RubricItemsEditor({
                     onChange(updated);
                   }}
                   className="h-7 text-xs mt-0.5"
-                  placeholder="논리 비약, 상대 무시..."
+                  placeholder={t('admin.contentManagement.evaluation.rubricEditor.negativeIndicatorsPlaceholder')}
                 />
               </div>
             </div>

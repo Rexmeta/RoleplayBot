@@ -1,4 +1,5 @@
 import { MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
+import i18n from "@/lib/i18n";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { apiRequest } from "@/lib/queryClient";
 import { AvatarTestSession, avatarTestReady } from "@shared/avatar/adminAvatarTest";
@@ -156,7 +157,7 @@ export function useAvatarTestRoom({ endpoint = "/api/live-avatar/test", videoFit
             setVideoTrack(null);
             videoSubscribedRef.current = false;
             audioSubscribedRef.current = false;
-            onError("아바타 미디어 연결이 끊겼습니다. 세션 상태를 확인한 뒤 수동으로 다시 연결하세요.");
+            onError(i18n.t("admin.contentManagement.persona.avatarPanels.errMediaDisconnected"));
           }
         });
         await room.connect(connection.url, connection.token, { autoSubscribe: true });
@@ -177,7 +178,7 @@ export function useAvatarTestRoom({ endpoint = "/api/live-avatar/test", videoFit
           if (roomRef.current === room) roomRef.current = null;
           tokenRef.current = null;
           setMediaConnected(false);
-          onError("아바타 미디어 연결에 실패했습니다. 상태를 확인한 뒤 수동으로 다시 연결하세요.");
+          onError(i18n.t("admin.contentManagement.persona.avatarPanels.errMediaConnectFailed"));
         }
       } finally {
         if (generationRef.current === generation) {

@@ -219,13 +219,13 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "소유자가 변경되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.ownerTransferred") });
       setIsTransferDialogOpen(false);
       setSetToTransfer(null);
       setTransferTargetOperatorId('');
     },
     onError: (error: any) => {
-      toast({ title: "이관 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.transferFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -244,12 +244,12 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: '템플릿에서 루브릭이 생성되었습니다', description: '초안 상태로 생성되었습니다. 필요에 따라 차원을 수정하세요.' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.templateCreated"), description: t("admin.contentManagement.evaluation.managementUi.templateCreatedDescription") });
       setIsTemplateDialogOpen(false);
       setSelectedTemplateId(null);
     },
     onError: (error: any) => {
-      toast({ title: '생성 실패', description: error.message, variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.createFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     },
   });
 
@@ -273,7 +273,7 @@ export function EvaluationCriteriaManager() {
       }
     },
     onError: (error: any) => {
-      toast({ title: t('admin.evaluationCriteria.translationFailed'), description: error.message, variant: "destructive" });
+      toast({ title: t('admin.evaluationCriteria.translationFailed'), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -305,7 +305,7 @@ export function EvaluationCriteriaManager() {
       setBatchTranslateProgress(null);
     },
     onError: (error: any) => {
-      toast({ title: t('admin.evaluationCriteria.translationFailed'), description: error.message, variant: "destructive" });
+      toast({ title: t('admin.evaluationCriteria.translationFailed'), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
       setBatchTranslateProgress(null);
     },
   });
@@ -317,7 +317,7 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: async (response: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "평가 기준 세트가 생성되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.setCreated") });
       
       if (formData.autoTranslate && response?.id) {
         autoTranslateMutation.mutate(response.id);
@@ -327,7 +327,7 @@ export function EvaluationCriteriaManager() {
       resetFormData();
     },
     onError: (error: any) => {
-      toast({ title: "생성 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.createFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -337,12 +337,12 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "평가 기준 세트가 수정되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.setUpdated") });
       setIsEditDialogOpen(false);
       setSelectedSet(null);
     },
     onError: (error: any) => {
-      toast({ title: "수정 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.updateFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -352,11 +352,11 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: (_result, deletedId: string) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "평가 기준 세트가 삭제되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.setDeleted") });
       if (managementSet?.id === deletedId) setManagementSet(null);
     },
     onError: (error: any) => {
-      toast({ title: "삭제 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.deleteFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -366,10 +366,10 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "기본 평가 기준으로 설정되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.defaultSetChanged") });
     },
     onError: (error: any) => {
-      toast({ title: "설정 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.updateFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -400,10 +400,10 @@ export function EvaluationCriteriaManager() {
           };
         }),
       }));
-      toast({ title: "루브릭 행동 기준이 생성되었습니다", description: "생성된 내용을 검토하고 필요에 따라 수정하세요." });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.rubricGenerated"), description: t("admin.contentManagement.evaluation.managementUi.reviewGeneratedRubric") });
     },
     onError: (error: any) => {
-      toast({ title: "AI 생성 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.generationFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -415,15 +415,15 @@ export function EvaluationCriteriaManager() {
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
       if (data?.autoForked) {
-        toast({ title: "승인된 루브릭이 자동으로 새 초안 버전으로 분기되었습니다. 목록에서 새 버전을 선택해 계속 편집하세요." });
+        toast({ title: t("admin.contentManagement.evaluation.managementUi.approvedRubricForked") });
       } else {
-        toast({ title: "평가 차원이 추가되었습니다" });
+        toast({ title: t("admin.contentManagement.evaluation.managementUi.dimensionAdded") });
       }
       setIsDimensionDialogOpen(false);
       resetDimensionFormData();
     },
     onError: (error: any) => {
-      toast({ title: "추가 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.createFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -434,13 +434,12 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "평가 차원이 수정되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.dimensionUpdated") });
       setIsDimensionDialogOpen(false);
       setSelectedDimension(null);
     },
     onError: (error: any) => {
-      const msg = String(error.message || '').replace(/^\d+:\s*/, '');
-      toast({ title: "수정 실패", description: msg, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.updateFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -451,11 +450,10 @@ export function EvaluationCriteriaManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "평가 차원이 삭제되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.dimensionDeleted") });
     },
     onError: (error: any) => {
-      const msg = String(error.message || '').replace(/^\d+:\s*/, '');
-      toast({ title: "삭제 실패", description: msg, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.deleteFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -663,7 +661,7 @@ export function EvaluationCriteriaManager() {
 
   if (isLoading) {
     return (
-      <div className="space-y-5" aria-label="평가 기준 불러오는 중" aria-busy="true">
+      <div className="space-y-5" aria-label={t('admin.contentManagement.evaluation.loading')} aria-busy="true">
         <div className="h-16 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((item) => (
@@ -679,7 +677,7 @@ export function EvaluationCriteriaManager() {
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold">{t('admin.evaluationCriteria.title')}</h2>
-          <p className="text-slate-600">사용자 대화 피드백에 사용될 평가 기준을 설정합니다.</p>
+          <p className="text-slate-600">{t('admin.contentManagement.evaluation.intro')}</p>
         </div>
         <div className="flex gap-2">
           {criteriaSets.length > 0 && (
@@ -700,7 +698,7 @@ export function EvaluationCriteriaManager() {
             <>
               <Button variant="outline" onClick={() => { setSelectedTemplateId(null); setIsTemplateDialogOpen(true); }}>
                 <LayoutTemplate className="h-4 w-4 mr-2" />
-                템플릿으로 시작
+                {t("admin.contentManagement.evaluation.managementUi.startFromTemplate")}
               </Button>
               <Button onClick={() => { resetFormData(); setIsCreateDialogOpen(true); }}>
                 <Plus className="h-4 w-4 mr-2" />
@@ -716,14 +714,14 @@ export function EvaluationCriteriaManager() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
             <div className="flex min-w-0 items-center gap-3">
               <Button type="button" variant="outline" size="sm" onClick={() => setManagementSet(null)} className="shrink-0">
-                <ChevronLeft className="mr-1 h-4 w-4" />목록
+                <ChevronLeft className="mr-1 h-4 w-4" />{t("admin.contentManagement.evaluation.backToList")}
               </Button>
               <div className="min-w-0 border-l border-slate-200 pl-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">평가 기준 세트</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">{t('admin.contentManagement.evaluation.setLabel')}</p>
                 <h3 className="truncate text-lg font-semibold text-slate-900">{managementSet.name}</h3>
               </div>
             </div>
-            <p className="text-xs text-slate-500">차원 설정, 평가 품질과 배포 상태를 이 화면에서 관리합니다.</p>
+            <p className="text-xs text-slate-500">{t('admin.contentManagement.evaluation.setHint')}</p>
           </div>
           <CriteriaSetDetail
             setId={managementSet.id}
@@ -743,9 +741,9 @@ export function EvaluationCriteriaManager() {
         <Card>
           <CardContent className="p-8 text-center">
             <Settings className="h-12 w-12 mx-auto text-slate-400 mb-4" />
-            <h3 className="text-lg font-semibold mb-2">평가 기준이 없습니다</h3>
+            <h3 className="text-lg font-semibold mb-2">{t('admin.contentManagement.evaluation.emptyTitle')}</h3>
             <p className="text-slate-600 mb-4">
-              새 평가 기준 세트를 생성하여 사용자 피드백 평가 항목을 커스터마이즈하세요.
+              {t('admin.contentManagement.evaluation.emptyDescription')}
             </p>
             {(isAdmin || isOperator) && (
               <Button onClick={() => { resetFormData(); setIsCreateDialogOpen(true); }}>
@@ -761,48 +759,48 @@ export function EvaluationCriteriaManager() {
             testId="criteria-filter-bar"
             search={criteriaSearch}
             onSearchChange={setCriteriaSearch}
-            searchPlaceholder="평가 기준 이름, 설명, 카테고리, 담당자 검색..."
+            searchPlaceholder={t('admin.contentManagement.evaluation.searchPlaceholder')}
             totalCount={criteriaSets.length}
             filteredCount={filteredCriteriaSets.length}
             filters={[
               {
                 id: 'status',
-                label: '승인 상태',
+                label: t("admin.contentManagement.evaluation.managementUi.approvalStatus"),
                 value: criteriaStatusFilter,
                 onChange: setCriteriaStatusFilter,
                 widthClassName: 'w-[135px]',
                 options: [
-                  { value: 'all', label: '전체 승인상태' },
-                  { value: 'approved', label: '승인됨' },
-                  { value: 'review', label: '검토중' },
-                  { value: 'draft', label: '초안' },
-                  { value: 'archived', label: '보관됨' },
+                  { value: 'all', label: t("admin.contentManagement.evaluation.managementUi.allApprovalStates") },
+                  { value: 'approved', label: t("admin.contentManagement.evaluation.approved") },
+                  { value: 'review', label: t("admin.contentManagement.evaluation.review") },
+                  { value: 'draft', label: t("admin.contentManagement.evaluation.draft") },
+                  { value: 'archived', label: t("admin.contentManagement.evaluation.archived") },
                 ],
               },
               {
                 id: 'category',
-                label: '카테고리',
+                label: t("admin.contentManagement.evaluation.managementUi.category"),
                 value: criteriaCategoryFilter,
                 onChange: setCriteriaCategoryFilter,
                 widthClassName: 'w-[160px]',
                 options: [
-                  { value: 'all', label: '전체 카테고리' },
-                  { value: '__none__', label: '공통 (미지정)' },
+                  { value: 'all', label: t("admin.contentManagement.evaluation.managementUi.allCategories") },
+                  { value: '__none__', label: t("admin.contentManagement.evaluation.managementUi.commonUnassigned") },
                   ...categories.map((cat) => ({ value: String(cat.id), label: cat.name })),
                 ],
               },
               {
                 id: 'state',
-                label: '속성',
+                label: t("admin.contentManagement.evaluation.managementUi.properties"),
                 value: criteriaStateFilter,
                 onChange: setCriteriaStateFilter,
                 widthClassName: 'w-[140px]',
                 options: [
-                  { value: 'all', label: '전체 속성' },
-                  { value: 'default', label: '기본 세트' },
-                  { value: 'active', label: '활성' },
-                  { value: 'inactive', label: '비활성' },
-                  { value: 'agent', label: '에이전트 작성' },
+                  { value: 'all', label: t("admin.contentManagement.evaluation.managementUi.allProperties") },
+                  { value: 'default', label: t("admin.contentManagement.evaluation.defaultSet") },
+                  { value: 'active', label: t("admin.contentManagement.evaluation.managementUi.active") },
+                  { value: 'inactive', label: t("admin.contentManagement.evaluation.managementUi.inactive") },
+                  { value: 'agent', label: t("admin.contentManagement.evaluation.agentAuthor") },
                 ],
               },
             ]}
@@ -810,7 +808,7 @@ export function EvaluationCriteriaManager() {
 
           {filteredCriteriaSets.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center">
-              <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 평가 기준이 없습니다.</p>
+              <p className="text-sm font-medium text-slate-700">{t('admin.contentManagement.evaluation.noResults')}</p>
               <Button
                 type="button"
                 variant="outline"
@@ -823,7 +821,7 @@ export function EvaluationCriteriaManager() {
                   setCriteriaStateFilter('all');
                 }}
               >
-                필터 초기화
+                {t('admin.contentManagement.evaluation.resetFilters')}
               </Button>
             </div>
           ) : (
@@ -844,31 +842,31 @@ export function EvaluationCriteriaManager() {
                           {set.description ? (
                             <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">{set.description}</p>
                           ) : (
-                            <p className="mt-2 text-sm italic text-slate-400">설명이 없습니다.</p>
+                            <p className="mt-2 text-sm italic text-slate-400">{t('admin.contentManagement.evaluation.noDescription')}</p>
                           )}
                         </div>
                         <div className="shrink-0">
                           {status === 'approved' ? (
-                            <Badge className="border-green-200 bg-green-100 text-[10px] text-green-700"><CheckCircle className="mr-1 h-3 w-3" />승인됨</Badge>
+                            <Badge className="border-green-200 bg-green-100 text-[10px] text-green-700"><CheckCircle className="mr-1 h-3 w-3" />{t('admin.contentManagement.evaluation.approved')}</Badge>
                           ) : status === 'review' ? (
-                            <Badge className="border-yellow-200 bg-yellow-100 text-[10px] text-yellow-700"><ClockIcon className="mr-1 h-3 w-3" />검토중</Badge>
+                            <Badge className="border-yellow-200 bg-yellow-100 text-[10px] text-yellow-700"><ClockIcon className="mr-1 h-3 w-3" />{t('admin.contentManagement.evaluation.review')}</Badge>
                           ) : status === 'archived' ? (
-                            <Badge className="border-slate-200 bg-slate-100 text-[10px] text-slate-600"><Archive className="mr-1 h-3 w-3" />보관됨</Badge>
+                            <Badge className="border-slate-200 bg-slate-100 text-[10px] text-slate-600"><Archive className="mr-1 h-3 w-3" />{t('admin.contentManagement.evaluation.archived')}</Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px]">초안</Badge>
+                            <Badge variant="outline" className="text-[10px]">{t('admin.contentManagement.evaluation.draft')}</Badge>
                           )}
                         </div>
                       </div>
 
                       <div className="mt-4 flex flex-wrap gap-1.5">
                         <Badge variant="outline" className="text-[10px]">
-                          {set.categoryId ? getCategoryName(set.categoryId) : '공통'}
+                          {set.categoryId ? getCategoryName(set.categoryId) : t("admin.contentManagement.evaluation.managementUi.common")}
                         </Badge>
                         {set.isDefault ? (
-                          <Badge className="bg-blue-600 text-[10px]"><Star className="mr-1 h-3 w-3" />기본 세트</Badge>
+                          <Badge className="bg-blue-600 text-[10px]"><Star className="mr-1 h-3 w-3" />{t('admin.contentManagement.evaluation.defaultSet')}</Badge>
                         ) : null}
                         <Badge variant={set.isActive ? "secondary" : "outline"} className={`text-[10px] ${set.isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500'}`}>
-                          {set.isActive ? '활성' : '비활성'}
+                          {set.isActive ? t("admin.contentManagement.evaluation.managementUi.active") : t("admin.contentManagement.evaluation.managementUi.inactive")}
                         </Badge>
                       </div>
 
@@ -876,19 +874,19 @@ export function EvaluationCriteriaManager() {
                         {set.authoredByAgent && (
                           <div className="flex min-w-0 items-center gap-2">
                             <Bot className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                            <span className="shrink-0 text-slate-500">작성 에이전트</span>
+                            <span className="shrink-0 text-slate-500">{t('admin.contentManagement.evaluation.agentAuthor')}</span>
                             <span className="truncate font-medium text-slate-800" title={set.authoredByAgent.agentKeyName}>{set.authoredByAgent.agentKeyName}</span>
                           </div>
                         )}
                         {set.ownerOperatorId && (
                           <div className="flex min-w-0 items-center gap-2">
                             <UserCheck className="h-3.5 w-3.5 shrink-0 text-violet-600" />
-                            <span className="shrink-0 text-slate-500">담당자</span>
+                            <span className="shrink-0 text-slate-500">{t('admin.contentManagement.evaluation.owner')}</span>
                             <span className="truncate font-medium text-slate-800" title={getOperatorName(set.ownerOperatorId) ?? undefined}>{getOperatorName(set.ownerOperatorId)}</span>
                           </div>
                         )}
                         {!set.authoredByAgent && !set.ownerOperatorId && (
-                          <span className="text-slate-400">에이전트 / 담당자 정보 없음</span>
+                          <span className="text-slate-400">{t('admin.contentManagement.evaluation.noOwner')}</span>
                         )}
                       </div>
 
@@ -900,7 +898,7 @@ export function EvaluationCriteriaManager() {
                         onClick={() => setManagementSet(set)}
                         data-testid={`open-criteria-${set.id}`}
                       >
-                        <span>기준 열기 및 편집</span>
+                        <span>{t('admin.contentManagement.evaluation.openEdit')}</span>
                         <ChevronLeft className="h-4 w-4 rotate-180" />
                       </Button>
                     </CardContent>
@@ -934,9 +932,9 @@ export function EvaluationCriteriaManager() {
       <Dialog open={isTemplateDialogOpen} onOpenChange={(open) => { setIsTemplateDialogOpen(open); if (!open) setSelectedTemplateId(null); }}>
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><LayoutTemplate className="h-5 w-5" />시나리오 유형별 루브릭 템플릿</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><LayoutTemplate className="h-5 w-5" />{t('admin.contentManagement.evaluation.templateTitle')}</DialogTitle>
             <DialogDescription>
-              시나리오 유형에 맞는 템플릿을 선택하면 전문 루브릭 차원이 자동으로 포함된 초안이 생성됩니다.
+              {t('admin.contentManagement.evaluation.templateDescription')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto py-2">
@@ -962,17 +960,17 @@ export function EvaluationCriteriaManager() {
             ))}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsTemplateDialogOpen(false)}>취소</Button>
+            <Button variant="outline" onClick={() => setIsTemplateDialogOpen(false)}>{t('admin.contentManagement.evaluation.cancel')}</Button>
             <Button
               disabled={!selectedTemplateId || fromTemplateMutation.isPending}
               onClick={() => {
                 if (selectedTemplateId) {
                   const tpl = rubricTemplates.find((t: any) => t.id === selectedTemplateId);
-                  fromTemplateMutation.mutate({ templateId: selectedTemplateId, name: tpl ? `${tpl.name} (복사본)` : undefined });
+                   fromTemplateMutation.mutate({ templateId: selectedTemplateId, name: tpl ? `${tpl.name} (${t("admin.contentManagement.evaluation.managementUi.copySuffix")})` : undefined });
                 }
               }}
             >
-              {fromTemplateMutation.isPending ? '생성 중...' : '이 템플릿으로 시작'}
+              {fromTemplateMutation.isPending ? t("admin.contentManagement.evaluation.managementUi.creating") : t("admin.contentManagement.evaluation.managementUi.useTemplate")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -992,7 +990,7 @@ export function EvaluationCriteriaManager() {
             pending={createDimensionMutation.isPending || updateDimensionMutation.isPending}
             generating={generateRubricAnchorsMutation.isPending}
             onGenerate={() => generateRubricAnchorsMutation.mutate({
-              dimensionName: dimensionFormData.name || '평가 차원',
+              dimensionName: dimensionFormData.name || t("admin.contentManagement.evaluation.managementUi.evaluationDimension"),
               dimensionDescription: dimensionFormData.description,
               minScore: dimensionFormData.minScore,
               maxScore: dimensionFormData.maxScore,
@@ -1012,29 +1010,29 @@ export function EvaluationCriteriaManager() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ArrowLeftRight className="h-5 w-5 text-violet-600" />
-              루브릭 소유자 이관
+              {t("admin.contentManagement.evaluation.managementUi.transferOwner")}
             </DialogTitle>
             <DialogDescription>
-              이 루브릭의 담당 운영자를 변경합니다. 소유자가 바뀌어도 루브릭의 접근 범위(카테고리/조직)는 유지됩니다.
+              {t("admin.contentManagement.evaluation.managementUi.transferOwnerDescription")}
             </DialogDescription>
           </DialogHeader>
           {setToTransfer && (
             <div className="space-y-4">
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                <p className="text-xs text-slate-500 mb-1">루브릭</p>
+                <p className="text-xs text-slate-500 mb-1">{t('admin.contentManagement.evaluation.rubric')}</p>
                 <p className="font-medium text-slate-800">{setToTransfer.name}</p>
               </div>
               <div>
-                <Label htmlFor="transfer-operator">새 소유자 운영자</Label>
+                <Label htmlFor="transfer-operator">{t('admin.contentManagement.evaluation.newOwner')}</Label>
                 <Select
                   value={transferTargetOperatorId || 'none'}
                   onValueChange={(val) => setTransferTargetOperatorId(val === 'none' ? '' : val)}
                 >
                   <SelectTrigger id="transfer-operator" className="mt-1">
-                    <SelectValue placeholder="운영자 선택" />
+                    <SelectValue placeholder={t('admin.contentManagement.evaluation.selectOperator')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">소유자 없음 (해제)</SelectItem>
+                    <SelectItem value="none">{t('admin.contentManagement.evaluation.noOwnerOption')}</SelectItem>
                     {operators.map((op) => (
                       <SelectItem key={op.id} value={op.id}>
                         <div className="flex flex-col">
@@ -1046,14 +1044,14 @@ export function EvaluationCriteriaManager() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-slate-500 mt-1">
-                  현재 소유자: {setToTransfer.ownerOperatorId ? (getOperatorName(setToTransfer.ownerOperatorId) || '알 수 없음') : '없음'}
+                  {t("admin.contentManagement.evaluation.managementUi.currentOwner", { owner: setToTransfer.ownerOperatorId ? (getOperatorName(setToTransfer.ownerOperatorId) || t("admin.contentManagement.evaluation.managementUi.unknown")) : t("admin.contentManagement.evaluation.managementUi.none") })}
                 </p>
               </div>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => { setIsTransferDialogOpen(false); setSetToTransfer(null); setTransferTargetOperatorId(''); }}>
-              취소
+              {t("admin.contentManagement.evaluation.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -1067,7 +1065,7 @@ export function EvaluationCriteriaManager() {
               disabled={transferOwnerMutation.isPending}
               className="bg-violet-600 hover:bg-violet-700"
             >
-              {transferOwnerMutation.isPending ? '처리 중...' : '이관 확정'}
+              {transferOwnerMutation.isPending ? t("admin.contentManagement.evaluation.managementUi.processing") : t("admin.contentManagement.evaluation.managementUi.confirmTransfer")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1079,10 +1077,10 @@ export function EvaluationCriteriaManager() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
               <AlertCircle className="h-5 w-5" />
-              평가 기준 세트 삭제
+              {t("admin.contentManagement.evaluation.managementUi.deleteSetTitle")}
             </DialogTitle>
             <DialogDescription>
-              이 작업은 되돌릴 수 없습니다. 정말로 삭제하시겠습니까?
+              {t("admin.contentManagement.evaluation.managementUi.deleteSetDescription")}
             </DialogDescription>
           </DialogHeader>
           {setToDelete && (
@@ -1092,7 +1090,7 @@ export function EvaluationCriteriaManager() {
                 <p className="text-sm text-slate-600 mt-1">{setToDelete.description}</p>
               )}
               {setToDelete.isDefault && (
-                <Badge className="mt-2 bg-amber-100 text-amber-700">기본 평가 기준</Badge>
+                <Badge className="mt-2 bg-amber-100 text-amber-700">{t('admin.contentManagement.evaluation.defaultCriteria')}</Badge>
               )}
             </div>
           )}
@@ -1216,8 +1214,8 @@ AI: 지연된 이유가 더 있나요?
 
     const skippedLines: string[] = [];
     for (const line of lines) {
-      const userMatch = line.match(/^사용자:\s*(.*)/);
-      const aiMatch = line.match(/^AI:\s*(.*)/i);
+      const userMatch = line.match(/^(?:사용자|user|ユーザー|用户):\s*(.*)/i);
+      const aiMatch = line.match(/^(?:AI|assistant|アシスタント|助手):\s*(.*)/i);
       if (userMatch) {
         flush();
         currentRole = 'user';
@@ -1265,10 +1263,10 @@ AI: 지연된 이유가 더 있나요?
     },
     onSuccess: (data) => {
       setDryRunResult(data.feedback ?? data);
-      toast({ title: '드라이런 평가 완료', description: '이 결과는 저장되지 않습니다.' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.dryRunComplete"), description: t("admin.contentManagement.evaluation.managementUi.dryRunNotSaved") });
     },
     onError: (error: any) => {
-      toast({ title: '드라이런 실패', description: error.message, variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.dryRunFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     },
   });
 
@@ -1298,15 +1296,15 @@ AI: 지연된 이유가 더 있나요?
     onSuccess: (_data, { action }) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
       const labels: Record<string, string> = {
-        'request-review': '검토 요청이 완료되었습니다',
-        'approve': '루브릭이 승인되었습니다',
-        'reject': '루브릭이 반려되었습니다',
-        'archive': '루브릭이 보관되었습니다',
+        'request-review': t("admin.contentManagement.evaluation.managementUi.reviewRequested"),
+        'approve': t("admin.contentManagement.evaluation.managementUi.rubricApproved"),
+        'reject': t("admin.contentManagement.evaluation.managementUi.rubricRejected"),
+        'archive': t("admin.contentManagement.evaluation.managementUi.rubricArchived"),
       };
-      toast({ title: labels[action] || '상태가 변경되었습니다' });
+      toast({ title: labels[action] || t("admin.contentManagement.evaluation.managementUi.statusChanged") });
     },
     onError: (error: any) => {
-      toast({ title: '상태 변경 실패', description: error.message, variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.statusChangeFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     },
   });
 
@@ -1317,10 +1315,10 @@ AI: 지연된 이유가 더 있나요?
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: '새 버전이 초안으로 생성되었습니다' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.newDraftVersionCreated") });
     },
     onError: (error: any) => {
-      toast({ title: '버전 분기 실패', description: error.message, variant: 'destructive' });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.forkFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: 'destructive' });
     },
   });
 
@@ -1330,12 +1328,11 @@ AI: 지연된 이유가 더 있나요?
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/evaluation-criteria'] });
-      toast({ title: "평가 차원이 삭제되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.dimensionDeleted") });
       setDeleteConfirmDimId(null);
     },
     onError: (error: any) => {
-      const msg = String(error.message || '').replace(/^\d+:\s*/, '');
-      toast({ title: "삭제 실패", description: msg, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.managementUi.deleteFailed"), description: t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -1400,7 +1397,7 @@ AI: 지연된 이유가 더 있나요?
               size="sm"
               onClick={() => {
                 if (!isWeightValid) {
-                  setReviewRequestWeightError(`가중치 합계가 100%여야 합니다. 현재 ${totalWeight.toFixed(1)}%입니다.`);
+                   setReviewRequestWeightError(t("admin.contentManagement.evaluation.managementUi.weightMustEqual100", { total: totalWeight.toFixed(1) }));
                   return;
                 }
                 setReviewRequestWeightError(null);
@@ -1410,49 +1407,49 @@ AI: 지연된 이유가 더 있나요?
               className="text-yellow-700 border-yellow-300 hover:bg-yellow-50"
             >
               <ClockIcon className="h-4 w-4 mr-1" />
-              {isAdmin ? '검토 요청' : '승인 요청'}
+              {isAdmin ? t("admin.contentManagement.evaluation.managementUi.requestReview") : t("admin.contentManagement.evaluation.managementUi.requestApproval")}
             </Button>
           )}
           {currentStatus === 'review' && canApproveReject && (
             <>
               <Button variant="outline" size="sm" onClick={() => statusMutation.mutate({ action: 'approve' })} disabled={isPending} className="text-green-700 border-green-300 hover:bg-green-50">
                 <CheckCircle className="h-4 w-4 mr-1" />
-                승인
+                {t("admin.contentManagement.evaluation.managementUi.approve")}
               </Button>
               <Button variant="outline" size="sm" onClick={() => statusMutation.mutate({ action: 'reject' })} disabled={isPending} className="text-red-700 border-red-300 hover:bg-red-50">
                 <XCircle className="h-4 w-4 mr-1" />
-                반려
+                {t("admin.contentManagement.evaluation.managementUi.reject")}
               </Button>
             </>
           )}
           {currentStatus === 'review' && isOperator && (
             <div className="flex items-center gap-1.5 text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded px-3 py-1.5">
               <ClockIcon className="h-3.5 w-3.5" />
-              승인 대기 중 — 관리자 검토 필요
+              {t("admin.contentManagement.evaluation.managementUi.pendingApproval")}
             </div>
           )}
           {currentStatus === 'approved' && canFork && (
             <>
               <Button variant="outline" size="sm" onClick={() => forkVersionMutation.mutate()} disabled={isPending} className="text-blue-700 border-blue-300 hover:bg-blue-50">
                 <GitBranch className="h-4 w-4 mr-1" />
-                새 버전
+                {t("admin.contentManagement.evaluation.newVersion")}
               </Button>
               {!isDefault && isAdmin && (
                 <Button variant="outline" size="sm" onClick={() => statusMutation.mutate({ action: 'archive' })} disabled={isPending} className="text-slate-600 border-slate-300 hover:bg-slate-50">
                   <Archive className="h-4 w-4 mr-1" />
-                  보관
+                  {t("admin.contentManagement.evaluation.managementUi.archive")}
                 </Button>
               )}
             </>
           )}
           <Button variant="outline" size="sm" onClick={() => setShowVersionHistory(true)}>
             <History className="h-4 w-4 mr-1" />
-            이력
+            {t("admin.contentManagement.evaluation.managementUi.history")}
           </Button>
           {onTransferOwner && (
             <Button variant="outline" size="sm" onClick={onTransferOwner} className="text-violet-700 border-violet-300 hover:bg-violet-50">
               <ArrowLeftRight className="h-4 w-4 mr-1" />
-              소유자 이관
+              {t("admin.contentManagement.evaluation.managementUi.transferOwner")}
             </Button>
           )}
           {canDelete && (
@@ -1483,8 +1480,8 @@ AI: 지연된 이유가 더 있나요?
         <div className="sticky top-0 z-10 flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800">
           <Lock className="h-4 w-4 mt-0.5 shrink-0 text-blue-600" />
           <div className="flex-1 text-sm">
-            <span className="font-semibold">승인된 루브릭은 편집이 잠겨 있습니다.</span>{' '}
-            차원을 수정하려면 먼저 <span className="font-semibold">"새 버전"</span> 버튼으로 새 초안을 만드세요.
+            <span className="font-semibold">{t("admin.contentManagement.evaluation.locked")}</span>{" "}
+            {t("admin.contentManagement.evaluation.newVersionHint", { button: t("admin.contentManagement.evaluation.newVersion") })}
           </div>
           <GitBranch className="h-4 w-4 mt-0.5 shrink-0 text-blue-500" />
         </div>
@@ -1495,13 +1492,13 @@ AI: 지연된 이유가 더 있나요?
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <History className="h-5 w-5" />
-              버전 이력
+              {t("admin.contentManagement.evaluation.versionHistoryTitle")}
             </DialogTitle>
-            <DialogDescription>이 루브릭의 모든 버전을 확인하고 비교합니다.</DialogDescription>
+            <DialogDescription>{t("admin.contentManagement.evaluation.historyDescription")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-[60vh] overflow-y-auto">
             {versionHistory.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-4">버전 이력이 없습니다.</p>
+              <p className="text-sm text-slate-500 text-center py-4">{t("admin.contentManagement.evaluation.noHistory")}</p>
             ) : (
               versionHistory.map((v) => {
                 const s = v.status;
@@ -1516,14 +1513,14 @@ AI: 지연된 이유가 더 있나요?
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-sm font-bold">v{v.version ?? 1}</span>
-                        {isCurrent && <Badge variant="outline" className="text-[10px] h-4">현재</Badge>}
-                        {(!s || s === 'approved') && <Badge className="bg-green-100 text-green-700 text-[10px] h-4">승인됨</Badge>}
-                        {s === 'review' && <Badge className="bg-yellow-100 text-yellow-700 text-[10px] h-4">검토중</Badge>}
-                        {s === 'draft' && <Badge variant="outline" className="text-[10px] h-4">초안</Badge>}
-                        {s === 'archived' && <Badge className="bg-slate-100 text-slate-500 text-[10px] h-4">보관됨</Badge>}
+                        {isCurrent && <Badge variant="outline" className="text-[10px] h-4">{t("admin.contentManagement.evaluation.current")}</Badge>}
+                        {(!s || s === 'approved') && <Badge className="bg-green-100 text-green-700 text-[10px] h-4">{t("admin.contentManagement.evaluation.approved")}</Badge>}
+                        {s === 'review' && <Badge className="bg-yellow-100 text-yellow-700 text-[10px] h-4">{t("admin.contentManagement.evaluation.review")}</Badge>}
+                        {s === 'draft' && <Badge variant="outline" className="text-[10px] h-4">{t("admin.contentManagement.evaluation.draft")}</Badge>}
+                        {s === 'archived' && <Badge className="bg-slate-100 text-slate-500 text-[10px] h-4">{t("admin.contentManagement.evaluation.archived")}</Badge>}
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-400">{new Date(v.createdAt).toLocaleDateString('ko-KR')}</span>
+                        <span className="text-xs text-slate-400">{new Date(v.createdAt).toLocaleDateString(i18n.language)}</span>
                         {!isCurrent && (
                           <Button
                             size="sm"
@@ -1531,22 +1528,22 @@ AI: 지연된 이유가 더 있나요?
                             className="h-6 text-[10px] px-2"
                             onClick={() => setCompareVersionId(isComparing ? null : v.id)}
                           >
-                            {isComparing ? '닫기' : '현재와 비교'}
+                            {isComparing ? t("admin.contentManagement.evaluation.close") : t("admin.contentManagement.evaluation.compareCurrent")}
                           </Button>
                         )}
                       </div>
                     </div>
                     {v.approvedAt && (
-                      <p className="text-xs text-slate-500 mt-1">승인일: {new Date(v.approvedAt).toLocaleDateString('ko-KR')}</p>
+                      <p className="text-xs text-slate-500 mt-1">{t("admin.contentManagement.evaluation.approvedDate")}: {new Date(v.approvedAt).toLocaleDateString(i18n.language)}</p>
                     )}
                     {isComparing && (
                       <div className="mt-3 pt-3 border-t border-slate-200">
-                        <p className="text-xs font-semibold text-slate-600 mb-2">평가 차원 비교 (왼쪽: v{v.version ?? 1} → 오른쪽: 현재)</p>
+                        <p className="text-xs font-semibold text-slate-600 mb-2">{t("admin.contentManagement.evaluation.dimensionComparison", { version: v.version ?? 1 })}</p>
                         <div className="grid grid-cols-2 gap-2 text-xs">
                           <div className="space-y-1">
-                            <p className="font-medium text-slate-500 mb-1">v{v.version ?? 1} 차원</p>
+                            <p className="font-medium text-slate-500 mb-1">{t("admin.contentManagement.evaluation.versionDimensions", { version: v.version ?? 1 })}</p>
                             {compareDims.length === 0 ? (
-                              <p className="text-slate-400 italic">데이터 로딩 중...</p>
+                              <p className="text-slate-400 italic">{t("admin.contentManagement.evaluation.dataLoading")}</p>
                             ) : compareDims.map((d: any) => (
                               <div key={d.key} className={`flex items-center justify-between px-2 py-1 rounded ${!currentKeys.has(d.key) ? 'bg-red-50 border border-red-200' : d.weight !== currentDims.find((c: any) => c.key === d.key)?.weight ? 'bg-yellow-50 border border-yellow-200' : 'bg-white border border-slate-200'}`}>
                                 <span className={!currentKeys.has(d.key) ? 'text-red-700 line-through' : 'text-slate-700'}>{d.name}</span>
@@ -1555,7 +1552,7 @@ AI: 지연된 이유가 더 있나요?
                             ))}
                           </div>
                           <div className="space-y-1">
-                            <p className="font-medium text-slate-500 mb-1">현재 차원</p>
+                            <p className="font-medium text-slate-500 mb-1">{t("admin.contentManagement.evaluation.currentDimensions")}</p>
                             {currentDims.map((d: any) => (
                               <div key={d.key} className={`flex items-center justify-between px-2 py-1 rounded ${!compareKeys.has(d.key) ? 'bg-green-50 border border-green-200' : d.weight !== compareDims.find((c: any) => c.key === d.key)?.weight ? 'bg-yellow-50 border border-yellow-200' : 'bg-white border border-slate-200'}`}>
                                 <span className={!compareKeys.has(d.key) ? 'text-green-700 font-semibold' : 'text-slate-700'}>{d.name}</span>
@@ -1565,9 +1562,9 @@ AI: 지연된 이유가 더 있나요?
                           </div>
                         </div>
                         <div className="flex gap-3 mt-2 text-[10px] text-slate-500">
-                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded bg-green-100 border border-green-300"></span>추가됨</span>
-                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded bg-red-100 border border-red-300"></span>제거됨</span>
-                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded bg-yellow-100 border border-yellow-300"></span>가중치 변경</span>
+                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded bg-green-100 border border-green-300"></span>{t("admin.contentManagement.evaluation.added")}</span>
+                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded bg-red-100 border border-red-300"></span>{t("admin.contentManagement.evaluation.removed")}</span>
+                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded bg-yellow-100 border border-yellow-300"></span>{t("admin.contentManagement.evaluation.weightChanged")}</span>
                         </div>
                       </div>
                     )}
@@ -1577,7 +1574,7 @@ AI: 지연된 이유가 더 있나요?
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowVersionHistory(false); setCompareVersionId(null); }}>닫기</Button>
+            <Button variant="outline" onClick={() => { setShowVersionHistory(false); setCompareVersionId(null); }}>{t("admin.contentManagement.evaluation.close")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1586,23 +1583,23 @@ AI: 지연된 이유가 더 있나요?
         <TabsList className="h-8">
           <TabsTrigger value="dimensions" className="text-xs h-7 px-3">
             <Target className="h-3.5 w-3.5 mr-1.5" />
-            평가 차원
+            {t("admin.contentManagement.evaluation.managementUi.dimensionsTab")}
           </TabsTrigger>
           <TabsTrigger value="quality" className="text-xs h-7 px-3" onClick={() => refetchQuality()}>
             <BarChart2 className="h-3.5 w-3.5 mr-1.5" />
-            품질 점수
+            {t("admin.contentManagement.evaluation.managementUi.qualityScoreTab")}
           </TabsTrigger>
           <TabsTrigger value="dryrun" className="text-xs h-7 px-3">
             <FlaskConical className="h-3.5 w-3.5 mr-1.5" />
-            드라이런 테스트
+            {t("admin.contentManagement.evaluation.managementUi.dryRunTab")}
           </TabsTrigger>
           <TabsTrigger value="translation" className="text-xs h-7 px-3">
             <Languages className="h-3.5 w-3.5 mr-1.5" />
-            번역 현황
+            {t("admin.contentManagement.evaluation.managementUi.translationsTab")}
           </TabsTrigger>
           <TabsTrigger value="scoring-examples" className="text-xs h-7 px-3">
             <Brain className="h-3.5 w-3.5 mr-1.5" />
-            채점 예시
+            {t("admin.contentManagement.evaluation.managementUi.scoringExamplesTab")}
           </TabsTrigger>
         </TabsList>
 
@@ -1626,7 +1623,7 @@ AI: 지연된 이유가 더 있나요?
                     data-testid={`dimension-card-${dim.id}`}
                     role={editable ? 'button' : undefined}
                     tabIndex={editable ? 0 : undefined}
-                    aria-label={editable ? `${dim.name} 평가 차원 편집` : undefined}
+                    aria-label={editable ? t("admin.contentManagement.evaluation.managementUi.editDimensionAria", { name: dim.name }) : undefined}
                     className={`border rounded-lg p-3 flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${editable ? 'cursor-pointer hover:bg-slate-50' : 'cursor-default'} ${!dim.isActive ? 'opacity-60 bg-slate-50' : 'bg-white'}`}
                     onClick={openEditor}
                     onKeyDown={(e) => {
@@ -1666,17 +1663,17 @@ AI: 지연된 이유가 더 있나요?
                               </span>
                             </TooltipTrigger>
                             <TooltipContent side="left" className="text-xs max-w-[200px]">
-                              승인된 루브릭입니다. "새 버전" 버튼으로 포크 후 편집하세요.
+                              {t("admin.contentManagement.evaluation.managementUi.approvedLockedHint")}
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       ) : editable ? (
                         <>
-                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={`${dim.name} 편집`} tabIndex={-1}
+                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-hidden="true" tabIndex={-1}
                             onClick={(e) => { e.stopPropagation(); openEditor(); }}>
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
-                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600" aria-label={`${dim.name} 삭제`}
+                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600" aria-label={t("admin.contentManagement.evaluation.managementUi.deleteDimensionAria", { name: dim.name })}
                             data-testid={`button-delete-dimension-${dim.id}`}
                             onClick={(e) => { e.stopPropagation(); setDeleteConfirmDimId(dim.id); }}>
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1694,9 +1691,9 @@ AI: 지연된 이유가 더 있나요?
         {/* ── 품질 점수 탭 ── */}
         <TabsContent value="quality" className="mt-3">
           {!qualityScore ? (
-            <div className="py-6 text-center text-slate-400 text-sm">품질 점수를 불러오는 중...</div>
+            <div className="py-6 text-center text-slate-400 text-sm">{t("admin.contentManagement.evaluation.qualityLoading")}</div>
           ) : qualityScore.error ? (
-            <div className="py-4 text-center text-red-500 text-sm">{qualityScore.error}</div>
+            <div className="py-4 text-center text-red-500 text-sm">{t("admin.contentManagement.common.requestFailed")}</div>
           ) : (
             <div className="space-y-4">
               {/* gauge */}
@@ -1720,21 +1717,21 @@ AI: 지연된 이유가 더 있나요?
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-semibold text-base">루브릭 품질 점수</span>
+                    <span className="font-semibold text-base">{t("admin.contentManagement.evaluation.qualityTitle")}</span>
                     {qualityScore.totalScore >= 80 ? (
-                      <Badge className="bg-green-100 text-green-700 text-xs">승인 가능</Badge>
+                      <Badge className="bg-green-100 text-green-700 text-xs">{t("admin.contentManagement.evaluation.approvable")}</Badge>
                     ) : (
-                      <Badge className="bg-amber-100 text-amber-700 text-xs">개선 필요 (80점 이상 필요)</Badge>
+                      <Badge className="bg-amber-100 text-amber-700 text-xs">{t("admin.contentManagement.evaluation.needsImprovement")}</Badge>
                     )}
                   </div>
                   <p className="text-sm text-slate-500 mb-3">
                     {qualityScore.totalScore >= 80
-                      ? '이 루브릭은 품질 기준을 충족합니다. 검토 요청을 진행할 수 있습니다.'
-                      : `승인을 위해 ${80 - qualityScore.totalScore}점이 더 필요합니다. 아래 항목을 개선해 주세요.`}
+                      ? t("admin.contentManagement.evaluation.qualityPassDescription")
+                      : t("admin.contentManagement.evaluation.pointsNeeded", { count: 80 - qualityScore.totalScore })}
                   </p>
                   <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setShowQualityBreakdown(v => !v)}>
                     <Info className="h-3.5 w-3.5 mr-1" />
-                    {showQualityBreakdown ? '세부 내역 닫기' : '세부 내역 보기'}
+                    {showQualityBreakdown ? t("admin.contentManagement.evaluation.hideDetails") : t("admin.contentManagement.evaluation.showDetails")}
                   </Button>
                 </div>
               </div>
@@ -1745,18 +1742,18 @@ AI: 지연된 이유가 더 있나요?
                   <table className="w-full text-sm">
                     <thead className="bg-slate-50 border-b">
                       <tr>
-                        <th className="text-left px-4 py-2 text-xs font-semibold text-slate-600">항목</th>
-                        <th className="text-right px-4 py-2 text-xs font-semibold text-slate-600">점수</th>
-                        <th className="text-right px-4 py-2 text-xs font-semibold text-slate-600">최대</th>
+                        <th className="text-left px-4 py-2 text-xs font-semibold text-slate-600">{t("admin.contentManagement.evaluation.item")}</th>
+                        <th className="text-right px-4 py-2 text-xs font-semibold text-slate-600">{t("admin.contentManagement.evaluation.score")}</th>
+                        <th className="text-right px-4 py-2 text-xs font-semibold text-slate-600">{t("admin.contentManagement.evaluation.maximum")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {[
-                        { key: 'scoreConsistency', label: '점수 일관성', max: 20 },
-                        { key: 'weightAccuracy', label: '가중치 정확도', max: 20 },
-                        { key: 'behaviorAnchorSpecificity', label: '행동 앵커 구체성', max: 25 },
-                        { key: 'rubricStageCompleteness', label: '루브릭 단계 완성도', max: 20 },
-                        { key: 'evaluationPromptQuality', label: '평가 프롬프트 품질', max: 15 },
+                        { key: 'scoreConsistency', max: 20 },
+                        { key: 'weightAccuracy', max: 20 },
+                        { key: 'behaviorAnchorSpecificity', max: 25 },
+                        { key: 'rubricStageCompleteness', max: 20 },
+                        { key: 'evaluationPromptQuality', max: 15 },
                       ].map((item) => {
                         const entry = qualityScore.breakdown?.[item.key];
                         const score = entry?.score ?? 0;
@@ -1766,7 +1763,7 @@ AI: 지연된 이유가 더 있나요?
                         return (
                           <Fragment key={item.key}>
                             <tr className="border-b last:border-0">
-                              <td className="px-4 py-2.5 text-slate-700">{item.label}</td>
+                              <td className="px-4 py-2.5 text-slate-700">{t(`admin.contentManagement.evaluation.breakdownLabels.${item.key}`)}</td>
                               <td className="px-4 py-2.5 text-right">
                                 <div className="flex items-center justify-end gap-2">
                                   <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -1800,7 +1797,7 @@ AI: 지연된 이유가 더 있나요?
                     </tbody>
                     <tfoot className="bg-slate-50 border-t">
                       <tr>
-                        <td className="px-4 py-2 font-semibold text-slate-700">합계</td>
+                        <td className="px-4 py-2 font-semibold text-slate-700">{t("admin.contentManagement.evaluation.total")}</td>
                         <td className="px-4 py-2 text-right font-bold text-slate-800">{qualityScore.totalScore}</td>
                         <td className="px-4 py-2 text-right text-slate-400 text-xs">100</td>
                       </tr>
@@ -1816,7 +1813,7 @@ AI: 지연된 이유가 더 있나요?
         <TabsContent value="dryrun" className="mt-3 space-y-4">
           <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-amber-800 text-sm">
             <Info className="h-4 w-4 mt-0.5 shrink-0" />
-            <span>드라이런 평가는 이 루브릭으로 샘플 대화를 테스트합니다. <strong>결과는 저장되지 않습니다.</strong></span>
+            <span>{t("admin.contentManagement.evaluation.dryRunNotice")}</span>
           </div>
 
           <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 w-fit">
@@ -1824,20 +1821,20 @@ AI: 지연된 이유가 더 있나요?
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${dryRunInputMode === 'freetext' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => { setDryRunInputMode('freetext'); setDryRunPreviewJson(null); setDryRunPreviewError(null); }}
             >
-              자유 텍스트
+              {t("admin.contentManagement.evaluation.freeText")}
             </button>
             <button
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${dryRunInputMode === 'json' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => { setDryRunInputMode('json'); setDryRunPreviewJson(null); setDryRunPreviewError(null); }}
             >
-              JSON 직접 입력
+              {t("admin.contentManagement.evaluation.jsonInput")}
             </button>
           </div>
 
           {dryRunInputMode === 'freetext' ? (
             <div className="space-y-3">
               <div>
-                <Label className="text-xs font-semibold text-slate-600 mb-1.5 block">대화 입력 (사용자: ... / AI: ... 형식)</Label>
+                <Label className="text-xs font-semibold text-slate-600 mb-1.5 block">{t("admin.contentManagement.evaluation.conversationFormat")}</Label>
                 <Textarea
                   value={dryRunFreeText}
                   onChange={(e) => { setDryRunFreeText(e.target.value); setDryRunPreviewJson(null); setDryRunPreviewError(null); }}
@@ -1845,7 +1842,7 @@ AI: 지연된 이유가 더 있나요?
                   className="text-sm"
                   placeholder={`사용자: 안녕하세요.\nAI: 네, 말씀해 보세요.\n사용자: ...`}
                 />
-                <p className="text-xs text-slate-400 mt-1.5">줄마다 <code className="bg-slate-100 px-1 rounded">사용자:</code> 또는 <code className="bg-slate-100 px-1 rounded">AI:</code> 로 시작하세요. 실행 시 자동으로 JSON으로 변환됩니다.</p>
+                <p className="text-xs text-slate-400 mt-1.5">{t("admin.contentManagement.evaluation.freeTextInstructions")}</p>
               </div>
 
               <Button
@@ -1859,12 +1856,12 @@ AI: 지연된 이유가 더 있나요?
                     setDryRunPreviewError(null);
                   } catch (e: any) {
                     setDryRunPreviewJson(null);
-                    setDryRunPreviewError(e.message);
+                    setDryRunPreviewError(t("admin.contentManagement.evaluation.managementUi.invalidConversationFormat"));
                   }
                 }}
               >
                 <Eye className="h-3.5 w-3.5 mr-1.5" />
-                JSON 변환 미리보기
+                {t("admin.contentManagement.evaluation.convertPreview")}
               </Button>
 
               {dryRunPreviewError && (
@@ -1876,7 +1873,7 @@ AI: 지연된 이유가 더 있나요?
 
               {dryRunPreviewJson && (
                 <div>
-                  <Label className="text-xs font-semibold text-slate-600 mb-1.5 block">변환 결과 미리보기 (읽기 전용)</Label>
+                  <Label className="text-xs font-semibold text-slate-600 mb-1.5 block">{t("admin.contentManagement.evaluation.convertedPreview")}</Label>
                   <Textarea
                     value={dryRunPreviewJson}
                     readOnly
@@ -1885,14 +1882,14 @@ AI: 지연된 이유가 더 있나요?
                   />
                   <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
                     <Check className="h-3 w-3" />
-                    {JSON.parse(dryRunPreviewJson).length}개의 메시지로 변환되었습니다. 아래 실행 버튼을 눌러 평가를 시작하세요.
+                    {t("admin.contentManagement.evaluation.convertedMessageCount", { count: JSON.parse(dryRunPreviewJson).length })}
                   </p>
                 </div>
               )}
             </div>
           ) : (
             <div>
-              <Label className="text-xs font-semibold text-slate-600 mb-1.5 block">샘플 대화 메시지 (JSON 배열)</Label>
+              <Label className="text-xs font-semibold text-slate-600 mb-1.5 block">{t("admin.contentManagement.evaluation.jsonArrayLabel")}</Label>
               <Textarea
                 value={dryRunMessages}
                 onChange={(e) => setDryRunMessages(e.target.value)}
@@ -1906,10 +1903,10 @@ AI: 지연된 이유가 더 있나요?
           <Button onClick={() => dryRunMutation.mutate()} disabled={dryRunMutation.isPending} className="w-full">
             <FlaskConical className="h-4 w-4 mr-2" />
             {dryRunMutation.isPending
-              ? '평가 중...'
+              ? t("admin.contentManagement.evaluation.evaluating")
               : dryRunInputMode === 'freetext'
-                ? 'JSON으로 변환 후 실행'
-                : '드라이런 평가 실행'}
+                ? t("admin.contentManagement.evaluation.convertAndRun")
+                : t("admin.contentManagement.evaluation.runDryRun")}
           </Button>
 
           {dryRunResult && (
@@ -1921,12 +1918,12 @@ AI: 지연된 이유가 더 있나요?
                   className="h-7 text-xs gap-1"
                   onClick={() => {
                     navigator.clipboard.writeText(JSON.stringify(dryRunResult, null, 2))
-                      .then(() => toast({ title: '클립보드에 복사됨', description: 'JSON 결과가 클립보드에 복사되었습니다.' }))
-                      .catch(() => toast({ title: '복사 실패', variant: 'destructive' }));
+                      .then(() => toast({ title: t("admin.contentManagement.evaluation.copySuccess"), description: t("admin.contentManagement.evaluation.copySuccessDescription") }))
+                      .catch(() => toast({ title: t("admin.contentManagement.evaluation.copyFailed"), variant: 'destructive' }));
                   }}
                 >
                   <Copy className="h-3 w-3" />
-                  결과 복사
+                  {t("admin.contentManagement.evaluation.copyResult")}
                 </Button>
                 <Button
                   variant="outline"
@@ -1935,13 +1932,13 @@ AI: 지연된 이유가 더 있나요?
                   onClick={() => {
                     const scores = (dryRunResult.dimensionScores || dryRunResult.dimension_scores || []);
                     const lines = [
-                      `드라이런 평가 결과`,
-                      `종합 점수: ${dryRunResult.overallScore ?? dryRunResult.total_score ?? '—'}`,
-                      `요약: ${dryRunResult.summary || dryRunResult.overallComment || '요약 없음'}`,
+                      t("admin.contentManagement.evaluation.dryRunResult"),
+                      t("admin.contentManagement.evaluation.totalScoreLine", { score: dryRunResult.overallScore ?? dryRunResult.total_score ?? '—' }),
+                      t("admin.contentManagement.evaluation.summaryLine", { summary: dryRunResult.summary || dryRunResult.overallComment || t("admin.contentManagement.evaluation.emptySummary") }),
                       '',
-                      '차원별 점수:',
+                      t("admin.contentManagement.evaluation.dimensionScoresLine"),
                       ...scores.map((ds: any, i: number) =>
-                        `  ${ds.dimensionName || ds.dimension_name || `차원 ${i + 1}`}: ${ds.score ?? ds.rawScore ?? '—'} (가중치 ${ds.weight ?? '—'}%)${ds.comment ? ' — ' + ds.comment : ''}`
+                        `  ${ds.dimensionName || ds.dimension_name || t("admin.contentManagement.evaluation.dimension", { index: i + 1 })}: ${ds.score ?? ds.rawScore ?? '—'} (${t("admin.contentManagement.evaluation.weightLabel", { weight: ds.weight ?? '—' })})${ds.comment ? ' — ' + ds.comment : ''}`
                       ),
                     ];
                     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
@@ -1951,11 +1948,11 @@ AI: 지연된 이유가 더 있나요?
                     a.download = `dryrun_result_${Date.now()}.txt`;
                     a.click();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    toast({ title: '다운로드 완료', description: '텍스트 요약 파일이 저장되었습니다.' });
+                    toast({ title: t("admin.contentManagement.evaluation.downloadSuccess"), description: t("admin.contentManagement.evaluation.downloadTextDescription") });
                   }}
                 >
                   <Download className="h-3 w-3" />
-                  텍스트 다운로드
+                  {t("admin.contentManagement.evaluation.downloadText")}
                 </Button>
                 <Button
                   variant="outline"
@@ -1969,27 +1966,27 @@ AI: 지연된 이유가 더 있나요?
                     a.download = `dryrun_result_${Date.now()}.json`;
                     a.click();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    toast({ title: '다운로드 완료', description: 'JSON 결과 파일이 저장되었습니다.' });
+                    toast({ title: t("admin.contentManagement.evaluation.downloadSuccess"), description: t("admin.contentManagement.evaluation.downloadJsonDescription") });
                   }}
                 >
                   <Download className="h-3 w-3" />
-                  JSON 다운로드
+                  {t("admin.contentManagement.evaluation.downloadJson")}
                 </Button>
               </div>
               <div className="flex items-center gap-3 p-4 rounded-lg border bg-white">
                 <div className="text-center">
                   <div className="text-3xl font-bold text-blue-600">{dryRunResult.overallScore ?? dryRunResult.total_score ?? '—'}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">종합 점수</div>
+                  <div className="text-xs text-slate-500 mt-0.5">{t("admin.contentManagement.evaluation.overallScore")}</div>
                 </div>
                 <div className="flex-1 border-l pl-4">
-                  <p className="text-sm font-semibold text-slate-700 mb-1">드라이런 결과 요약</p>
-                  <p className="text-xs text-slate-500 line-clamp-3">{dryRunResult.summary || dryRunResult.overallComment || '요약 없음'}</p>
+                  <p className="text-sm font-semibold text-slate-700 mb-1">{t("admin.contentManagement.evaluation.dryRunSummary")}</p>
+                  <p className="text-xs text-slate-500 line-clamp-3">{dryRunResult.summary || dryRunResult.overallComment || t("admin.contentManagement.evaluation.emptySummary")}</p>
                 </div>
               </div>
 
               {(dryRunResult.dimensionScores || dryRunResult.dimension_scores || []).length > 0 && (
                 <div className="border rounded-lg overflow-hidden">
-                  <div className="bg-slate-50 border-b px-4 py-2 text-xs font-semibold text-slate-600">차원별 점수</div>
+                  <div className="bg-slate-50 border-b px-4 py-2 text-xs font-semibold text-slate-600">{t("admin.contentManagement.evaluation.dimensionScores")}</div>
                   <div className="divide-y">
                     {(dryRunResult.dimensionScores || dryRunResult.dimension_scores || []).map((ds: any, i: number) => (
                       <div key={i} className="px-4 py-3 flex items-start gap-3">
@@ -1997,10 +1994,10 @@ AI: 지연된 이유가 더 있나요?
                           {ds.score ?? ds.rawScore ?? '—'}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-700">{ds.dimensionName || ds.dimension_name || `차원 ${i + 1}`}</p>
+                          <p className="text-sm font-medium text-slate-700">{ds.dimensionName || ds.dimension_name || t("admin.contentManagement.evaluation.dimension", { index: i + 1 })}</p>
                           {ds.comment && <p className="text-xs text-slate-500 mt-0.5">{ds.comment}</p>}
                         </div>
-                        <div className="text-xs text-slate-400 shrink-0">가중치 {ds.weight ?? '—'}%</div>
+                        <div className="text-xs text-slate-400 shrink-0">{t("admin.contentManagement.evaluation.weightLabel", { weight: ds.weight ?? '—' })}</div>
                       </div>
                     ))}
                   </div>
@@ -2013,7 +2010,7 @@ AI: 지연된 이유가 더 있나요?
         {/* ── 번역 현황 탭 ── */}
         <TabsContent value="translation" className="mt-3">
           {allLanguages.length === 0 ? (
-            <div className="py-6 text-center text-slate-400 text-sm">지원 언어를 불러오는 중...</div>
+            <div className="py-6 text-center text-slate-400 text-sm">{t("admin.contentManagement.evaluation.languagesLoading")}</div>
           ) : (
             <div className="space-y-2">
               {allLanguages.map((lang: any) => {
@@ -2026,27 +2023,27 @@ AI: 지연된 이유가 더 있나요?
                 if (!hasTranslation) {
                   statusBadge = (
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 text-slate-400 border-slate-300">
-                      누락
+                      {t("admin.contentManagement.evaluation.managementUi.missingTranslation")}
                     </Badge>
                   );
                 } else if (isReviewed) {
                   statusBadge = (
                     <Badge className="text-[10px] px-1.5 py-0 h-5 bg-green-100 text-green-700 border border-green-200">
                       <CheckCircle className="h-2.5 w-2.5 mr-0.5" />
-                      번역됨
+                      {t("admin.contentManagement.evaluation.managementUi.translated")}
                     </Badge>
                   );
                 } else if (isMachine) {
                   statusBadge = (
                     <Badge className="text-[10px] px-1.5 py-0 h-5 bg-amber-100 text-amber-700 border border-amber-200">
                       <Bot className="h-2.5 w-2.5 mr-0.5" />
-                      기계번역
+                      {t("admin.contentManagement.evaluation.managementUi.machineTranslated")}
                     </Badge>
                   );
                 } else {
                   statusBadge = (
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 text-blue-600 border-blue-300">
-                      수동
+                      {t("admin.contentManagement.evaluation.managementUi.manualTranslation")}
                     </Badge>
                   );
                 }
@@ -2083,10 +2080,10 @@ AI: 지연된 이유가 더 있나요?
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
               <AlertCircle className="h-5 w-5" />
-              평가 차원 삭제
+              {t("admin.contentManagement.evaluation.managementUi.deleteDimensionTitle")}
             </DialogTitle>
             <DialogDescription>
-              이 작업은 되돌릴 수 없습니다. 정말로 삭제하시겠습니까?
+              {t("admin.contentManagement.evaluation.managementUi.deleteSetDescription")}
             </DialogDescription>
           </DialogHeader>
           {deleteConfirmDimId && (

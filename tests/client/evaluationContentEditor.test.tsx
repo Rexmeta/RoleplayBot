@@ -16,7 +16,6 @@ const api = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ json: async
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin-1", role: controls.role } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/lib/localeUtils", () => ({ useDefaultSourceLocale: () => "ko" }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "ko" } }) }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest: api, queryClient: { invalidateQueries: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -58,7 +57,7 @@ function navigate(index: number) {
 }
 function create() {
   render(<EvaluationCriteriaManager />);
-  fireEvent.click(screen.getByRole("button", { name: "admin.evaluationCriteria.newCriteriaSet" }));
+  fireEvent.click(screen.getByRole("button", { name: "새 평가 기준 세트" }));
 }
 function expand() {
   render(<EvaluationCriteriaManager />);
@@ -85,7 +84,7 @@ it("creates through one shared editor and retains all section values in the exis
 
 it("updates the selected set without sending create-only options", async () => {
   expand();
-  fireEvent.click(screen.getByRole("button", { name: "admin.evaluationCriteria.edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "수정" }));
   input("edit-name", "수정된 평가 이름");
   navigate(2);
   fireEvent.click(document.getElementById("edit-isActive")!);
@@ -123,7 +122,7 @@ it("reveals required fields and blocks saving and closing while pending", () => 
 
 it("opens dimension creation in the same shell and keeps the behavior-anchor validation gate", () => {
   expand();
-  fireEvent.click(screen.getByRole("button", { name: "admin.evaluationCriteria.addDimension" }));
+  fireEvent.click(screen.getByRole("button", { name: "차원 추가" }));
   expect(screen.getByTestId("evaluation-dimension-editor").classList.contains("scenario-editor")).toBe(true);
   input("dim-key", "collaboration");
   input("dim-name", "협업");
@@ -137,7 +136,7 @@ it("opens dimension creation in the same shell and keeps the behavior-anchor val
 
 it("saves dimension values from every section without submitting when choosing an icon", async () => {
   expand();
-  fireEvent.click(screen.getByRole("button", { name: "admin.evaluationCriteria.addDimension" }));
+  fireEvent.click(screen.getByRole("button", { name: "차원 추가" }));
   input("dim-key", "collaboration");
   input("dim-name", "협업");
   navigate(2);
@@ -159,7 +158,7 @@ it("saves dimension values from every section without submitting when choosing a
 it("does not expose creation to a learner", () => {
   controls.role = "user";
   render(<EvaluationCriteriaManager />);
-  expect(screen.queryByRole("button", { name: "admin.evaluationCriteria.newCriteriaSet" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "새 평가 기준 세트" })).toBeNull();
 });
 
 it("edits an existing dimension through the same editor instead of a second inline implementation", async () => {

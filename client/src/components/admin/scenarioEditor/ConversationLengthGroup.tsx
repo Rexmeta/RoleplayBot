@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Slider } from '@/components/ui/slider';
 import { Input } from '@/components/ui/input';
 import { EditorGroup } from './EditorPrimitives';
@@ -19,6 +20,7 @@ function Meter({ id, label, help, unit, value, min, max, recMin, recMax, onChang
   id: string; label: string; help: string; unit: string; value: number; min: number; max: number;
   recMin?: number; recMax?: number; onChange: (v: number) => void; ticks: number[];
 }) {
+  const { t } = useTranslation();
   const hasRange = recMin !== undefined && recMax !== undefined;
   const inRange = hasRange && value >= recMin! && value <= recMax!;
   return (
@@ -30,7 +32,9 @@ function Meter({ id, label, help, unit, value, min, max, recMin, recMax, onChang
             onChange={e => onChange(parseInt(e.target.value))}
             className={`w-20 h-9 text-center ${hasRange ? (inRange ? 'se-in-range' : 'se-out-range') : ''}`} />
           <span className="text-xs text-[color:var(--editor-muted)]">{unit}</span>
-          {hasRange && <span className={`se-chip ${inRange ? 'is-ok' : 'is-warn'}`}>{inRange ? '권장 범위' : `권장 ${recMin}~${recMax}${unit}`}</span>}
+          {hasRange && <span className={`se-chip ${inRange ? 'is-ok' : 'is-warn'}`}>{inRange
+            ? t('admin.contentManagement.conversationLength.recommendedRange')
+            : t('admin.contentManagement.conversationLength.recommendedBetween', { min: recMin, max: recMax, unit })}</span>}
         </div>
       </div>
       <div className="relative pt-1">
@@ -48,24 +52,31 @@ function Meter({ id, label, help, unit, value, min, max, recMin, recMax, onChang
 export function ConversationLengthGroup({ difficulty: rawDifficulty, targetDurationMinutes, targetTurns: rawTurns, minValidTurns, onChange }: {
   difficulty?: number; targetDurationMinutes?: number; targetTurns?: number; minValidTurns?: number; onChange: (patch: Patch) => void;
 }) {
+  const { t } = useTranslation();
   const difficulty = rawDifficulty ?? 4;
   const rec = recommendedLength(difficulty);
-  const difficultyLabel = ['', '입문', '기본', '심화', '전문가'][difficulty] || '전문가';
+  const difficultyKeys: Record<number, string> = {
+    1: 'admin.contentManagement.conversationLength.beginner',
+    2: 'admin.contentManagement.conversationLength.basic',
+    3: 'admin.contentManagement.conversationLength.advanced',
+    4: 'admin.contentManagement.conversationLength.expert',
+  };
+  const difficultyLabel = t(difficultyKeys[difficulty] ?? difficultyKeys[4]);
   const duration = targetDurationMinutes ?? rec.durationMin;
   const turns = rawTurns ?? rec.turnsMin;
   const minValid = minValidTurns ?? rec.minValid;
   return (
-    <EditorGroup id="section-turns" title="대화 길이"
-      description="목표 턴의 80%에 도달하면 AI가 자연스럽게 마무리를 유도하고, 점수는 목표 대비 실제 발화량으로 정규화됩니다."
-      actions={<span className="se-chip is-info">{difficultyLabel} 권장 {rec.durationMin}~{rec.durationMax}분 · {rec.turnsMin}~{rec.turnsMax}턴</span>}>
-      <Meter id="target-duration" label="목표 시간" unit="분" min={1} max={60} value={duration} recMin={rec.durationMin} recMax={rec.durationMax}
-        ticks={[1, 15, 30, 60]} help="평가 시 기준이 되는 목표 소요 시간입니다."
+    <EditorGroup id="section-turns" title={t('admin.contentManagement.conversationLength.groupTitle')}
+      description={t('admin.contentManagement.conversationLength.description')}
+      actions={<span className="se-chip is-info">{t('admin.contentManagement.conversationLength.recommended', { difficulty: difficultyLabel, durationMin: rec.durationMin, durationMax: rec.durationMax, turnsMin: rec.turnsMin, turnsMax: rec.turnsMax })}</span>}>
+      <Meter id="target-duration" label={t('admin.contentManagement.conversationLength.duration')} unit={t('admin.contentManagement.conversationLength.minutes')} min={1} max={60} value={duration} recMin={rec.durationMin} recMax={rec.durationMax}
+        ticks={[1, 15, 30, 60]} help={t('admin.contentManagement.conversationLength.durationHelp')}
         onChange={v => onChange({ targetDurationMinutes: Math.max(1, Math.min(60, v || rec.durationMin)) })} />
-      <Meter id="target-turns" label="목표 턴 수" unit="턴" min={2} max={30} value={turns} recMin={rec.turnsMin} recMax={rec.turnsMax}
-        ticks={[2, 10, 20, 30]} help="한 턴은 학습자의 발화 1회입니다."
+      <Meter id="target-turns" label={t('admin.contentManagement.conversationLength.targetTurns')} unit={t('admin.contentManagement.conversationLength.turn')} min={2} max={30} value={turns} recMin={rec.turnsMin} recMax={rec.turnsMax}
+        ticks={[2, 10, 20, 30]} help={t('admin.contentManagement.conversationLength.turnsHelp')}
         onChange={v => onChange({ targetTurns: Math.max(2, Math.min(30, v || rec.turnsMin)) })} />
-      <Meter id="min-valid-turns" label={`최소 유효 턴 · 권장 ${rec.minValid}턴`} unit="턴" min={1} max={turns} value={minValid}
-        ticks={[1, turns]} help="이보다 적으면 역량 점수 대신 '대화 분량 부족' 안내가 표시됩니다. 목표 턴의 30~40%를 권장합니다."
+      <Meter id="min-valid-turns" label={t('admin.contentManagement.conversationLength.minValidTurns', { count: rec.minValid })} unit={t('admin.contentManagement.conversationLength.turn')} min={1} max={turns} value={minValid}
+        ticks={[1, turns]} help={t('admin.contentManagement.conversationLength.minValidHelp')}
         onChange={v => onChange({ minValidTurns: Math.max(1, Math.min(turns, v || rec.minValid)) })} />
     </EditorGroup>
   );

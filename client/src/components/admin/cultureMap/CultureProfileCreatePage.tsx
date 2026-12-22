@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { Dialog } from "@/components/ui/dialog";
 import { CultureProfileForm, emptyCultureProfile, validateCultureProfile } from "./CultureProfileForm";
@@ -11,6 +12,7 @@ export function CultureProfileCreatePage({ onCreated, onCancel, open = true, onC
   onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(emptyCultureProfile);
   const [errorText, setErrorText] = useState("");
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -21,7 +23,7 @@ export function CultureProfileCreatePage({ onCreated, onCancel, open = true, onC
       reset();
       onCreated();
     },
-    onError: error => setErrorText(error instanceof Error ? error.message : "요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요."),
+    onError: error => setErrorText(error instanceof Error ? error.message : t("admin.contentManagement.cultureManager.form.requestFailed")),
   });
 
   return (
@@ -36,7 +38,7 @@ export function CultureProfileCreatePage({ onCreated, onCancel, open = true, onC
         onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={event => { event.preventDefault(); requestAnimationFrame(() => nameInputRef.current?.focus({ preventScroll: true })); }}
         onSave={() => {
-          const error = validateCultureProfile(draft);
+          const error = validateCultureProfile(draft, t);
           setErrorText(error);
           if (!error && !saveMutation.isPending) saveMutation.mutate();
         }}

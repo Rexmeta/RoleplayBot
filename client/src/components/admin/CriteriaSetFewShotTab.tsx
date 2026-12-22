@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -75,6 +76,7 @@ function ExampleCard({
   onToggleActive: (isActive: boolean) => void;
   onDelete: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -93,8 +95,8 @@ function ExampleCard({
             <p className="text-xs text-slate-500 truncate">{example.context}</p>
           )}
           <p className="text-[10px] text-slate-400 mt-0.5">
-            {new Date(example.createdAt).toLocaleDateString("ko-KR")}
-            {example.sourceFeedbackId && <span className="ml-1 text-blue-400">[피드백에서 가져옴]</span>}
+            {new Date(example.createdAt).toLocaleDateString(i18n.resolvedLanguage || i18n.language)}
+            {example.sourceFeedbackId && <span className="ml-1 text-blue-400">{t('admin.contentManagement.evaluation.fewShot.importedFromFeedback')}</span>}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -119,11 +121,11 @@ function ExampleCard({
       {expanded && (
         <div className="space-y-2 pt-1 border-t border-slate-100">
           <div>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">대화 전사본</p>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{t('admin.contentManagement.evaluation.fewShot.transcript')}</p>
             <pre className="text-xs bg-slate-50 border border-slate-100 rounded p-2 whitespace-pre-wrap font-mono max-h-48 overflow-y-auto">{example.transcript}</pre>
           </div>
           <div className="space-y-1.5">
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">차원별 점수 및 근거</p>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">{t('admin.contentManagement.evaluation.fewShot.scoresAndRationale')}</p>
             {example.dimensionScores.map((ds) => (
               <div key={ds.key} className="bg-slate-50 border border-slate-100 rounded p-2 space-y-0.5">
                 <div className="flex items-center gap-2">
@@ -160,6 +162,7 @@ function AddExampleForm({
   onSuccess: () => void;
   onCancel: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const activeDims = dimensions.filter((d) => d.isActive);
@@ -177,11 +180,11 @@ function AddExampleForm({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/evaluation-criteria", criteriaSetId, "set-few-shot-examples"] });
-      toast({ title: "채점 예시가 저장되었습니다" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.saved') });
       onSuccess();
     },
     onError: (err: any) => {
-      toast({ title: "저장 실패", description: err.message, variant: "destructive" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.saveFailed'), description: t('admin.contentManagement.evaluation.fewShot.requestFailed'), variant: "destructive" });
     },
   });
 
@@ -211,28 +214,28 @@ function AddExampleForm({
 
   return (
     <Card className="p-4 space-y-3 border-blue-200 bg-blue-50/30">
-      <p className="text-xs font-semibold text-slate-700">직접 입력</p>
+      <p className="text-xs font-semibold text-slate-700">{t('admin.contentManagement.evaluation.fewShot.manualEntry')}</p>
       <div>
-        <Label className="text-xs text-slate-600">시나리오 컨텍스트 (선택)</Label>
+        <Label className="text-xs text-slate-600">{t('admin.contentManagement.evaluation.fewShot.scenarioContextOptional')}</Label>
         <Input
           value={context}
           onChange={(e) => setContext(e.target.value)}
-          placeholder="시나리오 상황이나 제목 (선택)"
+          placeholder={t('admin.contentManagement.evaluation.fewShot.scenarioContextPlaceholder')}
           className="h-8 text-sm mt-1"
         />
       </div>
       <div>
-        <Label className="text-xs text-slate-600">대화 전사본 *</Label>
+        <Label className="text-xs text-slate-600">{t('admin.contentManagement.evaluation.fewShot.transcriptRequired')}</Label>
         <Textarea
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
-          placeholder={"사용자: 안녕하세요.\nAI: 반갑습니다.\n사용자: ..."}
+          placeholder={t('admin.contentManagement.evaluation.fewShot.transcriptPlaceholder')}
           className="text-xs mt-1 font-mono min-h-[120px]"
           rows={8}
         />
       </div>
       <div className="space-y-2">
-        <Label className="text-xs text-slate-600">차원별 점수 및 근거 *</Label>
+        <Label className="text-xs text-slate-600">{t('admin.contentManagement.evaluation.fewShot.scoresAndRationaleRequired')}</Label>
         {dimScores.map((d) => {
           const scoreNum = parseInt(d.score, 10);
           const isValid = d.score === "" || (!isNaN(scoreNum) && scoreNum >= 1 && scoreNum <= 10);
@@ -254,7 +257,7 @@ function AddExampleForm({
                 <Textarea
                   value={d.rationale}
                   onChange={(e) => updateDimScore(d.key, 'rationale', e.target.value)}
-                  placeholder="채점 근거 (선택)"
+                  placeholder={t('admin.contentManagement.evaluation.fewShot.rationaleOptional')}
                   className="text-xs min-h-[28px] resize-none"
                   rows={1}
                 />
@@ -265,7 +268,7 @@ function AddExampleForm({
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onCancel}>
-          취소
+          {t('common.cancel')}
         </Button>
         <Button
           size="sm"
@@ -273,7 +276,7 @@ function AddExampleForm({
           onClick={handleSave}
           disabled={!canSave || createMutation.isPending}
         >
-          {createMutation.isPending ? "저장 중..." : "저장"}
+          {createMutation.isPending ? t('admin.contentManagement.evaluation.fewShot.saving') : t('common.save')}
         </Button>
       </div>
     </Card>
@@ -293,6 +296,7 @@ function FeedbackPickerDialog({
   criteriaSetId: string;
   onImported: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -313,12 +317,12 @@ function FeedbackPickerDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/evaluation-criteria", criteriaSetId, "set-few-shot-examples"] });
-      toast({ title: "피드백에서 예시가 가져와졌습니다" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.imported') });
       onImported();
       onClose();
     },
     onError: (err: any) => {
-      toast({ title: "가져오기 실패", description: err.message, variant: "destructive" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.importFailed'), description: t('admin.contentManagement.evaluation.fewShot.requestFailed'), variant: "destructive" });
     },
   });
 
@@ -329,18 +333,18 @@ function FeedbackPickerDialog({
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="w-full max-w-lg max-h-[80vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>피드백에서 예시 가져오기</DialogTitle>
+          <DialogTitle>{t('admin.contentManagement.evaluation.fewShot.importFromFeedback')}</DialogTitle>
           <DialogDescription className="text-xs">
-            완료된 롤플레이 피드백을 선택하면 대화 내역과 차원별 점수가 자동으로 채워집니다.
+            {t('admin.contentManagement.evaluation.fewShot.importDescription')}
           </DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto space-y-2 mt-2">
           {isLoading ? (
-            <p className="text-xs text-slate-400 py-4 text-center">불러오는 중...</p>
+            <p className="text-xs text-slate-400 py-4 text-center">{t('admin.contentManagement.evaluation.fewShot.loading')}</p>
           ) : compatibleFeedbacks.length === 0 ? (
             <div className="py-6 text-center text-slate-400 text-sm">
               <AlertCircle className="h-5 w-5 mx-auto mb-2 text-slate-300" />
-              현재 세트의 차원과 일치하는 피드백이 없습니다.
+              {t('admin.contentManagement.evaluation.fewShot.noMatchingFeedback')}
             </div>
           ) : (
             compatibleFeedbacks.map((f) => {
@@ -355,11 +359,11 @@ function FeedbackPickerDialog({
                     <div className="flex items-center gap-2 flex-wrap">
                       {f.overallScore != null && (
                         <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                          총점 {f.overallScore}
+                          {t('admin.contentManagement.evaluation.fewShot.overallScore', { score: f.overallScore })}
                         </Badge>
                       )}
                       <span className="text-[10px] text-slate-400">
-                        {new Date(f.createdAt).toLocaleDateString("ko-KR")}
+                        {new Date(f.createdAt).toLocaleDateString(i18n.resolvedLanguage || i18n.language)}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1 mt-1">
@@ -377,7 +381,7 @@ function FeedbackPickerDialog({
                     disabled={importMutation.isPending}
                     onClick={(e) => { e.stopPropagation(); importMutation.mutate(f.id); }}
                   >
-                    가져오기
+                    {t('admin.contentManagement.evaluation.fewShot.import')}
                   </Button>
                 </div>
               );
@@ -385,7 +389,7 @@ function FeedbackPickerDialog({
           )}
         </div>
         <DialogFooter className="mt-2">
-          <Button variant="outline" size="sm" onClick={onClose}>닫기</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{t('common.close')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -405,6 +409,7 @@ function InferPreviewDialog({
   onApply: () => void;
   isApplying: boolean;
 }) {
+  const { t } = useTranslation();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   return (
@@ -413,10 +418,10 @@ function InferPreviewDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Brain className="h-5 w-5 text-purple-600" />
-            역산된 차원 기준 미리보기
+            {t('admin.contentManagement.evaluation.fewShot.inferredPreview')}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            AI가 채점 예시를 분석해 생성한 루브릭과 평가 프롬프트입니다. 검토 후 적용하면 차원의 기준이 업데이트됩니다.
+            {t('admin.contentManagement.evaluation.fewShot.inferredPreviewDescription')}
           </DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto space-y-3 mt-2">
@@ -429,7 +434,7 @@ function InferPreviewDialog({
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-sm text-slate-800">{r.dimensionName}</span>
                   <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-slate-500">
-                    예시 {r.exampleCount}개 기반
+                    {t('admin.contentManagement.evaluation.fewShot.basedOnExamples', { count: r.exampleCount })}
                   </Badge>
                 </div>
                 {expandedKey === r.dimensionKey
@@ -440,11 +445,11 @@ function InferPreviewDialog({
               {expandedKey === r.dimensionKey && (
                 <div className="mt-3 space-y-2">
                   <div>
-                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">루브릭 앵커</p>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">{t('admin.contentManagement.evaluation.fewShot.rubricAnchors')}</p>
                     <div className="space-y-1.5">
                       {r.scoringRubric.map((rub) => (
                         <div key={rub.score} className="flex gap-2 text-xs bg-slate-50 border border-slate-100 rounded p-2">
-                          <span className="font-mono text-slate-500 shrink-0 w-5">{rub.score}점</span>
+                          <span className="font-mono text-slate-500 shrink-0 w-5">{t('admin.contentManagement.evaluation.fewShot.score', { score: rub.score })}</span>
                           <div className="flex-1 min-w-0">
                             <span className="font-medium text-slate-700">{rub.label}</span>
                             {rub.behaviorAnchor && (
@@ -457,7 +462,7 @@ function InferPreviewDialog({
                   </div>
                   {r.evaluationPrompt && (
                     <div>
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">평가 판단 프롬프트</p>
+                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">{t('admin.contentManagement.evaluation.fewShot.evaluationPrompt')}</p>
                       <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded p-2">{r.evaluationPrompt}</p>
                     </div>
                   )}
@@ -467,7 +472,7 @@ function InferPreviewDialog({
           ))}
         </div>
         <DialogFooter className="mt-3 gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>취소</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{t('common.cancel')}</Button>
           <Button
             size="sm"
             onClick={onApply}
@@ -475,7 +480,7 @@ function InferPreviewDialog({
             className="bg-purple-600 hover:bg-purple-700 text-white"
           >
             <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
-            {isApplying ? "적용 중..." : "차원 기준에 적용"}
+            {isApplying ? t('admin.contentManagement.evaluation.fewShot.applying') : t('admin.contentManagement.evaluation.fewShot.applyCriteria')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -490,6 +495,7 @@ export function CriteriaSetFewShotTab({
   criteriaSetId: string;
   dimensions: EvaluationDimension[];
 }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -520,7 +526,7 @@ export function CriteriaSetFewShotTab({
       queryClient.invalidateQueries({ queryKey });
     },
     onError: (err: any) => {
-      toast({ title: "업데이트 실패", description: err.message, variant: "destructive" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.updateFailed'), description: t('admin.contentManagement.evaluation.fewShot.requestFailed'), variant: "destructive" });
     },
   });
 
@@ -531,11 +537,11 @@ export function CriteriaSetFewShotTab({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      toast({ title: "예시가 삭제되었습니다" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.deleted') });
       setDeleteTargetId(null);
     },
     onError: (err: any) => {
-      toast({ title: "삭제 실패", description: err.message, variant: "destructive" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.deleteFailed'), description: t('admin.contentManagement.evaluation.fewShot.requestFailed'), variant: "destructive" });
     },
   });
 
@@ -552,7 +558,7 @@ export function CriteriaSetFewShotTab({
       const results = await res.json();
       setInferResults(results);
     } catch (err: any) {
-      toast({ title: "분석 실패", description: err.message, variant: "destructive" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.analysisFailed'), description: t('admin.contentManagement.evaluation.fewShot.requestFailed'), variant: "destructive" });
     } finally {
       setIsInferring(false);
     }
@@ -569,10 +575,10 @@ export function CriteriaSetFewShotTab({
       }
       await res.json();
       queryClient.invalidateQueries({ queryKey: ["/api/admin/evaluation-criteria"] });
-      toast({ title: "차원 기준이 업데이트되었습니다", description: "생성된 루브릭과 평가 프롬프트가 각 차원에 적용되었습니다." });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.criteriaUpdated'), description: t('admin.contentManagement.evaluation.fewShot.criteriaUpdatedDescription') });
       setInferResults(null);
     } catch (err: any) {
-      toast({ title: "적용 실패", description: err.message, variant: "destructive" });
+      toast({ title: t('admin.contentManagement.evaluation.fewShot.applyFailed'), description: t('admin.contentManagement.evaluation.fewShot.requestFailed'), variant: "destructive" });
     } finally {
       setIsApplying(false);
     }
@@ -584,12 +590,11 @@ export function CriteriaSetFewShotTab({
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-xs text-slate-500">
-            (대화 내역, 차원별 점수) 예시를 등록하면 AI가 패턴을 역산해 루브릭·평가 기준을 자동 생성합니다.
-            예시를 추가할수록 정밀도가 높아집니다.
+            {t('admin.contentManagement.evaluation.fewShot.intro')}
           </p>
           {activeCount > 0 && (
             <p className="text-[11px] text-green-600 mt-0.5">
-              활성 예시 {activeCount}개 등록됨
+              {t('admin.contentManagement.evaluation.fewShot.activeCount', { count: activeCount })}
             </p>
           )}
         </div>
@@ -600,13 +605,13 @@ export function CriteriaSetFewShotTab({
           disabled={isInferring || activeCount === 0}
         >
           <Brain className="h-3.5 w-3.5 mr-1.5" />
-          {isInferring ? "분석 중..." : "채점 로직 분석 → 차원 기준 생성"}
+          {isInferring ? t('admin.contentManagement.evaluation.fewShot.analyzing') : t('admin.contentManagement.evaluation.fewShot.inferCriteria')}
         </Button>
       </div>
 
       {activeCount === 0 && !isLoading && examples.length === 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700">
-          아직 등록된 예시가 없습니다. 예시를 등록하면 "채점 로직 분석" 버튼을 사용할 수 있습니다.
+          {t('admin.contentManagement.evaluation.fewShot.noExamples')}
         </div>
       )}
 
@@ -619,7 +624,7 @@ export function CriteriaSetFewShotTab({
           onClick={() => { setShowAddForm((v) => !v); }}
         >
           <Plus className="h-3.5 w-3.5 mr-1" />
-          직접 입력 추가
+          {t('admin.contentManagement.evaluation.fewShot.addManually')}
         </Button>
         <Button
           variant="outline"
@@ -628,7 +633,7 @@ export function CriteriaSetFewShotTab({
           onClick={() => setShowFeedbackPicker(true)}
         >
           <Database className="h-3.5 w-3.5 mr-1" />
-          기존 피드백에서 가져오기
+          {t('admin.contentManagement.evaluation.fewShot.importFromFeedback')}
         </Button>
       </div>
 
@@ -644,13 +649,13 @@ export function CriteriaSetFewShotTab({
 
       {/* Example list */}
       {isLoading ? (
-        <p className="text-xs text-slate-400 py-4 text-center">불러오는 중...</p>
+        <p className="text-xs text-slate-400 py-4 text-center">{t('admin.contentManagement.evaluation.fewShot.loading')}</p>
       ) : examples.length === 0 ? null : (
         <div className="space-y-2">
           <p className="text-xs font-semibold text-slate-500">
-            저장된 예시 ({examples.length}개)
+            {t('admin.contentManagement.evaluation.fewShot.savedExamples', { count: examples.length })}
             {activeCount > 0 && (
-              <span className="ml-1.5 text-green-600">({activeCount}개 활성)</span>
+              <span className="ml-1.5 text-green-600">{t('admin.contentManagement.evaluation.fewShot.activeCountParenthetical', { count: activeCount })}</span>
             )}
           </p>
           {examples.map((ex) => (
@@ -677,19 +682,19 @@ export function CriteriaSetFewShotTab({
       <AlertDialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open) setDeleteTargetId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>예시 삭제</AlertDialogTitle>
+            <AlertDialogTitle>{t('admin.contentManagement.evaluation.fewShot.deleteExampleTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              이 채점 예시를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.
+              {t('admin.contentManagement.evaluation.fewShot.deleteExampleDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deleteTargetId && deleteMutation.mutate(deleteTargetId)}
               disabled={deleteMutation.isPending}
               className="bg-red-600 hover:bg-red-700"
             >
-              삭제
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

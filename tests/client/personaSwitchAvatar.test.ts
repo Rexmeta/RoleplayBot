@@ -124,12 +124,12 @@ beforeEach(() => {
   (globalThis as any).WebSocket = MockWebSocket;
   (window as any).WebSocket = MockWebSocket;
 
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key: string) => {
+  vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
     if (key === 'authToken') return 'test-token';
     return null;
   });
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
-  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {});
+  vi.spyOn(localStorage, 'setItem').mockImplementation(() => {});
+  vi.spyOn(localStorage, 'removeItem').mockImplementation(() => {});
 
   Object.defineProperty(window, 'location', {
     value: { protocol: 'http:', host: 'localhost:5000' },

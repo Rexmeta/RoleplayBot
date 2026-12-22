@@ -15,9 +15,6 @@ vi.mock("../../client/src/components/chat/LiveAvatarEntry", () => ({
 vi.mock("../../client/src/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "test-user" } }),
 }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (_key: string, options?: any) => typeof options === "string" ? options : options?.defaultValue ?? _key }),
-}));
 vi.mock("../../client/src/lib/queryClient", async importOriginal => {
   const original = await importOriginal<typeof import("../../client/src/lib/queryClient")>();
   return { ...original, apiRequest: vi.fn() };

@@ -24,10 +24,6 @@ const authorization = vi.hoisted(() => ({ role: 'admin' }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'admin', role: authorization.role } }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/lib/localeUtils', () => ({ useDefaultSourceLocale: () => 'ko' }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({
-  t: (key: string, fallback?: unknown) => typeof fallback === 'string' ? fallback : key,
-  i18n: { language: 'ko' },
-}) }));
 vi.mock('@/lib/queryClient', () => ({ apiRequest: api, streamApiRequest: vi.fn(), queryClient: { invalidateQueries: vi.fn(async () => {}) } }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: any) => ({

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,6 +57,7 @@ function DraftCardEditor({
   isSaving: boolean;
   onChange: (updated: DraftCard) => void;
 }) {
+  const { t } = useTranslation();
   const scoreNum = parseInt(draft.score, 10);
   const isScoreValid = !isNaN(scoreNum) && scoreNum >= 1 && scoreNum <= 10;
   const canSave = draft.transcript.trim() && draft.rationale.trim() && isScoreValid;
@@ -69,27 +71,27 @@ function DraftCardEditor({
         </div>
       )}
       <div>
-        <Label className="text-xs text-slate-600">컨텍스트 (선택)</Label>
+        <Label className="text-xs text-slate-600">{t("admin.contentManagement.evaluation.fewShot.contextOptional")}</Label>
         <Input
           value={draft.context}
           onChange={(e) => onChange({ ...draft, context: e.target.value })}
-          placeholder="이 예시가 적용되는 상황이나 시나리오 설명 (선택 사항)"
+          placeholder={t("admin.contentManagement.evaluation.fewShot.contextPlaceholder")}
           className="h-8 text-sm mt-1"
         />
       </div>
       <div>
-        <Label className="text-xs text-slate-600">대화 전사본 *</Label>
+        <Label className="text-xs text-slate-600">{t("admin.contentManagement.evaluation.fewShot.transcriptRequired")}</Label>
         <Textarea
           value={draft.transcript}
           onChange={(e) => onChange({ ...draft, transcript: e.target.value })}
-          placeholder={"사용자: 안녕하세요.\nAI: 반갑습니다.\n사용자: ..."}
+          placeholder={t("admin.contentManagement.evaluation.fewShot.transcriptPlaceholder")}
           className="text-xs mt-1 font-mono min-h-[140px]"
           rows={12}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label className="text-xs text-slate-600">점수 (1–10) *</Label>
+          <Label className="text-xs text-slate-600">{t("admin.contentManagement.evaluation.fewShot.scoreRangeLabel")}</Label>
           <Input
             type="number"
             min={1}
@@ -97,21 +99,21 @@ function DraftCardEditor({
             value={draft.score}
             onChange={(e) => onChange({ ...draft, score: e.target.value })}
             className={`h-8 text-sm mt-1 ${!isScoreValid && draft.score ? "border-red-400" : ""}`}
-            placeholder="예: 7"
+            placeholder={t("admin.contentManagement.evaluation.fewShot.scorePlaceholder")}
           />
         </div>
         <div className="flex flex-col justify-end">
           {!isScoreValid && draft.score && (
-            <p className="text-xs text-red-500">1–10 사이 정수를 입력하세요</p>
+            <p className="text-xs text-red-500">{t("admin.contentManagement.evaluation.fewShot.scoreInvalid")}</p>
           )}
         </div>
       </div>
       <div>
-        <Label className="text-xs text-slate-600">채점 근거 *</Label>
+        <Label className="text-xs text-slate-600">{t("admin.contentManagement.evaluation.fewShot.rationaleRequired")}</Label>
         <Textarea
           value={draft.rationale}
           onChange={(e) => onChange({ ...draft, rationale: e.target.value })}
-          placeholder="이 점수를 부여한 이유를 구체적으로 설명하세요"
+          placeholder={t("admin.contentManagement.evaluation.fewShot.rationalePlaceholder")}
           className="text-xs mt-1 min-h-[64px]"
           rows={3}
         />
@@ -119,7 +121,7 @@ function DraftCardEditor({
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="h-7 text-xs">
           <X className="h-3.5 w-3.5 mr-1" />
-          취소
+          {t("common.cancel")}
         </Button>
         <Button
           type="button"
@@ -129,7 +131,7 @@ function DraftCardEditor({
           className="h-7 text-xs"
         >
           <Check className="h-3.5 w-3.5 mr-1" />
-          {isSaving ? "저장 중..." : "저장"}
+          {isSaving ? t("admin.contentManagement.evaluation.fewShot.saving") : t("common.save")}
         </Button>
       </div>
     </Card>
@@ -147,6 +149,7 @@ function SavedExampleCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -158,7 +161,7 @@ function SavedExampleCard({
             <p className="text-xs text-slate-500 truncate">{example.context}</p>
           )}
           <p className="text-xs text-slate-400 mt-0.5">
-            {new Date(example.createdAt).toLocaleDateString("ko-KR")}
+            {new Date(example.createdAt).toLocaleDateString(i18n.resolvedLanguage || i18n.language)}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -187,11 +190,11 @@ function SavedExampleCard({
       {expanded && (
         <div className="space-y-2 pt-1 border-t border-slate-100">
           <div>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">대화 전사본</p>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{t("admin.contentManagement.evaluation.fewShot.transcript")}</p>
             <pre className="text-xs bg-slate-50 border border-slate-100 rounded p-2 whitespace-pre-wrap font-mono max-h-48 overflow-y-auto">{example.transcript}</pre>
           </div>
           <div>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">채점 근거</p>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{t("admin.contentManagement.evaluation.fewShot.rationaleLabel")}</p>
             <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded p-2">{example.rationale}</p>
           </div>
         </div>
@@ -202,14 +205,15 @@ function SavedExampleCard({
 
 type ImportRow = { context?: string | null; transcript: string; score: string | number; rationale: string };
 
-async function parseJsonFile(file: File): Promise<ImportRow[]> {
+async function parseJsonFile(file: File, mustBeArrayMessage: string): Promise<ImportRow[]> {
   const text = await file.text();
   const parsed = JSON.parse(text);
-  if (!Array.isArray(parsed)) throw new Error("JSON 파일은 배열이어야 합니다");
+  if (!Array.isArray(parsed)) throw new Error(mustBeArrayMessage);
   return parsed as ImportRow[];
 }
 
 export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -239,10 +243,10 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      toast({ title: "예시가 저장되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.saved") });
     },
     onError: (error: any) => {
-      toast({ title: "저장 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.saveFailed"), description: error.message || t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -255,7 +259,7 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       queryClient.invalidateQueries({ queryKey });
     },
     onError: (error: any) => {
-      toast({ title: "업데이트 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.updateFailed"), description: error.message || t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -266,11 +270,11 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      toast({ title: "예시가 삭제되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.deleted") });
       setDeleteTargetId(null);
     },
     onError: (error: any) => {
-      toast({ title: "삭제 실패", description: error.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.deleteFailed"), description: error.message || t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     },
   });
 
@@ -297,10 +301,10 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
           throw new Error(errBody.message ?? res.statusText);
         }
       } else if (file.name.endsWith(".json")) {
-        const rows = await parseJsonFile(file);
+        const rows = await parseJsonFile(file, t("admin.contentManagement.evaluation.fewShot.jsonMustBeArray"));
         res = await apiRequest("POST", url, rows);
       } else {
-        throw new Error("지원하지 않는 파일 형식입니다 (.json 또는 .csv)");
+        throw new Error(t("admin.contentManagement.evaluation.fewShot.unsupportedFileType"));
       }
 
       const data = await res.json();
@@ -309,16 +313,16 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
         data.errors?.length > 0
           ? data.errors
               .slice(0, 3)
-              .map((e: any) => `행 ${e.row}: ${e.message}`)
-              .join("\n") + (data.errors.length > 3 ? `\n외 ${data.errors.length - 3}건` : "")
+              .map((e: any) => t("admin.contentManagement.evaluation.fewShot.importRowError", { row: e.row, message: e.message }))
+              .join("\n") + (data.errors.length > 3 ? `\n${t("admin.contentManagement.evaluation.fewShot.importMoreErrors", { count: data.errors.length - 3 })}` : "")
           : undefined;
       toast({
-        title: `${data.created}개 예시가 가져와졌습니다`,
+        title: t("admin.contentManagement.evaluation.fewShot.importedCount", { count: data.created }),
         description: errorLines,
         variant: data.created === 0 ? "destructive" : "default",
       });
     } catch (err: any) {
-      toast({ title: "가져오기 실패", description: err.message, variant: "destructive" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.importFailed"), description: err.message || t("admin.contentManagement.common.requestFailed"), variant: "destructive" });
     } finally {
       setIsImporting(false);
       if (importFileInputRef.current) importFileInputRef.current.value = "";
@@ -395,7 +399,7 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       });
       setEditingId(null);
       setEditDraft(null);
-      toast({ title: "예시가 수정되었습니다" });
+      toast({ title: t("admin.contentManagement.evaluation.fewShot.updated") });
     } finally {
       setSavingDraftId(null);
     }
@@ -408,7 +412,7 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-xs text-slate-500">
-            실제 채점 예시를 등록하면 AI 평가 시 참조됩니다. 활성화된 예시만 프롬프트에 주입됩니다.
+            {t("admin.contentManagement.evaluation.fewShot.dimensionIntro")}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -421,11 +425,11 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
             className="h-7 text-xs"
           >
             <FileJson className="h-3.5 w-3.5 mr-1" />
-            {isImporting ? "가져오는 중..." : "JSON/CSV 가져오기"}
+            {isImporting ? t("admin.contentManagement.evaluation.fewShot.importing") : t("admin.contentManagement.evaluation.fewShot.importJsonCsv")}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={addBlankDraft} className="h-7 text-xs">
             <Plus className="h-3.5 w-3.5 mr-1" />
-            직접 입력 추가
+            {t("admin.contentManagement.evaluation.fewShot.addManually")}
           </Button>
         </div>
       </div>
@@ -456,9 +460,9 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       >
         <Upload className="h-5 w-5 text-slate-400 mx-auto mb-1.5" />
         <p className="text-xs text-slate-500">
-          <span className="font-medium text-slate-700">.txt 파일을 드래그 또는 클릭하여 업로드</span>
+          <span className="font-medium text-slate-700">{t("admin.contentManagement.evaluation.fewShot.dropZoneTitle")}</span>
           <br />
-          파일 내용이 대화 전사본으로 자동 입력됩니다
+          {t("admin.contentManagement.evaluation.fewShot.dropZoneHint")}
         </p>
         <input
           ref={fileInputRef}
@@ -473,7 +477,7 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       {/* Draft cards */}
       {drafts.length > 0 && (
         <div className="space-y-3">
-          <p className="text-xs font-semibold text-slate-500">임시 저장 카드</p>
+          <p className="text-xs font-semibold text-slate-500">{t("admin.contentManagement.evaluation.fewShot.draftCards")}</p>
           {drafts.map((draft) => (
             <DraftCardEditor
               key={draft.id}
@@ -490,21 +494,21 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       {/* Saved examples */}
       <div className="space-y-2">
         <p className="text-xs font-semibold text-slate-500">
-          저장된 예시 ({examples.length}개)
+          {t("admin.contentManagement.evaluation.fewShot.savedExamples", { count: examples.length })}
           {examples.filter((e) => e.isActive).length > 0 && (
             <span className="ml-1.5 text-green-600">
-              ({examples.filter((e) => e.isActive).length}개 활성)
+              {t("admin.contentManagement.evaluation.fewShot.activeCountParenthetical", { count: examples.filter((e) => e.isActive).length })}
             </span>
           )}
         </p>
 
         {isLoading && (
-          <p className="text-xs text-slate-400 py-2 text-center">불러오는 중...</p>
+          <p className="text-xs text-slate-400 py-2 text-center">{t("admin.contentManagement.evaluation.fewShot.loading")}</p>
         )}
 
         {!isLoading && examples.length === 0 && (
           <div className="py-6 text-center text-slate-400 text-xs border border-dashed rounded-lg">
-            등록된 예시가 없습니다. 위에서 추가하세요.
+            {t("admin.contentManagement.evaluation.fewShot.emptyDimensionExamples")}
           </div>
         )}
 
@@ -533,18 +537,18 @@ export function FewShotLearningTab({ dimensionId }: { dimensionId: string }) {
       <AlertDialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open) setDeleteTargetId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>예시 삭제</AlertDialogTitle>
+            <AlertDialogTitle>{t("admin.contentManagement.evaluation.fewShot.deleteExampleTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              이 작업은 되돌릴 수 없습니다. 정말로 삭제하시겠습니까?
+              {t("admin.contentManagement.evaluation.fewShot.deleteExampleDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => { if (deleteTargetId) deleteMutation.mutate(deleteTargetId); }}
               className="bg-red-600 hover:bg-red-700"
             >
-              {deleteMutation.isPending ? "삭제 중..." : "삭제"}
+              {deleteMutation.isPending ? t("admin.contentManagement.evaluation.fewShot.deleting") : t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

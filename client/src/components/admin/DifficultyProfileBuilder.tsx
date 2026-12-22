@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
 import type { DifficultyProfile } from '@shared/schema/scenarios';
@@ -54,6 +55,7 @@ interface DifficultyProfileBuilderProps {
 }
 
 export function DifficultyProfileBuilder({ value, onChange }: DifficultyProfileBuilderProps) {
+  const { t } = useTranslation();
   const dp: Required<DifficultyProfile> = {
     npcPatience: value?.npcPatience ?? DEFAULTS.npcPatience,
     hintFrequency: value?.hintFrequency ?? DEFAULTS.hintFrequency,
@@ -68,8 +70,8 @@ export function DifficultyProfileBuilder({ value, onChange }: DifficultyProfileB
   return (
     <div className="space-y-5 rounded-md border border-slate-200 bg-slate-50 p-4">
       <SliderField
-        label="NPC 인내심 (npcPatience)"
-        description="NPC가 대화를 얼마나 오래 참고 이어갈지 결정합니다. 낮을수록 NPC가 쉽게 대화를 끊습니다."
+        label={t("admin.contentManagement.scenario.difficultyProfile.npcPatience")}
+        description={t("admin.contentManagement.scenario.difficultyProfile.npcPatienceDescription")}
         value={dp.npcPatience}
         min={1}
         max={10}
@@ -79,8 +81,8 @@ export function DifficultyProfileBuilder({ value, onChange }: DifficultyProfileB
       />
 
       <SliderField
-        label="힌트 빈도 (hintFrequency)"
-        description="AI가 대화 중 플레이어에게 힌트를 제공하는 빈도입니다. 높을수록 힌트가 자주 나타납니다."
+        label={t("admin.contentManagement.scenario.difficultyProfile.hintFrequency")}
+        description={t("admin.contentManagement.scenario.difficultyProfile.hintFrequencyDescription")}
         value={Math.round(dp.hintFrequency * 100)}
         min={0}
         max={100}
@@ -90,8 +92,8 @@ export function DifficultyProfileBuilder({ value, onChange }: DifficultyProfileB
       />
 
       <SliderField
-        label="사건 발생 확률 (incidentProbability)"
-        description="시나리오 중 돌발 사건이 발생할 확률 배율입니다. 1×가 기본값이며 높을수록 사건이 자주 발생합니다."
+        label={t("admin.contentManagement.scenario.difficultyProfile.incidentProbability")}
+        description={t("admin.contentManagement.scenario.difficultyProfile.incidentProbabilityDescription")}
         value={dp.incidentProbability}
         min={0}
         max={2}
@@ -101,13 +103,13 @@ export function DifficultyProfileBuilder({ value, onChange }: DifficultyProfileB
       />
 
       <SliderField
-        label="통과 기준 점수 (passThreshold)"
-        description="시나리오를 통과하기 위해 플레이어가 받아야 하는 최소 점수입니다."
+        label={t("admin.contentManagement.scenario.difficultyProfile.passThreshold")}
+        description={t("admin.contentManagement.scenario.difficultyProfile.passThresholdDescription")}
         value={dp.passThreshold}
         min={0}
         max={100}
         step={5}
-        formatDisplay={(v) => `${v}점`}
+        formatDisplay={(v) => t("admin.contentManagement.scenario.difficultyProfile.points", { value: v })}
         onChange={(v) => update({ passThreshold: v })}
       />
     </div>

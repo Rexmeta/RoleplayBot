@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,7 @@ interface TagInputProps {
 }
 
 function TagInput({ label, description, items, onChange, placeholder, readOnly }: TagInputProps) {
+  const { t } = useTranslation();
   const [inputValue, setInputValue] = useState('');
 
   const addItem = () => {
@@ -49,7 +51,7 @@ function TagInput({ label, description, items, onChange, placeholder, readOnly }
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder ?? '항목 입력 후 추가'}
+            placeholder={placeholder ?? t("admin.contentManagement.scenario.playerConstraints.addItemPlaceholder")}
             className="bg-white text-sm h-8"
           />
           <Button
@@ -58,6 +60,7 @@ function TagInput({ label, description, items, onChange, placeholder, readOnly }
             size="sm"
             onClick={addItem}
             className="h-8 px-2 shrink-0"
+            aria-label={t("admin.contentManagement.scenario.playerConstraints.addItem")}
           >
             <Plus className="w-3.5 h-3.5" />
           </Button>
@@ -73,7 +76,7 @@ function TagInput({ label, description, items, onChange, placeholder, readOnly }
                   type="button"
                   onClick={() => removeItem(i)}
                   className="ml-0.5 rounded-full hover:bg-slate-300 p-0.5 transition-colors"
-                  aria-label={`${item} 삭제`}
+                  aria-label={t("admin.contentManagement.scenario.playerConstraints.removeItem", { item })}
                 >
                   <X className="w-2.5 h-2.5" />
                 </button>
@@ -82,7 +85,7 @@ function TagInput({ label, description, items, onChange, placeholder, readOnly }
           ))}
         </div>
       ) : readOnly ? (
-        <p className="text-xs text-slate-400 italic">없음</p>
+        <p className="text-xs text-slate-400 italic">{t("admin.contentManagement.scenario.playerConstraints.none")}</p>
       ) : null}
     </div>
   );
@@ -95,6 +98,7 @@ interface PlayerConstraintsBuilderProps {
 }
 
 export function PlayerConstraintsBuilder({ value, onChange, readOnly }: PlayerConstraintsBuilderProps) {
+  const { t } = useTranslation();
   const pc = value ?? {};
 
   const update = (patch: Partial<PlayerConstraints>) => {
@@ -112,56 +116,56 @@ export function PlayerConstraintsBuilder({ value, onChange, readOnly }: PlayerCo
     <div className="space-y-4 rounded-md border border-slate-200 bg-slate-50 p-4">
       <div className="space-y-1.5">
         <div>
-          <Label className="text-sm font-medium text-slate-700">권한 수준 (authorityLevel)</Label>
-          <p className="text-xs text-slate-400 mt-0.5">플레이어가 맡은 역할의 권한 범위 (예: 팀장, 담당자, 고객)</p>
+          <Label className="text-sm font-medium text-slate-700">{t("admin.contentManagement.scenario.playerConstraints.authorityLevel")}</Label>
+          <p className="text-xs text-slate-400 mt-0.5">{t("admin.contentManagement.scenario.playerConstraints.authorityDescription")}</p>
         </div>
         {readOnly ? (
           <p className="text-sm text-slate-800 bg-white border border-slate-200 rounded px-2.5 py-1.5 min-h-[2rem]">
-            {pc.authorityLevel ?? <span className="text-slate-400 italic">없음</span>}
+            {pc.authorityLevel ?? <span className="text-slate-400 italic">{t("admin.contentManagement.scenario.playerConstraints.none")}</span>}
           </p>
         ) : (
           <Input
             value={pc.authorityLevel ?? ''}
             onChange={(e) => update({ authorityLevel: e.target.value || undefined })}
-            placeholder="예: 팀장, 영업 담당자, 신입 직원"
+            placeholder={t("admin.contentManagement.scenario.playerConstraints.authorityLevelPlaceholder")}
             className="bg-white text-sm h-8"
           />
         )}
       </div>
 
       <TagInput
-        label="제안 가능 항목 (canOffer)"
-        description="플레이어가 상대방에게 제안·제공할 수 있는 항목"
+        label={t("admin.contentManagement.scenario.playerConstraints.canOffer")}
+        description={t("admin.contentManagement.scenario.playerConstraints.canOfferDescription")}
         items={pc.canOffer ?? []}
         onChange={(items) => update({ canOffer: items.length > 0 ? items : undefined })}
-        placeholder="예: 할인 쿠폰, 무료 배송"
+        placeholder={t("admin.contentManagement.scenario.playerConstraints.canOfferPlaceholder")}
         readOnly={readOnly}
       />
 
       <TagInput
-        label="제안 불가 항목 (cannotOffer)"
-        description="플레이어가 제안해서는 안 되는 항목"
+        label={t("admin.contentManagement.scenario.playerConstraints.cannotOffer")}
+        description={t("admin.contentManagement.scenario.playerConstraints.cannotOfferDescription")}
         items={pc.cannotOffer ?? []}
         onChange={(items) => update({ cannotOffer: items.length > 0 ? items : undefined })}
-        placeholder="예: 환불, 추가 할인"
+        placeholder={t("admin.contentManagement.scenario.playerConstraints.cannotOfferPlaceholder")}
         readOnly={readOnly}
       />
 
       <TagInput
-        label="필수 행동 (requiredBehaviors)"
-        description="플레이어가 반드시 수행해야 하는 행동"
+        label={t("admin.contentManagement.scenario.playerConstraints.requiredBehaviors")}
+        description={t("admin.contentManagement.scenario.playerConstraints.requiredBehaviorsDescription")}
         items={pc.requiredBehaviors ?? []}
         onChange={(items) => update({ requiredBehaviors: items.length > 0 ? items : undefined })}
-        placeholder="예: 경어 사용, 자기소개"
+        placeholder={t("admin.contentManagement.scenario.playerConstraints.requiredBehaviorsPlaceholder")}
         readOnly={readOnly}
       />
 
       <TagInput
-        label="금지 행동 (forbiddenBehaviors)"
-        description="플레이어가 해서는 안 되는 행동"
+        label={t("admin.contentManagement.scenario.playerConstraints.forbiddenBehaviors")}
+        description={t("admin.contentManagement.scenario.playerConstraints.forbiddenBehaviorsDescription")}
         items={pc.forbiddenBehaviors ?? []}
         onChange={(items) => update({ forbiddenBehaviors: items.length > 0 ? items : undefined })}
-        placeholder="예: 욕설, 협박, 개인정보 요청"
+        placeholder={t("admin.contentManagement.scenario.playerConstraints.forbiddenBehaviorsPlaceholder")}
         readOnly={readOnly}
       />
     </div>

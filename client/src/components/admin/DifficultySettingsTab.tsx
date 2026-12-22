@@ -65,14 +65,13 @@ const defaultDifficultySettings: Record<number, DifficultyGuidelines> = {
   }
 };
 
-const DIFFICULTY_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'overview', label: '기본 정의', description: '난이도 이름과 설명, 응답 길이 기준입니다.', group: '난이도 지침', icon: Gauge },
-  { id: 'behavior', label: '대화 태도', description: '말투, 압박 수준, 피드백 방식을 정합니다.', group: '난이도 지침', icon: MessageSquare },
-  { id: 'constraints', label: '제약 조건', description: 'AI가 반드시 지켜야 할 규칙 목록입니다.', group: '난이도 지침', icon: ListChecks },
-];
-
 export function DifficultySettingsTab() {
   const { t } = useTranslation();
+  const difficultySections: readonly EditorSectionDef[] = [
+    { id: 'overview', label: t('admin.contentManagement.difficulty.sections.overview.label'), description: t('admin.contentManagement.difficulty.sections.overview.description'), group: t('admin.contentManagement.difficulty.group'), icon: Gauge },
+    { id: 'behavior', label: t('admin.contentManagement.difficulty.sections.behavior.label'), description: t('admin.contentManagement.difficulty.sections.behavior.description'), group: t('admin.contentManagement.difficulty.group'), icon: MessageSquare },
+    { id: 'constraints', label: t('admin.contentManagement.difficulty.sections.constraints.label'), description: t('admin.contentManagement.difficulty.sections.constraints.description'), group: t('admin.contentManagement.difficulty.group'), icon: ListChecks },
+  ];
   const { toast } = useToast();
   const [editingLevel, setEditingLevel] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<DifficultyGuidelines | null>(null);
@@ -203,7 +202,7 @@ export function DifficultySettingsTab() {
                     Level {level}: <span>{settings?.name}</span>
                   </CardTitle>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => handleEdit(level)} data-testid={`button-edit-${level}`} aria-label={`Level ${level} 편집`}>
+                    <Button size="sm" variant="ghost" onClick={() => handleEdit(level)} data-testid={`button-edit-${level}`} aria-label={t('admin.contentManagement.difficulty.editLevel', { level })}>
                       <i className="fas fa-edit"></i>
                     </Button>
                   </div>
@@ -266,7 +265,7 @@ export function DifficultySettingsTab() {
         pending={saveMutation.isPending}
         onClose={handleCancel}
         onSubmit={submitWith(handleSave)}
-        sections={DIFFICULTY_SECTIONS}
+        sections={difficultySections}
         formId="difficulty-editor-form"
         saveTestId={`button-save-${editingLevel}`}
         closeTestId={`button-cancel-${editingLevel}`}
@@ -274,8 +273,8 @@ export function DifficultySettingsTab() {
       >
         {editForm && editingLevel !== null && <>
           <ContentEditorRegion sections="overview">
-            <EditorGroup title={`Level ${editingLevel}`} description="학습자에게 보이는 이름과 이 난이도의 성격입니다.">
-              <Field label="이름" htmlFor="difficulty-name" required>
+            <EditorGroup title={t('admin.contentManagement.difficulty.levelTitle', { level: editingLevel })} description={t('admin.contentManagement.difficulty.levelDescription')}>
+              <Field label={t('admin.contentManagement.difficulty.name')} htmlFor="difficulty-name" required>
                 <Input id="difficulty-name" required value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   data-testid={`input-difficulty-name-${editingLevel}`} />
@@ -293,7 +292,7 @@ export function DifficultySettingsTab() {
             </EditorGroup>
           </ContentEditorRegion>
           <ContentEditorRegion sections="behavior">
-            <EditorGroup title="대화 태도" description="AI 상대역이 이 난이도에서 어떻게 말하고 압박하는지 정합니다.">
+            <EditorGroup title={t('admin.contentManagement.difficulty.behaviorTitle')} description={t('admin.contentManagement.difficulty.behaviorDescription')}>
               <Field label={t('admin.difficultySettings.form.tone')} htmlFor="difficulty-tone">
                 <AutoResizeTextarea id="difficulty-tone" value={editForm.tone}
                   onChange={(e) => setEditForm({ ...editForm, tone: e.target.value })}
@@ -316,14 +315,14 @@ export function DifficultySettingsTab() {
               actions={<Button type="button" size="sm" variant="outline" onClick={handleAddConstraint} data-testid={`button-add-constraint-${editingLevel}`}>
                 <Plus className="mr-1 h-4 w-4" />{t('admin.difficultySettings.form.addConstraint')}
               </Button>}>
-              {editForm.constraints.length === 0 && <p className="text-sm text-slate-500">등록된 제약 조건이 없습니다.</p>}
+              {editForm.constraints.length === 0 && <p className="text-sm text-slate-500">{t('admin.contentManagement.difficulty.noConstraints')}</p>}
               {editForm.constraints.map((constraint, index) => (
                 <div key={index} className="flex items-start gap-2">
-                  <AutoResizeTextarea value={constraint} aria-label={`제약 조건 ${index + 1}`}
+                  <AutoResizeTextarea value={constraint} aria-label={t('admin.contentManagement.difficulty.constraintLabel', { index: index + 1 })}
                     onChange={(e) => handleConstraintChange(index, e.target.value)} className="flex-1"
                     data-testid={`input-difficulty-constraint-${editingLevel}-${index}`} />
                   <Button type="button" size="sm" variant="ghost" onClick={() => handleRemoveConstraint(index)}
-                    className="text-red-600 hover:text-red-700" aria-label={`제약 조건 ${index + 1} 삭제`}>
+                    className="text-red-600 hover:text-red-700" aria-label={t('admin.contentManagement.difficulty.deleteConstraint', { index: index + 1 })}>
                     <X className="h-4 w-4" />
                   </Button>
                 </div>

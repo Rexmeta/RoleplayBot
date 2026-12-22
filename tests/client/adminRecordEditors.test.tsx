@@ -11,9 +11,6 @@ const treeValues: Record<string, unknown> = {
   "/api/admin/organizations": [{ id: "org-1", name: "운영 조직", code: "TEAM", description: "기존 설명", companyId: "company-1", isActive: true, company: { id: "company-1", name: "운영 회사", code: "ORG" } }],
   "/api/admin/categories": [{ id: "category-1", name: "기존 카테고리", description: "설명", order: 3, organizationId: "org-1" }],
 };
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string, fallback?: unknown) => typeof fallback === "string" ? fallback : key }),
-}));
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { role: state.role, assignedCompanyId: "company-1", assignedCategoryId: state.categoryLevel ? "category-1" : null } }),
 }));

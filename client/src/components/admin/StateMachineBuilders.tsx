@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,15 +28,16 @@ interface RawJsonPanelProps {
 }
 
 function RawJsonPanel({ value, onImport }: RawJsonPanelProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [rawText, setRawText] = useState('');
   const [importError, setImportError] = useState('');
 
   const prettyJson = useMemo(() => {
-    if (value === null || value === undefined) return '(비어 있음)';
+    if (value === null || value === undefined) return t('admin.contentManagement.scenario.stateMachine.emptyValue');
     try { return JSON.stringify(value, null, 2); } catch { return ''; }
-  }, [value]);
+  }, [value, t]);
 
   function handleStartEdit() {
     setRawText(value !== null && value !== undefined ? JSON.stringify(value, null, 2) : '');
@@ -55,7 +57,7 @@ function RawJsonPanel({ value, onImport }: RawJsonPanelProps) {
       setEditing(false);
       setImportError('');
     } catch {
-      setImportError('JSON 구문 오류 — 형식을 확인하세요.');
+      setImportError(t('admin.contentManagement.scenario.stateMachine.jsonSyntaxError'));
     }
   }
 
@@ -66,7 +68,7 @@ function RawJsonPanel({ value, onImport }: RawJsonPanelProps) {
         onClick={() => { setOpen(v => !v); setEditing(false); setImportError(''); }}
         className="w-full flex items-center justify-between px-3 py-2 text-xs text-slate-500 hover:bg-slate-50 rounded-md transition-colors"
       >
-        <span className="flex items-center gap-1.5"><Code2 className="h-3.5 w-3.5" /> Raw JSON 보기/편집</span>
+        <span className="flex items-center gap-1.5"><Code2 className="h-3.5 w-3.5" /> {t('admin.contentManagement.scenario.stateMachine.rawJsonToggle')}</span>
         {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
       </button>
       {open && (
@@ -76,7 +78,7 @@ function RawJsonPanel({ value, onImport }: RawJsonPanelProps) {
               <pre className="bg-slate-50 rounded p-2 text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap text-slate-700">{prettyJson}</pre>
               {onImport && (
                 <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={handleStartEdit}>
-                  Raw JSON으로 편집
+                  {t('admin.contentManagement.scenario.stateMachine.editRawJson')}
                 </Button>
               )}
             </>
@@ -87,12 +89,12 @@ function RawJsonPanel({ value, onImport }: RawJsonPanelProps) {
                 onChange={e => { setRawText(e.target.value); setImportError(''); }}
                 rows={8}
                 className="font-mono text-xs bg-white"
-                placeholder="JSON 직접 입력..."
+                placeholder={t('admin.contentManagement.scenario.stateMachine.rawJsonPlaceholder')}
               />
               {importError && <p className="text-xs text-red-500">{importError}</p>}
               <div className="flex gap-2">
-                <Button type="button" size="sm" className="text-xs h-7" onClick={handleImport}>적용</Button>
-                <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => { setEditing(false); setImportError(''); }}>취소</Button>
+                <Button type="button" size="sm" className="text-xs h-7" onClick={handleImport}>{t('admin.contentManagement.scenario.stateMachine.apply')}</Button>
+                <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => { setEditing(false); setImportError(''); }}>{t('common.cancel')}</Button>
               </div>
             </>
           )}
@@ -178,6 +180,7 @@ interface FlowGraphBuilderProps {
 }
 
 export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: FlowGraphBuilderProps) {
+  const { t } = useTranslation();
   const [stages, setStages] = useState<FlowStageRow[]>(() => flowGraphToRows(defaultValue));
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
   const selected = stages.some(s => s._id === selectedStage) ? selectedStage : stages[0]?._id;
@@ -247,33 +250,33 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
   return (
     <div className="space-y-3">
       <div className={focused ? 'scenario-flow-layout' : undefined}>
-      {focused && <nav className="scenario-flow-stages" aria-label="대화 단계">
+      {focused && <nav className="scenario-flow-stages" aria-label={t('admin.contentManagement.scenario.stateMachine.flowStagesAria')}>
         {stages.map((stage, i) => <button key={stage._id} type="button" aria-current={selected === stage._id ? 'step' : undefined}
           onClick={() => setSelectedStage(stage._id)}>
           <span className="scenario-flow-number">{i + 1}</span>
-          <span className="scenario-flow-stage-label">{stage.goal || `${i + 1}단계 목표를 입력하세요`}
-            <span className="scenario-flow-stage-hint block">조건 {stage.exitConditions.length}개 · 다음: {stage.nextStage || '미설정'}</span>
+          <span className="scenario-flow-stage-label">{stage.goal || t('admin.contentManagement.scenario.stateMachine.stageGoalFallback', { index: i + 1 })}
+            <span className="scenario-flow-stage-hint block">{t('admin.contentManagement.scenario.stateMachine.stageHint', { count: stage.exitConditions.length, next: stage.nextStage || t('admin.contentManagement.scenario.stateMachine.unset') })}</span>
           </span>
         </button>)}
-        <Button type="button" variant="ghost" onClick={addStage}><Plus className="h-4 w-4 mr-1" />단계 추가</Button>
+        <Button type="button" variant="ghost" onClick={addStage}><Plus className="h-4 w-4 mr-1" />{t('admin.contentManagement.scenario.stateMachine.addStage')}</Button>
       </nav>}
       <div className={focused ? 'scenario-flow-panel' : 'space-y-3'}>
       {stages.length === 0 && (
-        <p className="text-xs text-slate-400 italic">스테이지 없음 — 아래 버튼으로 추가하세요.</p>
+        <p className="text-xs text-slate-400 italic">{t('admin.contentManagement.scenario.stateMachine.noStages')}</p>
       )}
 
       {stages.map((stage, si) => (
         <div key={stage._id} hidden={focused && selected !== stage._id} className="border border-slate-200 rounded-lg bg-slate-50 p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600">{si + 1}단계</span>
+            <span className="text-xs font-semibold text-slate-600">{t('admin.contentManagement.scenario.stateMachine.stageNumber', { index: si + 1 })}</span>
             <div className="flex items-center gap-1">
-              <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveStage(si, -1)} disabled={si === 0} title="위로" aria-label={`${si + 1}단계 앞으로 이동`}>
+              <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveStage(si, -1)} disabled={si === 0} title={t('admin.contentManagement.scenario.stateMachine.moveUp')} aria-label={t('admin.contentManagement.scenario.stateMachine.moveStageUpAria', { index: si + 1 })}>
                 <ArrowUp className="h-3 w-3" />
               </Button>
-              <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveStage(si, 1)} disabled={si === stages.length - 1} title="아래로" aria-label={`${si + 1}단계 뒤로 이동`}>
+              <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveStage(si, 1)} disabled={si === stages.length - 1} title={t('admin.contentManagement.scenario.stateMachine.moveDown')} aria-label={t('admin.contentManagement.scenario.stateMachine.moveStageDownAria', { index: si + 1 })}>
                 <ArrowDown className="h-3 w-3" />
               </Button>
-              <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-400 hover:text-red-600" onClick={() => removeStage(si)} aria-label={`${si + 1}단계 삭제`}>
+              <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-400 hover:text-red-600" onClick={() => removeStage(si)} aria-label={t('admin.contentManagement.scenario.stateMachine.deleteStageAria', { index: si + 1 })}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -281,10 +284,10 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <details className="border border-dashed border-slate-200 rounded-md px-3" open={focused ? undefined : true}>
-              <summary className="text-xs text-slate-600">내부 ID</summary>
-              <Label className="text-xs text-slate-600 mb-1 block">다른 규칙에서 참조하는 단계 ID</Label>
+              <summary className="text-xs text-slate-600">{t('admin.contentManagement.scenario.stateMachine.internalId')}</summary>
+              <Label className="text-xs text-slate-600 mb-1 block">{t('admin.contentManagement.scenario.stateMachine.internalIdLabel')}</Label>
               <Input
-                aria-label={`${si + 1}단계 내부 ID`}
+                aria-label={t('admin.contentManagement.scenario.stateMachine.internalIdAria', { index: si + 1 })}
                 value={stage.id}
                 onChange={e => updateStage(si, { id: e.target.value })}
                 placeholder="intro, conflict, resolution…"
@@ -292,14 +295,14 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
               />
             </details>
             <div>
-              <Label className="text-xs text-slate-600 mb-1 block">다음으로 진행할 단계</Label>
+              <Label className="text-xs text-slate-600 mb-1 block">{t('admin.contentManagement.scenario.stateMachine.nextStageLabel')}</Label>
               {stageIds.length > 1 ? (
                 <Select value={stage.nextStage} onValueChange={v => updateStage(si, { nextStage: v })}>
-                  <SelectTrigger aria-label={`${si + 1}단계 다음 단계`} className="h-10 text-xs bg-white">
-                    <SelectValue placeholder="선택..." />
+                  <SelectTrigger aria-label={t('admin.contentManagement.scenario.stateMachine.nextStageAria', { index: si + 1 })} className="h-10 text-xs bg-white">
+                    <SelectValue placeholder={t('admin.contentManagement.scenario.stateMachine.selectPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {stage.nextStage && !stageIds.includes(stage.nextStage) && <SelectItem value={stage.nextStage}>{stage.nextStage} (기존 참조)</SelectItem>}
+                    {stage.nextStage && !stageIds.includes(stage.nextStage) && <SelectItem value={stage.nextStage}>{t('admin.contentManagement.scenario.stateMachine.legacyReference', { id: stage.nextStage })}</SelectItem>}
                     {Array.from(new Set(stageIds)).map(id => (
                       <SelectItem key={id} value={id}>{stages.find(s => s.id.trim() === id)?.goal || id} · {id}</SelectItem>
                     ))}
@@ -307,10 +310,10 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
                 </Select>
               ) : (
                 <Input
-                  aria-label={`${si + 1}단계 다음 단계`}
+                  aria-label={t('admin.contentManagement.scenario.stateMachine.nextStageAria', { index: si + 1 })}
                   value={stage.nextStage}
                   onChange={e => updateStage(si, { nextStage: e.target.value })}
-                  placeholder="다음 스테이지 ID"
+                  placeholder={t('admin.contentManagement.scenario.stateMachine.nextStagePlaceholder')}
                   className="h-7 text-xs bg-white"
                 />
               )}
@@ -318,27 +321,27 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
           </div>
 
           <div>
-            <Label className="text-sm text-slate-700 mb-2 block">이 단계에서 학습자가 해야 할 일</Label>
+            <Label className="text-sm text-slate-700 mb-2 block">{t('admin.contentManagement.scenario.stateMachine.stageGoalLabel')}</Label>
             <AutoResizeTextarea
-              aria-label={`${si + 1}단계 목표`}
+              aria-label={t('admin.contentManagement.scenario.stateMachine.stageGoalAria', { index: si + 1 })}
               value={stage.goal}
               onChange={e => updateStage(si, { goal: e.target.value })}
-              placeholder="이 단계에서 달성할 목표..."
+              placeholder={t('admin.contentManagement.scenario.stateMachine.stageGoalPlaceholder')}
               className="min-h-[64px] text-sm bg-white"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <Label className="text-sm text-slate-700">다음으로 넘어가는 시점</Label>
+              <Label className="text-sm text-slate-700">{t('admin.contentManagement.scenario.stateMachine.exitConditionsLabel')}</Label>
               {stage.exitConditions.length > 1 && (
                 <Select value={stage.exitConditionsLogic} onValueChange={v => updateStage(si, { exitConditionsLogic: v as 'all' | 'any' })}>
                   <SelectTrigger className="h-6 text-xs w-24 bg-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">모두 (AND)</SelectItem>
-                    <SelectItem value="any">하나라도 (OR)</SelectItem>
+                    <SelectItem value="all">{t('admin.contentManagement.scenario.stateMachine.logicAllShort')}</SelectItem>
+                    <SelectItem value="any">{t('admin.contentManagement.scenario.stateMachine.logicAnyShort')}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
@@ -352,9 +355,9 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="turn_count">턴 수</SelectItem>
-                      <SelectItem value="turn_score">점수</SelectItem>
-                      <SelectItem value="npc_emotion">NPC 감정</SelectItem>
+                      <SelectItem value="turn_count">{t('admin.contentManagement.scenario.stateMachine.condTurnCount')}</SelectItem>
+                      <SelectItem value="turn_score">{t('admin.contentManagement.scenario.stateMachine.condTurnScore')}</SelectItem>
+                      <SelectItem value="npc_emotion">{t('admin.contentManagement.scenario.stateMachine.condNpcEmotion')}</SelectItem>
                     </SelectContent>
                   </Select>
 
@@ -402,12 +405,12 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
 
                   {cond.type === 'turn_score' && (
                     <div className="flex items-center gap-1">
-                      <span className="text-xs text-slate-400">윈도우</span>
+                      <span className="text-xs text-slate-400">{t('admin.contentManagement.scenario.stateMachine.window')}</span>
                       <Input
                         type="number"
                         value={cond.windowTurns}
                         onChange={e => updateCond(si, ci, { windowTurns: e.target.value })}
-                        placeholder="전체"
+                        placeholder={t('admin.contentManagement.scenario.stateMachine.allPlaceholder')}
                         className="h-6 text-xs w-14 bg-white"
                       />
                     </div>
@@ -420,7 +423,7 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
               ))}
             </div>
             <Button type="button" variant="ghost" size="sm" className="h-6 text-xs mt-1 text-slate-500" onClick={() => addCond(si)}>
-              <Plus className="h-3 w-3 mr-1" /> 조건 추가
+              <Plus className="h-3 w-3 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addCondition')}
             </Button>
           </div>
         </div>
@@ -429,7 +432,7 @@ export function FlowGraphBuilder({ defaultValue, onChange, focused = false }: Fl
       </div>
 
       {!focused && <Button type="button" variant="outline" size="sm" className="text-xs" onClick={addStage}>
-        <Plus className="h-3.5 w-3.5 mr-1" /> 스테이지 추가
+        <Plus className="h-3.5 w-3.5 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addStageButton')}
       </Button>}
 
       <RawJsonPanel value={rowsToFlowGraph(stages)} onImport={handleImport} />
@@ -464,18 +467,14 @@ interface TermFormState {
   maxTimeSec: string;
 }
 
-const AFFECTIVE_LAYER_FIELDS: { value: string; label: string }[] = [
-  { value: 'relational.trust', label: 'NPC 신뢰' },
-  { value: 'relational.rapport', label: 'NPC 친밀도' },
-  { value: 'cognitive.confusion', label: 'NPC 혼란' },
-  { value: 'cognitive.load', label: 'NPC 인지부하' },
-  { value: 'motivational.interest', label: 'NPC 흥미' },
-  { value: 'motivational.cooperativeness', label: 'NPC 협력' },
-];
-
-const AFFECTIVE_LAYER_LABELS: Record<string, string> = Object.fromEntries(
-  AFFECTIVE_LAYER_FIELDS.map(({ value, label }) => [value, label])
-);
+const AFFECTIVE_LAYER_KEYS = [
+  'relational.trust',
+  'relational.rapport',
+  'cognitive.confusion',
+  'cognitive.load',
+  'motivational.interest',
+  'motivational.cooperativeness',
+] as const;
 
 function newTermCondRow(condType: TermCondType = 'totalTurns'): TermCondRow {
   return { _id: uid(), condType, emotion: 'relational.trust', operator: 'gte', value: '70', stage: '', scoreThreshold: '40', turns: '3' };
@@ -589,6 +588,7 @@ interface ConditionRowEditorProps {
 }
 
 function TermCondRowEditor({ row, onChange, onRemove }: ConditionRowEditorProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-1.5 flex-wrap bg-white border border-slate-200 rounded px-2 py-1.5">
       <Select value={row.condType} onValueChange={v => onChange({ condType: v as TermCondType })}>
@@ -596,11 +596,11 @@ function TermCondRowEditor({ row, onChange, onRemove }: ConditionRowEditorProps)
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="affectiveLayer">감정 레이어</SelectItem>
-          <SelectItem value="currentScore">현재 점수</SelectItem>
-          <SelectItem value="stage">스테이지</SelectItem>
-          <SelectItem value="totalTurns">총 턴 수</SelectItem>
-          <SelectItem value="consecutiveTurnsBelow">연속 저점 턴</SelectItem>
+          <SelectItem value="affectiveLayer">{t('admin.contentManagement.scenario.stateMachine.termTypes.affectiveLayer')}</SelectItem>
+          <SelectItem value="currentScore">{t('admin.contentManagement.scenario.stateMachine.termTypes.currentScore')}</SelectItem>
+          <SelectItem value="stage">{t('admin.contentManagement.scenario.stateMachine.termTypes.stage')}</SelectItem>
+          <SelectItem value="totalTurns">{t('admin.contentManagement.scenario.stateMachine.termTypes.totalTurns')}</SelectItem>
+          <SelectItem value="consecutiveTurnsBelow">{t('admin.contentManagement.scenario.stateMachine.termTypes.consecutiveTurnsBelow')}</SelectItem>
         </SelectContent>
       </Select>
 
@@ -610,20 +610,20 @@ function TermCondRowEditor({ row, onChange, onRemove }: ConditionRowEditorProps)
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {AFFECTIVE_LAYER_FIELDS.map(f => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}
+            {AFFECTIVE_LAYER_KEYS.map(key => <SelectItem key={key} value={key}>{t(`admin.contentManagement.scenario.stateMachine.emotions.${key.replace(/\./g, '_')}`)}</SelectItem>)}
           </SelectContent>
         </Select>
       )}
 
       {row.condType === 'stage' ? (
-        <Input value={row.stage} onChange={e => onChange({ stage: e.target.value })} placeholder="스테이지 ID" className="h-6 text-xs w-28 bg-white" />
+        <Input value={row.stage} onChange={e => onChange({ stage: e.target.value })} placeholder={t('admin.contentManagement.scenario.stateMachine.stageIdPlaceholder')} className="h-6 text-xs w-28 bg-white" />
       ) : row.condType === 'consecutiveTurnsBelow' ? (
         <>
-          <span className="text-xs text-slate-500">점수 임계값</span>
+          <span className="text-xs text-slate-500">{t('admin.contentManagement.scenario.stateMachine.scoreThreshold')}</span>
           <Input type="number" value={row.scoreThreshold} onChange={e => onChange({ scoreThreshold: e.target.value })} className="h-6 text-xs w-14 bg-white" />
-          <span className="text-xs text-slate-500">연속</span>
+          <span className="text-xs text-slate-500">{t('admin.contentManagement.scenario.stateMachine.consecutive')}</span>
           <Input type="number" value={row.turns} onChange={e => onChange({ turns: e.target.value })} className="h-6 text-xs w-12 bg-white" />
-          <span className="text-xs text-slate-500">턴</span>
+          <span className="text-xs text-slate-500">{t('admin.contentManagement.scenario.stateMachine.turns')}</span>
         </>
       ) : (
         <>
@@ -660,6 +660,7 @@ interface SectionBuilderProps {
 }
 
 function TermSectionBuilder({ label, color, enabled, onToggleEnabled, conditions, logic, onLogicChange, onAddCond, onUpdateCond, onRemoveCond }: SectionBuilderProps) {
+  const { t } = useTranslation();
   return (
     <div className={`rounded-lg border p-3 space-y-2 ${color}`}>
       <div className="flex items-center justify-between">
@@ -670,14 +671,14 @@ function TermSectionBuilder({ label, color, enabled, onToggleEnabled, conditions
         <>
           {conditions.length > 1 && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500">조건 결합:</span>
+              <span className="text-xs text-slate-500">{t('admin.contentManagement.scenario.stateMachine.conditionLogic')}</span>
               <Select value={logic} onValueChange={v => onLogicChange(v as 'all' | 'any')}>
                 <SelectTrigger className="h-6 text-xs w-28 bg-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">모두 만족 (AND)</SelectItem>
-                  <SelectItem value="any">하나라도 (OR)</SelectItem>
+                  <SelectItem value="all">{t('admin.contentManagement.scenario.stateMachine.logicAll')}</SelectItem>
+                  <SelectItem value="any">{t('admin.contentManagement.scenario.stateMachine.logicAny')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -688,7 +689,7 @@ function TermSectionBuilder({ label, color, enabled, onToggleEnabled, conditions
             ))}
           </div>
           <Button type="button" variant="ghost" size="sm" className="h-6 text-xs text-slate-500" onClick={() => onAddCond('totalTurns')}>
-            <Plus className="h-3 w-3 mr-1" /> 조건 추가
+            <Plus className="h-3 w-3 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addCondition')}
           </Button>
         </>
       )}
@@ -697,27 +698,31 @@ function TermSectionBuilder({ label, color, enabled, onToggleEnabled, conditions
 }
 
 function TerminationRulesSummary({ value }: { value: TerminationRules | null }) {
+  const { t } = useTranslation();
   if (!value) return null;
   const hasSuccess = value.success != null && Object.keys(value.success).length > 0;
   const hasFailure = value.failure != null && Object.keys(value.failure).length > 0;
   const hasTimeout = value.timeout != null && (value.timeout.maxTurns != null || value.timeout.maxTimeSec != null);
   if (!hasSuccess && !hasFailure && !hasTimeout) return null;
 
+  const emotionLabel = (key: string) =>
+    t(`admin.contentManagement.scenario.stateMachine.emotions.${key.replace(/\./g, '_')}`, { defaultValue: key });
+
   function groupBadges(group: TerminationConditionGroup, color: string) {
     const items: string[] = [];
     // Affective layer conditions
     for (const [field, cond] of Object.entries(group.relational ?? {})) {
-      if (cond) items.push(`${AFFECTIVE_LAYER_LABELS[`relational.${field}`] ?? `relational.${field}`} ${OPERATOR_LABELS[cond.operator] ?? cond.operator} ${cond.value}`);
+      if (cond) items.push(`${emotionLabel(`relational.${field}`)} ${OPERATOR_LABELS[cond.operator] ?? cond.operator} ${cond.value}`);
     }
     for (const [field, cond] of Object.entries(group.cognitive ?? {})) {
-      if (cond) items.push(`${AFFECTIVE_LAYER_LABELS[`cognitive.${field}`] ?? `cognitive.${field}`} ${OPERATOR_LABELS[cond.operator] ?? cond.operator} ${cond.value}`);
+      if (cond) items.push(`${emotionLabel(`cognitive.${field}`)} ${OPERATOR_LABELS[cond.operator] ?? cond.operator} ${cond.value}`);
     }
     for (const [field, cond] of Object.entries(group.motivational ?? {})) {
-      if (cond) items.push(`${AFFECTIVE_LAYER_LABELS[`motivational.${field}`] ?? `motivational.${field}`} ${OPERATOR_LABELS[cond.operator] ?? cond.operator} ${cond.value}`);
+      if (cond) items.push(`${emotionLabel(`motivational.${field}`)} ${OPERATOR_LABELS[cond.operator] ?? cond.operator} ${cond.value}`);
     }
-    if (group.currentScore) items.push(`점수 ${OPERATOR_LABELS[group.currentScore.operator] ?? group.currentScore.operator} ${group.currentScore.value}`);
-    if (group.totalTurns) items.push(`턴 ${OPERATOR_LABELS[group.totalTurns.operator] ?? group.totalTurns.operator} ${group.totalTurns.value}`);
-    if (group.consecutiveTurnsBelow) items.push(`연속저점 <${group.consecutiveTurnsBelow.scoreThreshold} × ${group.consecutiveTurnsBelow.turns}턴`);
+    if (group.currentScore) items.push(t('admin.contentManagement.scenario.stateMachine.summaryScore', { op: OPERATOR_LABELS[group.currentScore.operator] ?? group.currentScore.operator, value: group.currentScore.value }));
+    if (group.totalTurns) items.push(t('admin.contentManagement.scenario.stateMachine.summaryTurns', { op: OPERATOR_LABELS[group.totalTurns.operator] ?? group.totalTurns.operator, value: group.totalTurns.value }));
+    if (group.consecutiveTurnsBelow) items.push(t('admin.contentManagement.scenario.stateMachine.summaryConsecutiveLow', { threshold: group.consecutiveTurnsBelow.scoreThreshold, turns: group.consecutiveTurnsBelow.turns }));
     if (group.stage) items.push(`stage = ${group.stage}`);
     return items.map((item, i) => (
       <Badge key={i} variant="outline" className={`text-xs ${color}`}>{item}</Badge>
@@ -726,27 +731,27 @@ function TerminationRulesSummary({ value }: { value: TerminationRules | null }) 
 
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 space-y-1.5">
-      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">현재 설정 요약</p>
+      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('admin.contentManagement.scenario.stateMachine.summaryTitle')}</p>
       {hasSuccess && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-xs text-emerald-700 font-medium">✓ 성공:</span>
+          <span className="text-xs text-emerald-700 font-medium">{t('admin.contentManagement.scenario.stateMachine.summarySuccess')}</span>
           {groupBadges(value.success!, 'border-emerald-300 text-emerald-700')}
         </div>
       )}
       {hasFailure && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-xs text-red-700 font-medium">✗ 실패:</span>
+          <span className="text-xs text-red-700 font-medium">{t('admin.contentManagement.scenario.stateMachine.summaryFailure')}</span>
           {groupBadges(value.failure!, 'border-red-300 text-red-700')}
         </div>
       )}
       {hasTimeout && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-xs text-amber-700 font-medium">⏱ 타임아웃:</span>
+          <span className="text-xs text-amber-700 font-medium">{t('admin.contentManagement.scenario.stateMachine.summaryTimeout')}</span>
           {value.timeout!.maxTurns != null && (
-            <Badge variant="outline" className="text-xs border-amber-300 text-amber-700">최대 {value.timeout!.maxTurns}턴</Badge>
+            <Badge variant="outline" className="text-xs border-amber-300 text-amber-700">{t('admin.contentManagement.scenario.stateMachine.maxTurnsBadge', { count: value.timeout!.maxTurns })}</Badge>
           )}
           {value.timeout!.maxTimeSec != null && (
-            <Badge variant="outline" className="text-xs border-amber-300 text-amber-700">최대 {value.timeout!.maxTimeSec}초</Badge>
+            <Badge variant="outline" className="text-xs border-amber-300 text-amber-700">{t('admin.contentManagement.scenario.stateMachine.maxTimeBadge', { seconds: value.timeout!.maxTimeSec })}</Badge>
           )}
         </div>
       )}
@@ -760,6 +765,7 @@ interface TerminationRulesBuilderProps {
 }
 
 export function TerminationRulesBuilder({ defaultValue, onChange }: TerminationRulesBuilderProps) {
+  const { t } = useTranslation();
   const [form, setForm] = useState<TermFormState>(() => terminationRulesToForm(defaultValue));
 
   function update(patch: Partial<TermFormState>) {
@@ -795,7 +801,7 @@ export function TerminationRulesBuilder({ defaultValue, onChange }: TerminationR
   return (
     <div className="space-y-3">
       <TermSectionBuilder
-        label="✓ 성공 조건"
+        label={t('admin.contentManagement.scenario.stateMachine.successCondition')}
         color="bg-emerald-50 border-emerald-200"
         enabled={form.successEnabled}
         onToggleEnabled={v => update({ successEnabled: v, successConditions: v && form.successConditions.length === 0 ? [newTermCondRow('totalTurns')] : form.successConditions })}
@@ -808,7 +814,7 @@ export function TerminationRulesBuilder({ defaultValue, onChange }: TerminationR
       />
 
       <TermSectionBuilder
-        label="✗ 실패 조건"
+        label={t('admin.contentManagement.scenario.stateMachine.failureCondition')}
         color="bg-red-50 border-red-200"
         enabled={form.failureEnabled}
         onToggleEnabled={v => update({ failureEnabled: v, failureConditions: v && form.failureConditions.length === 0 ? [newTermCondRow('consecutiveTurnsBelow')] : form.failureConditions })}
@@ -822,28 +828,28 @@ export function TerminationRulesBuilder({ defaultValue, onChange }: TerminationR
 
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-700">⏱ 타임아웃</span>
+          <span className="text-xs font-semibold text-slate-700">{t('admin.contentManagement.scenario.stateMachine.timeoutLabel')}</span>
           <Switch checked={form.timeoutEnabled} onCheckedChange={v => update({ timeoutEnabled: v })} />
         </div>
         {form.timeoutEnabled && (
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
-              <Label className="text-xs text-slate-600 whitespace-nowrap">최대 턴 수</Label>
+              <Label className="text-xs text-slate-600 whitespace-nowrap">{t('admin.contentManagement.scenario.stateMachine.maxTurnsLabel')}</Label>
               <Input
                 type="number"
                 value={form.maxTurns}
                 onChange={e => update({ maxTurns: e.target.value })}
-                placeholder="예: 10"
+                placeholder={t('admin.contentManagement.scenario.stateMachine.maxTurnsPlaceholder')}
                 className="h-7 text-xs w-20 bg-white"
               />
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-xs text-slate-600 whitespace-nowrap">최대 시간(초)</Label>
+              <Label className="text-xs text-slate-600 whitespace-nowrap">{t('admin.contentManagement.scenario.stateMachine.maxTimeLabel')}</Label>
               <Input
                 type="number"
                 value={form.maxTimeSec}
                 onChange={e => update({ maxTimeSec: e.target.value })}
-                placeholder="예: 600"
+                placeholder={t('admin.contentManagement.scenario.stateMachine.maxTimePlaceholder')}
                 className="h-7 text-xs w-20 bg-white"
               />
             </div>
@@ -877,17 +883,17 @@ interface SwitchRuleRow {
   lockAfterSwitch: boolean;
 }
 
-const SWITCH_METRICS = [
-  { value: 'npcAffectiveState.affective.intensity', label: 'NPC 감정 강도' },
-  { value: 'npcAffectiveState.relational.trust', label: 'NPC 신뢰' },
-  { value: 'npcAffectiveState.relational.rapport', label: 'NPC 친밀도' },
-  { value: 'npcAffectiveState.cognitive.confusion', label: 'NPC 혼란' },
-  { value: 'npcAffectiveState.cognitive.load', label: 'NPC 인지부하' },
-  { value: 'npcAffectiveState.motivational.interest', label: 'NPC 흥미' },
-  { value: 'npcAffectiveState.motivational.cooperativeness', label: 'NPC 협력' },
-  { value: 'currentScore', label: '현재 점수' },
-  { value: 'totalTurns', label: '총 턴 수' },
-];
+const SWITCH_METRIC_KEYS = [
+  'npcAffectiveState.affective.intensity',
+  'npcAffectiveState.relational.trust',
+  'npcAffectiveState.relational.rapport',
+  'npcAffectiveState.cognitive.confusion',
+  'npcAffectiveState.cognitive.load',
+  'npcAffectiveState.motivational.interest',
+  'npcAffectiveState.motivational.cooperativeness',
+  'currentScore',
+  'totalTurns',
+] as const;
 
 function newSwitchCondRow(): SwitchCondRow {
   return { _id: uid(), metric: 'npcAffectiveState.affective.intensity', operator: 'gte', value: '70', consecutiveTurns: '' };
@@ -954,6 +960,7 @@ interface PersonaSwitchRulesBuilderProps {
 }
 
 export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount = 2 }: PersonaSwitchRulesBuilderProps) {
+  const { t } = useTranslation();
   const [rules, setRules] = useState<SwitchRuleRow[]>(() => personaSwitchRulesToRows(defaultValue));
 
   function update(newRules: SwitchRuleRow[]) {
@@ -1000,18 +1007,18 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
   return (
     <div className="space-y-3">
       {rules.length === 0 && (
-        <p className="text-xs text-slate-400 italic">규칙 없음 — 아래 버튼으로 추가하세요.</p>
+        <p className="text-xs text-slate-400 italic">{t('admin.contentManagement.scenario.stateMachine.noRules')}</p>
       )}
 
       {rules.map((rule, ri) => (
         <div key={rule._id} className="border border-slate-200 rounded-lg bg-slate-50 p-3 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600">규칙 {ri + 1}</span>
+            <span className="text-xs font-semibold text-slate-600">{t('admin.contentManagement.scenario.stateMachine.ruleNumber', { index: ri + 1 })}</span>
             <div className="flex items-center gap-1">
-              <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveRule(ri, -1)} disabled={ri === 0} title="위로">
+              <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveRule(ri, -1)} disabled={ri === 0} title={t('admin.contentManagement.scenario.stateMachine.moveUp')}>
                 <ArrowUp className="h-3 w-3" />
               </Button>
-              <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveRule(ri, 1)} disabled={ri === rules.length - 1} title="아래로">
+              <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveRule(ri, 1)} disabled={ri === rules.length - 1} title={t('admin.contentManagement.scenario.stateMachine.moveDown')}>
                 <ArrowDown className="h-3 w-3" />
               </Button>
               <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400 hover:text-red-600" onClick={() => removeRule(ri)}>
@@ -1022,7 +1029,7 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-xs text-slate-600 mb-0.5 block">규칙 ID</Label>
+              <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.ruleIdLabel')}</Label>
               <Input
                 value={rule.id}
                 onChange={e => updateRule(ri, { id: e.target.value })}
@@ -1031,14 +1038,14 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
               />
             </div>
             <div>
-              <Label className="text-xs text-slate-600 mb-0.5 block">대상 페르소나 인덱스</Label>
+              <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.targetPersonaIndex')}</Label>
               <Select value={String(rule.targetPersonaIndex)} onValueChange={v => updateRule(ri, { targetPersonaIndex: parseInt(v) })}>
                 <SelectTrigger className="h-7 text-xs bg-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: personaCount }, (_, i) => (
-                    <SelectItem key={i} value={String(i)}>페르소나 {i + 1} (index {i})</SelectItem>
+                    <SelectItem key={i} value={String(i)}>{t('admin.contentManagement.scenario.stateMachine.personaIndexOption', { number: i + 1, index: i })}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -1046,11 +1053,11 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
           </div>
 
           <div>
-            <Label className="text-xs text-slate-600 mb-0.5 block">전환 이유</Label>
+            <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.switchReasonLabel')}</Label>
             <Input
               value={rule.reason}
               onChange={e => updateRule(ri, { reason: e.target.value })}
-              placeholder="전환 발생 이유 설명..."
+              placeholder={t('admin.contentManagement.scenario.stateMachine.switchReasonPlaceholder')}
               className="h-7 text-xs bg-white"
             />
           </div>
@@ -1060,11 +1067,11 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
               checked={rule.lockAfterSwitch}
               onCheckedChange={v => updateRule(ri, { lockAfterSwitch: v })}
             />
-            <Label className="text-xs text-slate-600">전환 후 잠금 (재전환 불가)</Label>
+            <Label className="text-xs text-slate-600">{t('admin.contentManagement.scenario.stateMachine.lockAfterSwitch')}</Label>
           </div>
 
           <div>
-            <Label className="text-xs text-slate-600 mb-1.5 block">전환 조건</Label>
+            <Label className="text-xs text-slate-600 mb-1.5 block">{t('admin.contentManagement.scenario.stateMachine.switchConditionsLabel')}</Label>
             <div className="space-y-1.5">
               {rule.conditions.map((cond, ci) => (
                 <div key={cond._id} className="flex items-center gap-1.5 flex-wrap bg-white border border-slate-200 rounded px-2 py-1.5">
@@ -1073,7 +1080,7 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {SWITCH_METRICS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                      {SWITCH_METRIC_KEYS.map(key => <SelectItem key={key} value={key}>{t(`admin.contentManagement.scenario.stateMachine.switchFields.${key.replace(/\./g, '_')}`)}</SelectItem>)}
                     </SelectContent>
                   </Select>
 
@@ -1094,7 +1101,7 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
                   />
 
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-slate-400">연속</span>
+                    <span className="text-xs text-slate-400">{t('admin.contentManagement.scenario.stateMachine.consecutive')}</span>
                     <Input
                       type="number"
                       value={cond.consecutiveTurns}
@@ -1102,7 +1109,7 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
                       placeholder="—"
                       className="h-6 text-xs w-12 bg-white"
                     />
-                    <span className="text-xs text-slate-400">턴</span>
+                    <span className="text-xs text-slate-400">{t('admin.contentManagement.scenario.stateMachine.turns')}</span>
                   </div>
 
                   <button type="button" onClick={() => removeCond(ri, ci)} className="ml-auto text-red-400 hover:text-red-600">
@@ -1112,14 +1119,14 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
               ))}
             </div>
             <Button type="button" variant="ghost" size="sm" className="h-6 text-xs mt-1 text-slate-500" onClick={() => addCond(ri)}>
-              <Plus className="h-3 w-3 mr-1" /> 조건 추가
+              <Plus className="h-3 w-3 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addCondition')}
             </Button>
           </div>
         </div>
       ))}
 
       <Button type="button" variant="outline" size="sm" className="text-xs" onClick={addRule}>
-        <Plus className="h-3.5 w-3.5 mr-1" /> 규칙 추가
+        <Plus className="h-3.5 w-3.5 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addRule')}
       </Button>
 
       <RawJsonPanel value={rowsToPersonaSwitchRules(rules)} onImport={handleImport} />
@@ -1130,13 +1137,6 @@ export function PersonaSwitchRulesBuilder({ defaultValue, onChange, personaCount
 // ─── EvaluationHarnessBuilder ─────────────────────────────────────────────────
 
 const EVAL_DIMENSION_KEYS: EvaluationDimensionKey[] = ['clarity', 'empathy', 'logic', 'ownership', 'actionPlan'];
-const EVAL_DIMENSION_LABELS: Record<EvaluationDimensionKey, string> = {
-  clarity: '명확성 (Clarity)',
-  empathy: '공감 (Empathy)',
-  logic: '논리 (Logic)',
-  ownership: '책임감 (Ownership)',
-  actionPlan: '행동계획 (Action Plan)',
-};
 
 interface EvalDimRow {
   _id: string;
@@ -1229,7 +1229,10 @@ interface EvaluationHarnessBuilderProps {
 }
 
 export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: EvaluationHarnessBuilderProps) {
+  const { t } = useTranslation();
   const [form, setForm] = useState<EvalHarnessForm>(() => evalHarnessToForm(defaultValue));
+  const dimensionLabel = (key: EvaluationDimensionKey) =>
+    t(`admin.contentManagement.scenario.stateMachine.dimensions.${key}`, { defaultValue: key });
 
   function update(next: EvalHarnessForm) {
     setForm(next);
@@ -1289,20 +1292,20 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
     <div className="space-y-3">
       {/* Dimensions */}
       <div className="space-y-2">
-        <Label className="text-xs font-semibold text-slate-600 block">평가 차원 (Dimensions)</Label>
+        <Label className="text-xs font-semibold text-slate-600 block">{t('admin.contentManagement.scenario.stateMachine.dimensionsHeader')}</Label>
         {form.dimensions.length === 0 && (
-          <p className="text-xs text-slate-400 italic">{readOnly ? '평가 차원 없음' : '평가 차원 없음 — 아래 버튼으로 추가하세요.'}</p>
+          <p className="text-xs text-slate-400 italic">{readOnly ? t('admin.contentManagement.scenario.stateMachine.noDimensionsReadOnly') : t('admin.contentManagement.scenario.stateMachine.noDimensionsEditable')}</p>
         )}
         {form.dimensions.map((dim, di) => (
           <div key={dim._id} className="border border-slate-200 rounded-lg bg-slate-50 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-600">차원 {di + 1}</span>
+              <span className="text-xs font-medium text-slate-600">{t('admin.contentManagement.scenario.stateMachine.dimensionNumber', { index: di + 1 })}</span>
               {!readOnly && (
                 <div className="flex items-center gap-1">
-                  <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveDim(di, -1)} disabled={di === 0} title="위로">
+                  <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveDim(di, -1)} disabled={di === 0} title={t('admin.contentManagement.scenario.stateMachine.moveUp')}>
                     <ArrowUp className="h-3 w-3" />
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveDim(di, 1)} disabled={di === form.dimensions.length - 1} title="아래로">
+                  <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700" onClick={() => moveDim(di, 1)} disabled={di === form.dimensions.length - 1} title={t('admin.contentManagement.scenario.stateMachine.moveDown')}>
                     <ArrowDown className="h-3 w-3" />
                   </Button>
                   <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400 hover:text-red-600" onClick={() => removeDim(di)}>
@@ -1314,9 +1317,9 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label className="text-xs text-slate-600 mb-0.5 block">항목 (Key)</Label>
+                <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.dimensionKeyLabel')}</Label>
                 {readOnly ? (
-                  <p className="text-xs bg-white border border-slate-200 rounded px-2 py-1">{EVAL_DIMENSION_LABELS[dim.key as EvaluationDimensionKey] ?? dim.key}</p>
+                  <p className="text-xs bg-white border border-slate-200 rounded px-2 py-1">{dimensionLabel(dim.key as EvaluationDimensionKey)}</p>
                 ) : (
                   <Select value={dim.key} onValueChange={v => updateDim(di, { key: v as EvaluationDimensionKey })}>
                     <SelectTrigger className="h-7 text-xs bg-white">
@@ -1324,14 +1327,14 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
                     </SelectTrigger>
                     <SelectContent>
                       {EVAL_DIMENSION_KEYS.map(k => (
-                        <SelectItem key={k} value={k}>{EVAL_DIMENSION_LABELS[k]}</SelectItem>
+                        <SelectItem key={k} value={k}>{dimensionLabel(k)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 )}
               </div>
               <div>
-                <Label className="text-xs text-slate-600 mb-0.5 block">가중치 (Weight, 0–10)</Label>
+                <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.dimensionWeightLabel')}</Label>
                 <Input
                   type="number"
                   min={0}
@@ -1353,17 +1356,17 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
                 onClick={() => updateDim(di, { expanded: !dim.expanded })}
               >
                 {dim.expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                {dim.expanded ? '상세 숨기기' : '상세 신호 · 정의 보기'}
+                {dim.expanded ? t('admin.contentManagement.scenario.stateMachine.hideDetails') : t('admin.contentManagement.scenario.stateMachine.showDetails')}
               </button>
 
               {dim.expanded && (
                 <div className="mt-2 space-y-2 pl-2 border-l-2 border-slate-200">
                   <div>
-                    <Label className="text-xs text-slate-600 mb-0.5 block">시나리오별 정의 (선택)</Label>
+                    <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.scenarioDefinitionLabel')}</Label>
                     <Input
                       value={dim.scenarioSpecificDefinition}
                       onChange={e => updateDim(di, { scenarioSpecificDefinition: e.target.value })}
-                      placeholder="이 시나리오에서의 구체적 정의..."
+                      placeholder={t('admin.contentManagement.scenario.stateMachine.scenarioDefinitionPlaceholder')}
                       className="h-7 text-xs bg-white"
                       readOnly={readOnly}
                       disabled={readOnly}
@@ -1371,22 +1374,22 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-xs text-slate-600 mb-0.5 block">긍정 신호 (한 줄에 하나)</Label>
+                      <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.positiveSignalsLabel')}</Label>
                       <AutoResizeTextarea
                         value={dim.positiveSignals}
                         onChange={e => updateDim(di, { positiveSignals: e.target.value })}
-                        placeholder={"고객의 감정을 인정한다\n해결책을 제안한다"}
+                        placeholder={t('admin.contentManagement.scenario.stateMachine.positiveSignalsPlaceholder')}
                         className="text-xs bg-white font-mono"
                         readOnly={readOnly}
                         disabled={readOnly}
                       />
                     </div>
                     <div>
-                      <Label className="text-xs text-slate-600 mb-0.5 block">부정 신호 (한 줄에 하나)</Label>
+                      <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.negativeSignalsLabel')}</Label>
                       <AutoResizeTextarea
                         value={dim.negativeSignals}
                         onChange={e => updateDim(di, { negativeSignals: e.target.value })}
-                        placeholder={"고객을 무시한다\n책임을 회피한다"}
+                        placeholder={t('admin.contentManagement.scenario.stateMachine.negativeSignalsPlaceholder')}
                         className="text-xs bg-white font-mono"
                         readOnly={readOnly}
                         disabled={readOnly}
@@ -1400,7 +1403,7 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
         ))}
         {!readOnly && (
           <Button type="button" variant="outline" size="sm" className="text-xs" onClick={addDim}>
-            <Plus className="h-3.5 w-3.5 mr-1" /> 차원 추가
+            <Plus className="h-3.5 w-3.5 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addDimension')}
           </Button>
         )}
       </div>
@@ -1415,14 +1418,14 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
             disabled={readOnly}
           />
           <Label htmlFor="passing-rule-toggle" className="text-xs font-semibold text-slate-600 cursor-pointer">
-            통과 기준 (Passing Rule) 설정
+            {t('admin.contentManagement.scenario.stateMachine.passingRuleToggle')}
           </Label>
         </div>
 
         {form.passingRuleEnabled && (
           <div className="space-y-2 pl-2 border-l-2 border-slate-200">
             <div>
-              <Label className="text-xs text-slate-600 mb-0.5 block">최소 평균 점수 (0–100)</Label>
+              <Label className="text-xs text-slate-600 mb-0.5 block">{t('admin.contentManagement.scenario.stateMachine.minAverageScore')}</Label>
               <Input
                 type="number"
                 min={0}
@@ -1437,21 +1440,21 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <Label className="text-xs text-slate-600">필수 통과 차원 (선택)</Label>
+                <Label className="text-xs text-slate-600">{t('admin.contentManagement.scenario.stateMachine.requiredDimensionsLabel')}</Label>
                 {!readOnly && (
                   <Button type="button" variant="ghost" size="sm" className="h-6 text-xs text-slate-500" onClick={addReqDim}>
-                    <Plus className="h-3 w-3 mr-1" /> 추가
+                    <Plus className="h-3 w-3 mr-1" /> {t('admin.contentManagement.scenario.stateMachine.addShort')}
                   </Button>
                 )}
               </div>
               {form.requiredDimensions.length === 0 && (
-                <p className="text-xs text-slate-400 italic">없음 (전체 평균만 적용)</p>
+                <p className="text-xs text-slate-400 italic">{t('admin.contentManagement.scenario.stateMachine.noRequiredDimensions')}</p>
               )}
               <div className="space-y-1.5">
                 {form.requiredDimensions.map((rd, ri) => (
                   <div key={rd._id} className="flex items-center gap-1.5 bg-white border border-slate-200 rounded px-2 py-1.5">
                     {readOnly ? (
-                      <span className="text-xs w-40">{EVAL_DIMENSION_LABELS[rd.key as EvaluationDimensionKey] ?? rd.key}</span>
+                      <span className="text-xs w-40">{dimensionLabel(rd.key as EvaluationDimensionKey)}</span>
                     ) : (
                       <Select value={rd.key} onValueChange={v => updateReqDim(ri, { key: v as EvaluationDimensionKey })}>
                         <SelectTrigger className="h-6 text-xs w-40">
@@ -1459,12 +1462,12 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
                         </SelectTrigger>
                         <SelectContent>
                           {EVAL_DIMENSION_KEYS.map(k => (
-                            <SelectItem key={k} value={k}>{EVAL_DIMENSION_LABELS[k]}</SelectItem>
+                            <SelectItem key={k} value={k}>{dimensionLabel(k)}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     )}
-                    <span className="text-xs text-slate-500">최소</span>
+                    <span className="text-xs text-slate-500">{t('admin.contentManagement.scenario.stateMachine.minLabel')}</span>
                     <Input
                       type="number"
                       min={0}
@@ -1475,7 +1478,7 @@ export function EvaluationHarnessBuilder({ defaultValue, onChange, readOnly }: E
                       readOnly={readOnly}
                       disabled={readOnly}
                     />
-                    <span className="text-xs text-slate-400">점</span>
+                    <span className="text-xs text-slate-400">{t('admin.contentManagement.scenario.stateMachine.pointsUnit')}</span>
                     {!readOnly && (
                       <button type="button" onClick={() => removeReqDim(ri)} className="ml-auto text-red-400 hover:text-red-600">
                         <Trash2 className="h-3 w-3" />

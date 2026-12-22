@@ -14,9 +14,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock("@/lib/localeUtils", () => ({ useDefaultSourceLocale: () => "ko" }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "ko" } }),
-}));
 vi.mock("@/lib/queryClient", () => ({
   apiRequest: mocks.api,
   queryClient: { invalidateQueries: mocks.invalidate },

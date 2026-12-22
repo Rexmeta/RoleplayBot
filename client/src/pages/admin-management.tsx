@@ -96,14 +96,14 @@ export default function AdminManagement() {
   }, []);
 
   const sections: WorkspaceSectionDef[] = [
-    { id: "manage-scenarios", label: "시나리오", description: "역할극 시나리오를 만들고 수정합니다. 각 시나리오는 편집 화면에서 개별 저장됩니다.", group: "훈련 콘텐츠", icon: FileText, count: Array.isArray(scenariosData) ? scenariosData.length : undefined },
-    { id: "culture-map", label: "Culture Map", description: "문화 프로필과 문화 차원 지도를 관리합니다.", group: "훈련 콘텐츠", icon: Globe2, count: Array.isArray(cultureProfilesData) ? cultureProfilesData.length : undefined },
-    { id: "manage-personas", label: "페르소나", description: "대화 상대 페르소나를 만들고 수정합니다.", group: "훈련 콘텐츠", icon: UserRound, count: Array.isArray(personasData) ? personasData.length : undefined },
-    { id: "evaluation-criteria", label: "평가기준", description: "대화 평가에 쓰이는 루브릭과 기준을 관리합니다.", group: "평가와 난이도", icon: ClipboardCheck, count: Array.isArray(criteriaSetsData) ? criteriaSetsData.length : undefined },
-    { id: "difficulty-settings", label: "대화 난이도", description: "레벨별 AI 응답 지침을 편집합니다. 레벨마다 편집 화면에서 저장합니다.", group: "평가와 난이도", icon: Gauge, count: difficultyCount },
-    { id: "manage-structure", label: "조직/카테고리", description: "조직과 카테고리 구조를 관리합니다.", group: "조직 운영", icon: Building2, count: Array.isArray(organizationsData) ? organizationsData.length : undefined },
-    { id: "scenario-overrides", label: "조직 Override", description: "기본 시나리오를 수정하지 않고 조직별 용어·응대 지침·평가 비중을 맞춤 설정합니다. 변경 후 저장 버튼을 눌러 반영합니다.", group: "조직 운영", icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
-    { id: "persona-image-settings", label: "페르소나 템플릿", description: "언어·지역별 페르소나 템플릿을 조직 단위로 적용하고, 페르소나별 이미지를 커스텀합니다.", group: "조직 운영", icon: ImageIcon },
+    { id: "manage-scenarios", label: t("admin.contentManagement.workspace.sections.scenarios.label"), description: t("admin.contentManagement.workspace.sections.scenarios.description"), group: t("admin.contentManagement.workspace.groups.training"), icon: FileText, count: Array.isArray(scenariosData) ? scenariosData.length : undefined },
+    { id: "culture-map", label: t("admin.contentManagement.workspace.sections.culture.label"), description: t("admin.contentManagement.workspace.sections.culture.description"), group: t("admin.contentManagement.workspace.groups.training"), icon: Globe2, count: Array.isArray(cultureProfilesData) ? cultureProfilesData.length : undefined },
+    { id: "manage-personas", label: t("admin.contentManagement.workspace.sections.personas.label"), description: t("admin.contentManagement.workspace.sections.personas.description"), group: t("admin.contentManagement.workspace.groups.training"), icon: UserRound, count: Array.isArray(personasData) ? personasData.length : undefined },
+    { id: "evaluation-criteria", label: t("admin.contentManagement.workspace.sections.evaluation.label"), description: t("admin.contentManagement.workspace.sections.evaluation.description"), group: t("admin.contentManagement.workspace.groups.assessment"), icon: ClipboardCheck, count: Array.isArray(criteriaSetsData) ? criteriaSetsData.length : undefined },
+    { id: "difficulty-settings", label: t("admin.contentManagement.workspace.sections.difficulty.label"), description: t("admin.contentManagement.workspace.sections.difficulty.description"), group: t("admin.contentManagement.workspace.groups.assessment"), icon: Gauge, count: difficultyCount },
+    { id: "manage-structure", label: t("admin.contentManagement.workspace.sections.organization.label"), description: t("admin.contentManagement.workspace.sections.organization.description"), group: t("admin.contentManagement.workspace.groups.organization"), icon: Building2, count: Array.isArray(organizationsData) ? organizationsData.length : undefined },
+    { id: "scenario-overrides", label: t("admin.contentManagement.workspace.sections.overrides.label"), description: t("admin.contentManagement.workspace.sections.overrides.description"), group: t("admin.contentManagement.workspace.groups.organization"), icon: SlidersHorizontal, kind: "form", count: Array.isArray(overridesData) ? overridesData.length : undefined },
+    { id: "persona-image-settings", label: t("admin.contentManagement.workspace.sections.personaTemplates.label"), description: t("admin.contentManagement.workspace.sections.personaTemplates.description"), group: t("admin.contentManagement.workspace.groups.organization"), icon: ImageIcon },
   ];
   const overrideGuardActive = activeTab === "scenario-overrides" && overrideDirty;
 
@@ -117,7 +117,7 @@ export default function AdminManagement() {
         testId="admin-management"
         idPrefix="admin-management"
         title={t('admin.contentManagement.title')}
-        breadcrumb="콘텐츠 관리"
+        breadcrumb={t("admin.contentManagement.workspace.breadcrumb")}
         sections={sections}
         active={activeTab}
         onActiveChange={setActiveTab}
@@ -128,7 +128,7 @@ export default function AdminManagement() {
         }
         keepVisited
         dirty={overrideGuardActive}
-        dirtyLabel="저장하지 않은 조직 Override"
+        dirtyLabel={t("admin.contentManagement.workspace.dirtyLabel")}
         onDiscard={(id) => { if (id === "scenario-overrides") setOverrideDirty(false); }}
       >
         <WorkspacePanel id="manage-scenarios">
@@ -160,12 +160,12 @@ export default function AdminManagement() {
 
         <WorkspacePanel id="scenario-overrides">
           {(isAdmin || currentUser?.role === "operator") && <ScenarioOverrideManager />}
-          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">관리자 또는 권한이 위임된 운영자만 접근할 수 있습니다.</p>}
+          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">{t("admin.contentManagement.workspace.permission")}</p>}
         </WorkspacePanel>
 
         <WorkspacePanel id="persona-image-settings">
           {(isAdmin || currentUser?.role === "operator") && <OrganizationPersonaImageManager />}
-          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">관리자 또는 권한이 위임된 운영자만 접근할 수 있습니다.</p>}
+          {!isAdmin && currentUser?.role !== "operator" && <p className="text-muted-foreground text-sm">{t("admin.contentManagement.workspace.permission")}</p>}
         </WorkspacePanel>
       </AdminWorkspace>
     </div>

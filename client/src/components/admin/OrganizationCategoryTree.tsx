@@ -50,21 +50,19 @@ interface Category {
   company?: { id: string; name: string } | null;
 }
 
-const ORG_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'company', label: '소속 회사', description: '조직이 속한 회사입니다. 생성 후에는 바꿀 수 없습니다.', group: '조직', icon: Building2 },
-  { id: 'basic', label: '기본 정보', description: '조직 이름, 코드, 설명입니다.', group: '조직', icon: FolderTree },
-];
-
-const CATEGORY_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'placement', label: '상위 조직', description: '카테고리가 속한 조직입니다. 생성 후에는 바꿀 수 없습니다.', group: '카테고리', icon: MapPin },
-  { id: 'basic', label: '기본 정보', description: '카테고리 이름과 설명입니다.', group: '카테고리', icon: Folder },
-  { id: 'display', label: '표시 순서', description: '목록에서의 정렬 순서입니다.', group: '카테고리', icon: ListOrdered },
-];
-
 type DialogMode = 'create-org' | 'edit-org' | 'create-category' | 'edit-category' | null;
 
 export function OrganizationCategoryTree() {
   const { t } = useTranslation();
+  const orgSections: readonly EditorSectionDef[] = [
+    { id: 'company', label: t('orgCategoryTree.form.company'), description: t('orgCategoryTree.form.companyImmutable'), group: t('admin.contentManagement.workspace.groups.organization'), icon: Building2 },
+    { id: 'basic', label: t('admin.contentManagement.editorScenario.sections.basic.label'), description: t('orgCategoryTree.subtitle'), group: t('admin.contentManagement.workspace.groups.organization'), icon: FolderTree },
+  ];
+  const categorySections: readonly EditorSectionDef[] = [
+    { id: 'placement', label: t('orgCategoryTree.form.parentOrg'), description: t('orgCategoryTree.form.parentImmutable'), group: t('orgCategoryTree.allCategories'), icon: MapPin },
+    { id: 'basic', label: t('admin.contentManagement.editorScenario.sections.basic.label'), description: t('orgCategoryTree.form.description'), group: t('orgCategoryTree.allCategories'), icon: Folder },
+    { id: 'display', label: t('orgCategoryTree.form.order'), description: t('orgCategoryTree.form.orderHint'), group: t('orgCategoryTree.allCategories'), icon: ListOrdered },
+  ];
   const { toast } = useToast();
   const { user } = useAuth();
   const currentUser = user as UserInfo | null;
@@ -364,35 +362,35 @@ export function OrganizationCategoryTree() {
             testId="org-tree-filter-bar"
             search={treeSearch}
             onSearchChange={setTreeSearch}
-            searchPlaceholder="조직명, 코드, 설명 또는 하위 카테고리 검색..."
+            searchPlaceholder={t('orgCategoryTree.searchPlaceholder')}
             totalCount={organizations.length}
             filteredCount={filteredOrganizations.length}
-            unitLabel="개 조직"
-            extraSummary={<span>전체 카테고리 <strong className="font-semibold text-slate-800">{categories.length}</strong>개</span>}
+            unitLabel={t('orgCategoryTree.organizationsUnit')}
+            extraSummary={<span>{t('orgCategoryTree.allCategories')} <strong className="font-semibold text-slate-800">{categories.length}</strong></span>}
             filters={[
               ...(isAdmin && companies.length > 0
                 ? [{
                     id: 'company',
-                    label: '회사',
+                    label: t('orgCategoryTree.company'),
                     value: companyFilter,
                     onChange: setCompanyFilter,
                     widthClassName: 'w-[160px]',
                     options: [
-                      { value: 'all', label: '전체 회사' },
+                      { value: 'all', label: t('orgCategoryTree.allCompanies') },
                       ...companies.map((c) => ({ value: c.id, label: c.name })),
                     ],
                   }]
                 : []),
               {
                 id: 'active',
-                label: '상태',
+                label: t('admin.common.status'),
                 value: activeFilter,
                 onChange: setActiveFilter,
                 widthClassName: 'w-[130px]',
                 options: [
-                  { value: 'all', label: '전체 상태' },
-                  { value: 'active', label: '활성' },
-                  { value: 'inactive', label: '비활성' },
+                  { value: 'all', label: t('orgCategoryTree.allStatus') },
+                  { value: 'active', label: t('orgCategoryTree.active') },
+                  { value: 'inactive', label: t('orgCategoryTree.inactive') },
                 ],
               },
             ]}
@@ -409,7 +407,7 @@ export function OrganizationCategoryTree() {
           </div>
         ) : filteredOrganizations.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center">
-            <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 조직·카테고리가 없습니다.</p>
+            <p className="text-sm font-medium text-slate-700">{t('orgCategoryTree.noResults')}</p>
             <Button
               type="button"
               variant="outline"
@@ -421,7 +419,7 @@ export function OrganizationCategoryTree() {
                 setActiveFilter('all');
               }}
             >
-              필터 초기화
+              {t('orgCategoryTree.resetFilters')}
             </Button>
           </div>
         ) : (
@@ -462,7 +460,7 @@ export function OrganizationCategoryTree() {
                           </Badge>
                           {!org.isActive && (
                             <Badge variant="destructive" className="text-xs">
-                              {t('common.inactive', '비활성')}
+                              {t('admin.common.inactive')}
                             </Badge>
                           )}
                         </div>
@@ -473,7 +471,7 @@ export function OrganizationCategoryTree() {
                                 checked={org.isActive}
                                 onCheckedChange={(checked) => toggleActiveMutation.mutate({ id: org.id, isActive: checked })}
                               />
-                              <Button variant="ghost" size="sm" onClick={() => openEditOrgDialog(org)} data-testid={`button-edit-org-${org.id}`} aria-label={`${org.name} 조직 수정`}>
+                              <Button variant="ghost" size="sm" onClick={() => openEditOrgDialog(org)} data-testid={`button-edit-org-${org.id}`} aria-label={t('orgCategoryTree.editOrgAria', { name: org.name })}>
                                 <Pencil className="w-4 h-4" />
                               </Button>
                               <Button variant="ghost" size="sm" onClick={() => setDeleteTarget({ type: 'org', item: org })}>
@@ -511,7 +509,7 @@ export function OrganizationCategoryTree() {
                                 </div>
                                 <div className="flex items-center gap-1">
                                   {canEditCategories && (
-                                    <Button variant="ghost" size="sm" onClick={() => openEditCategoryDialog(category)} data-testid={`button-edit-category-${category.id}`} aria-label={`${category.name} 카테고리 수정`}>
+                                    <Button variant="ghost" size="sm" onClick={() => openEditCategoryDialog(category)} data-testid={`button-edit-category-${category.id}`} aria-label={t('orgCategoryTree.editCategoryAria', { name: category.name })}>
                                       <Pencil className="w-3 h-3" />
                                     </Button>
                                   )}
@@ -558,7 +556,7 @@ export function OrganizationCategoryTree() {
         pending={orgPending}
         onClose={closeDialog}
         onSubmit={submitWith(handleOrgSubmit)}
-        sections={ORG_SECTIONS}
+        sections={orgSections}
         formId="org-tree-org-form"
         saveTestId="button-save-org"
         closeTestId="button-cancel-org"
@@ -584,11 +582,11 @@ export function OrganizationCategoryTree() {
                 </Select>
               </Field>
             ) : isAdmin && dialogMode === 'edit-org' && selectedOrganization ? (
-              <Field label={t('orgCategoryTree.form.company', '회사')} htmlFor="org-tree-company-readonly" hint="조직의 회사는 변경할 수 없습니다.">
+              <Field label={t('orgCategoryTree.form.company')} htmlFor="org-tree-company-readonly" hint={t('orgCategoryTree.form.companyImmutable')}>
                 <Input id="org-tree-company-readonly" value={selectedOrganization.company?.name || ''} readOnly className="bg-slate-100" data-testid="input-org-company-readonly" />
               </Field>
             ) : (
-              <p className="text-sm text-slate-600">담당 회사에 생성됩니다. 소속 회사는 운영자 권한 범위로 정해집니다.</p>
+              <p className="text-sm text-slate-600">{t('orgCategoryTree.form.operatorCompanyScope')}</p>
             )}
           </EditorGroup>
         </ContentEditorRegion>
@@ -637,7 +635,7 @@ export function OrganizationCategoryTree() {
         pending={categoryPending}
         onClose={closeDialog}
         onSubmit={submitWith(handleCategorySubmit)}
-        sections={CATEGORY_SECTIONS}
+        sections={categorySections}
         formId="org-tree-category-form"
         saveTestId="button-save-category"
         closeTestId="button-cancel-category"
@@ -646,7 +644,7 @@ export function OrganizationCategoryTree() {
       >
         <ContentEditorRegion sections="placement">
           <EditorGroup title={t('orgCategoryTree.form.parentOrg', '상위 조직')}>
-            <Field label={t('orgCategoryTree.form.parentOrg', '상위 조직')} htmlFor="category-parent-org" hint="상위 조직은 이 화면에서 바꿀 수 없습니다.">
+            <Field label={t('orgCategoryTree.form.parentOrg')} htmlFor="category-parent-org" hint={t('orgCategoryTree.form.parentImmutable')}>
               <Input
                 id="category-parent-org"
                 readOnly
@@ -683,7 +681,7 @@ export function OrganizationCategoryTree() {
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="display">
-          <EditorGroup title={t('orgCategoryTree.form.order', '정렬 순서')} description="숫자가 작을수록 목록 앞쪽에 표시됩니다.">
+          <EditorGroup title={t('orgCategoryTree.form.order')} description={t('orgCategoryTree.form.orderHint')}>
             <Field label={t('orgCategoryTree.form.order', '정렬 순서')} htmlFor="category-order" optional>
               <Input
                 id="category-order"

@@ -6,10 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { Dialog } from "@/components/ui/dialog";
 import { DimensionEditor, type DimensionFormData } from "./CriteriaEditors";
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-
 afterEach(cleanup);
 
 const initialForm: DimensionFormData = {

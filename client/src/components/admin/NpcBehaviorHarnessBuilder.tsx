@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -13,13 +14,14 @@ interface TriggerRowProps {
 }
 
 function TriggerRow({ trigger, onChange, onRemove, readOnly }: TriggerRowProps) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-[1fr_5rem_5rem_1fr_auto] gap-1.5 items-start">
       <div>
         <Input
           value={trigger.keyword}
           onChange={(e) => onChange({ ...trigger, keyword: e.target.value })}
-          placeholder="키워드"
+          placeholder={t("admin.contentManagement.scenario.npcBehavior.keyword")}
           className="bg-white text-xs h-8"
           readOnly={readOnly}
         />
@@ -32,7 +34,7 @@ function TriggerRow({ trigger, onChange, onRemove, readOnly }: TriggerRowProps) 
             const v = e.target.value === '' ? undefined : Number(e.target.value);
             onChange({ ...trigger, relationalTrustDelta: v });
           }}
-          placeholder="신뢰±"
+          placeholder={t("admin.contentManagement.scenario.npcBehavior.trustDelta")}
           title="relational.trust delta"
           className="bg-white text-xs h-8"
           readOnly={readOnly}
@@ -46,7 +48,7 @@ function TriggerRow({ trigger, onChange, onRemove, readOnly }: TriggerRowProps) 
             const v = e.target.value === '' ? undefined : Number(e.target.value);
             onChange({ ...trigger, affectiveIntensityDelta: v });
           }}
-          placeholder="강도±"
+          placeholder={t("admin.contentManagement.scenario.npcBehavior.intensityDelta")}
           title="affective.intensity delta"
           className="bg-white text-xs h-8"
           readOnly={readOnly}
@@ -56,7 +58,7 @@ function TriggerRow({ trigger, onChange, onRemove, readOnly }: TriggerRowProps) 
         <Input
           value={trigger.description ?? ''}
           onChange={(e) => onChange({ ...trigger, description: e.target.value || undefined })}
-          placeholder="설명 (선택)"
+          placeholder={t("admin.contentManagement.scenario.npcBehavior.descriptionOptional")}
           className="bg-white text-xs h-8"
           readOnly={readOnly}
         />
@@ -68,6 +70,7 @@ function TriggerRow({ trigger, onChange, onRemove, readOnly }: TriggerRowProps) 
           size="sm"
           onClick={onRemove}
           className="h-8 w-8 p-0 text-slate-400 hover:text-red-500 shrink-0"
+          aria-label={t("admin.contentManagement.scenario.npcBehavior.removeTrigger")}
         >
           <X className="w-3.5 h-3.5" />
         </Button>
@@ -85,6 +88,7 @@ interface TriggerListProps {
 }
 
 function TriggerList({ label, description, triggers, onChange, readOnly }: TriggerListProps) {
+  const { t } = useTranslation();
   const addTrigger = () => {
     onChange([...triggers, { keyword: '' }]);
   };
@@ -105,17 +109,17 @@ function TriggerList({ label, description, triggers, onChange, readOnly }: Trigg
             className="h-7 text-xs gap-1 shrink-0 ml-2"
           >
             <Plus className="w-3 h-3" />
-            추가
+            {t("admin.contentManagement.scenario.npcBehavior.add")}
           </Button>
         )}
       </div>
       {triggers.length > 0 && (
         <div className="space-y-1.5">
           <div className="grid grid-cols-[1fr_5rem_5rem_1fr_auto] gap-1.5 px-0.5">
-            <span className="text-xs text-slate-400 font-medium">키워드</span>
-            <span className="text-xs text-slate-400 font-medium" title="relational.trust delta">신뢰±</span>
-            <span className="text-xs text-slate-400 font-medium" title="affective.intensity delta">강도±</span>
-            <span className="text-xs text-slate-400 font-medium">설명</span>
+            <span className="text-xs text-slate-400 font-medium">{t("admin.contentManagement.scenario.npcBehavior.keyword")}</span>
+            <span className="text-xs text-slate-400 font-medium" title="relational.trust delta">{t("admin.contentManagement.scenario.npcBehavior.trustDelta")}</span>
+            <span className="text-xs text-slate-400 font-medium" title="affective.intensity delta">{t("admin.contentManagement.scenario.npcBehavior.intensityDelta")}</span>
+            <span className="text-xs text-slate-400 font-medium">{t("admin.contentManagement.scenario.npcBehavior.description")}</span>
             {!readOnly && <span />}
           </div>
           {triggers.map((t, i) => (
@@ -134,7 +138,7 @@ function TriggerList({ label, description, triggers, onChange, readOnly }: Trigg
         </div>
       )}
       {triggers.length === 0 && readOnly && (
-        <p className="text-xs text-slate-400 italic">없음</p>
+        <p className="text-xs text-slate-400 italic">{t("admin.contentManagement.scenario.npcBehavior.none")}</p>
       )}
     </div>
   );
@@ -147,6 +151,7 @@ interface NpcBehaviorHarnessBuilderProps {
 }
 
 export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBehaviorHarnessBuilderProps) {
+  const { t } = useTranslation();
   const harness = value ?? {};
 
   const update = (patch: Partial<NpcBehaviorHarness>) => {
@@ -178,12 +183,12 @@ export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBeha
       {/* Negotiation Bounds */}
       <div className="space-y-2">
         <div>
-          <Label className="text-xs font-semibold text-slate-700">협상 임계값 (negotiationBounds)</Label>
-          <p className="text-xs text-slate-400 mt-0.5">NPC가 양보하거나 자리를 뜨는 기준 수치 (0–100)</p>
+          <Label className="text-xs font-semibold text-slate-700">{t("admin.contentManagement.scenario.npcBehavior.negotiationBounds")}</Label>
+          <p className="text-xs text-slate-400 mt-0.5">{t("admin.contentManagement.scenario.npcBehavior.negotiationBoundsDescription")}</p>
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1">
-            <Label className="text-xs text-slate-600">양보 최소 신뢰도</Label>
+            <Label className="text-xs text-slate-600">{t("admin.contentManagement.scenario.npcBehavior.minTrustToYield")}</Label>
             <p className="text-xs text-slate-400">minRelationalTrustToYield</p>
             <Input
               type="number"
@@ -194,13 +199,13 @@ export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBeha
                 const v = e.target.value === '' ? undefined : Number(e.target.value);
                 updateBounds({ minRelationalTrustToYield: v });
               }}
-              placeholder="예: 60"
+              placeholder={t("admin.contentManagement.scenario.npcBehavior.minTrustPlaceholder")}
               className="bg-white text-xs h-8"
               readOnly={readOnly}
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs text-slate-600">이탈 최대 강도</Label>
+            <Label className="text-xs text-slate-600">{t("admin.contentManagement.scenario.npcBehavior.maxIntensityBeforeWalkout")}</Label>
             <p className="text-xs text-slate-400">maxAffectiveIntensityBeforeWalkout</p>
             <Input
               type="number"
@@ -211,13 +216,13 @@ export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBeha
                 const v = e.target.value === '' ? undefined : Number(e.target.value);
                 updateBounds({ maxAffectiveIntensityBeforeWalkout: v });
               }}
-              placeholder="예: 80"
+              placeholder={t("admin.contentManagement.scenario.npcBehavior.maxIntensityPlaceholder")}
               className="bg-white text-xs h-8"
               readOnly={readOnly}
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs text-slate-600">최대 인내 턴 수</Label>
+            <Label className="text-xs text-slate-600">{t("admin.contentManagement.scenario.npcBehavior.maxPatienceTurns")}</Label>
             <p className="text-xs text-slate-400">maxPatienceTurns</p>
             <Input
               type="number"
@@ -228,7 +233,7 @@ export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBeha
                 const v = e.target.value === '' ? undefined : Math.max(1, Math.round(Number(e.target.value)));
                 updateBounds({ maxPatienceTurns: v });
               }}
-              placeholder="예: 5"
+              placeholder={t("admin.contentManagement.scenario.npcBehavior.maxPatiencePlaceholder")}
               className="bg-white text-xs h-8"
               readOnly={readOnly}
             />
@@ -240,8 +245,8 @@ export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBeha
 
       {/* Trust Triggers */}
       <TriggerList
-        label="신뢰 트리거 (trustTriggers)"
-        description="특정 키워드 감지 시 신뢰/분노 수치를 조정합니다"
+        label={t("admin.contentManagement.scenario.npcBehavior.trustTriggers")}
+        description={t("admin.contentManagement.scenario.npcBehavior.trustTriggersDescription")}
         triggers={harness.trustTriggers ?? []}
         onChange={(triggers) => update({ trustTriggers: triggers.length > 0 ? triggers : undefined })}
         readOnly={readOnly}
@@ -251,8 +256,8 @@ export function NpcBehaviorHarnessBuilder({ value, onChange, readOnly }: NpcBeha
 
       {/* Escalation Triggers */}
       <TriggerList
-        label="에스컬레이션 트리거 (escalationTriggers)"
-        description="갈등을 고조시키는 키워드와 그 효과를 정의합니다"
+        label={t("admin.contentManagement.scenario.npcBehavior.escalationTriggers")}
+        description={t("admin.contentManagement.scenario.npcBehavior.escalationTriggersDescription")}
         triggers={harness.escalationTriggers ?? []}
         onChange={(triggers) => update({ escalationTriggers: triggers.length > 0 ? triggers : undefined })}
         readOnly={readOnly}

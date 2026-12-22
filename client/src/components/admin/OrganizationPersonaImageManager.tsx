@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -56,15 +57,29 @@ interface OrgSettingsResponse {
   updatedAt: string | null;
 }
 
-const LANGUAGE_LABELS: Array<{ code: "ko" | "en" | "ja" | "zh"; label: string }> = [
-  { code: "ko", label: "한국어 (ko)" },
-  { code: "en", label: "영어 (en)" },
-  { code: "ja", label: "일본어 (ja)" },
-  { code: "zh", label: "중국어 (zh)" },
+const LANGUAGE_LABELS: Array<{ code: "ko" | "en" | "ja" | "zh" }> = [
+  { code: "ko" },
+  { code: "en" },
+  { code: "ja" },
+  { code: "zh" },
 ];
 
 export function OrganizationPersonaImageManager() {
+  const { t } = useTranslation();
   const { toast } = useToast();
+  const languageNames = {
+    ko: t("admin.contentManagement.personaImages.korean"),
+    en: t("admin.contentManagement.personaImages.english"),
+    ja: t("admin.contentManagement.personaImages.japanese"),
+    zh: t("admin.contentManagement.personaImages.chinese"),
+  };
+  const templateLabel = (key: string) => t(`admin.contentManagement.personaImages.templateLabels.${key}`);
+  const languageName = (code: string | null) =>
+    code && code in languageNames ? languageNames[code as keyof typeof languageNames] : t("admin.contentManagement.personaImages.language");
+  const genderName = (gender: "male" | "female") =>
+    t(gender === "male" ? "admin.contentManagement.personaImages.male" : "admin.contentManagement.personaImages.female");
+  const emotionName = (emotion: string) =>
+    t(`admin.personaManager.emotions.${PERSONA_EMOTION_KO_TO_EN[emotion] ?? emotion}`);
   const [scope, setScope] = useState<"company" | "organization">("organization");
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
@@ -162,7 +177,9 @@ export function OrganizationPersonaImageManager() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedScopeId) throw new Error(scope === "company" ? "회사를 선택해 주세요." : "조직을 선택해 주세요.");
+      if (!selectedScopeId) throw new Error(t(scope === "company"
+        ? "admin.contentManagement.personaImages.selectCompanyFirst"
+        : "admin.contentManagement.personaImages.selectOrganizationFirst"));
       const cleanedLanguageMap: Record<string, string> = {};
       for (const [lang, tpl] of Object.entries(languageTemplateMap)) {
         if (tpl && tpl !== "__default__") {
@@ -203,14 +220,16 @@ export function OrganizationPersonaImageManager() {
         queryClient.invalidateQueries({ queryKey: ["/api/admin/companies", selectedCompanyId, "persona-image-settings"] });
       }
       toast({
-        title: "저장 완료",
-        description: `${scope === "company" ? "회사" : "조직"}별 페르소나 템플릿 설정을 저장했습니다.`,
+        title: t("admin.contentManagement.personaImages.saveSuccess"),
+        description: t("admin.contentManagement.personaImages.saveDescription", {
+          scope: t(scope === "company" ? "admin.contentManagement.personaImages.company" : "admin.contentManagement.personaImages.organization"),
+        }),
       });
     },
     onError: (error: any) => {
       toast({
-        title: "저장 실패",
-        description: error?.message || "설정을 저장하는 중 오류가 발생했습니다.",
+        title: t("admin.contentManagement.personaImages.saveFailed"),
+        description: error?.message || t("admin.contentManagement.personaImages.saveError"),
         variant: "destructive",
       });
     },
@@ -230,10 +249,10 @@ export function OrganizationPersonaImageManager() {
         queryKey: settingsQueryKey,
       });
       toast({
-        title: "초기화 완료",
+        title: t("admin.contentManagement.personaImages.resetSuccess"),
         description: scope === "company"
-          ? "회사 페르소나 템플릿 설정을 기본값(사용자 언어별 자동 적용)으로 되돌렸습니다."
-          : "조직 설정을 회사 페르소나 템플릿 또는 사용자 언어별 자동 적용으로 되돌렸습니다.",
+          ? t("admin.contentManagement.personaImages.resetCompany")
+          : t("admin.contentManagement.personaImages.resetOrganization"),
       });
     },
   });
@@ -267,7 +286,7 @@ export function OrganizationPersonaImageManager() {
           .filter((item): item is { label: string; src: string } => Boolean(item.src));
         return {
           gender,
-          label: gender === "male" ? "남성" : "여성",
+          label: t(gender === "male" ? "admin.contentManagement.personaImages.male" : "admin.contentManagement.personaImages.female"),
           baseImage: resolved.baseImage,
           templateKey: resolved.resolvedTemplateKey,
           emotionImages,
@@ -310,8 +329,8 @@ export function OrganizationPersonaImageManager() {
     if (!file || !selectedScopeId || !selectedPersona) return;
     if (!file.type.startsWith("image/")) {
       toast({
-        title: "잘못된 파일 형식",
-        description: "이미지 파일만 업로드할 수 있습니다.",
+        title: t("admin.contentManagement.personaImages.invalidFile"),
+        description: t("admin.contentManagement.personaImages.imagesOnly"),
         variant: "destructive",
       });
       return;
@@ -322,7 +341,7 @@ export function OrganizationPersonaImageManager() {
       const base64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("이미지 파일을 읽지 못했습니다."));
+        reader.onerror = () => reject(new Error(t("admin.contentManagement.personaImages.readImageError")));
         reader.readAsDataURL(file);
       });
 
@@ -355,13 +374,17 @@ export function OrganizationPersonaImageManager() {
       });
 
       toast({
-        title: "커스텀 이미지 업로드 완료",
-        description: `${selectedPersona.mbti} (${uploadGender === "male" ? "남성" : "여성"} · ${uploadEmotion}) 이미지를 반영했습니다. 저장 버튼을 눌러 확정하세요.`,
+        title: t("admin.contentManagement.personaImages.uploadSuccess"),
+        description: t("admin.contentManagement.personaImages.uploadDescription", {
+          persona: selectedPersona.mbti,
+          gender: t(uploadGender === "male" ? "admin.contentManagement.personaImages.male" : "admin.contentManagement.personaImages.female"),
+          emotion: t(`admin.personaManager.emotions.${PERSONA_EMOTION_KO_TO_EN[uploadEmotion] ?? uploadEmotion}`),
+        }),
       });
     } catch (error: any) {
       toast({
-        title: "업로드 실패",
-        description: error?.message || "이미지를 업로드하지 못했습니다.",
+        title: t("admin.contentManagement.personaImages.uploadFailed"),
+        description: error?.message || t("admin.contentManagement.personaImages.uploadImageFailed"),
         variant: "destructive",
       });
     } finally {
@@ -378,10 +401,10 @@ export function OrganizationPersonaImageManager() {
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Globe2 className="h-5 w-5 text-blue-600" />
-              {scope === "company" ? "회사 기본 페르소나 템플릿" : "조직별 페르소나 템플릿 설정"}
+              {t(scope === "company" ? "admin.contentManagement.personaImages.companyTitle" : "admin.contentManagement.personaImages.organizationTitle")}
             </CardTitle>
             <CardDescription>
-              회사 템플릿은 소속 조직의 기본값으로 적용되고, 조직별 설정은 회사 기본값보다 우선합니다. 언어·지역 템플릿과 페르소나별 이미지를 관리할 수 있습니다.
+              {t("admin.contentManagement.personaImages.description")}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -394,7 +417,7 @@ export function OrganizationPersonaImageManager() {
               data-testid="button-reset-org-image-settings"
             >
               <RotateCcw className="mr-1.5 h-4 w-4" />
-              기본값 복원
+              {t("admin.contentManagement.personaImages.restoreDefaults")}
             </Button>
             <Button
               type="button"
@@ -404,7 +427,7 @@ export function OrganizationPersonaImageManager() {
               data-testid="button-save-org-image-settings"
             >
               <Save className="mr-1.5 h-4 w-4" />
-              {saveMutation.isPending ? "저장 중..." : "설정 저장"}
+              {saveMutation.isPending ? t("admin.contentManagement.personaImages.saving") : t("admin.contentManagement.personaImages.saveSettings")}
             </Button>
           </div>
         </CardHeader>
@@ -412,7 +435,7 @@ export function OrganizationPersonaImageManager() {
         <CardContent className="space-y-6">
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-700">설정 단위</label>
+              <label className="text-sm font-medium text-slate-700">{t("admin.contentManagement.personaImages.scope")}</label>
               <Select
                 value={scope}
                 onValueChange={(value: "company" | "organization") => setScope(value)}
@@ -421,24 +444,24 @@ export function OrganizationPersonaImageManager() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="company" disabled={companies.length === 0}>상위 회사</SelectItem>
-                  <SelectItem value="organization">하위 조직</SelectItem>
+                  <SelectItem value="company" disabled={companies.length === 0}>{t("admin.contentManagement.personaImages.company")}</SelectItem>
+                  <SelectItem value="organization">{t("admin.contentManagement.personaImages.organization")}</SelectItem>
                 </SelectContent>
               </Select>
               {scope === "company" && companies.length === 0 && (
-                <p className="text-xs text-amber-700">회사 설정 권한이 있는 관리자 또는 운영자만 선택할 수 있습니다.</p>
+                <p className="text-xs text-amber-700">{t("admin.contentManagement.personaImages.permission")}</p>
               )}
             </div>
 
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
                 <Building2 className="h-4 w-4 text-slate-500" />
-                {scope === "company" ? "대상 회사" : "대상 조직"}
+                {t(scope === "company" ? "admin.contentManagement.personaImages.targetCompany" : "admin.contentManagement.personaImages.targetOrganization")}
               </label>
               {scope === "company" ? (
                 <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId} disabled={isLoadingCompanies}>
                   <SelectTrigger data-testid="select-persona-image-company">
-                    <SelectValue placeholder="회사를 선택하세요" />
+                    <SelectValue placeholder={t("admin.contentManagement.personaImages.selectCompany")} />
                   </SelectTrigger>
                   <SelectContent>
                     {companies.map((company) => (
@@ -451,7 +474,7 @@ export function OrganizationPersonaImageManager() {
               ) : (
                 <Select value={selectedOrgId} onValueChange={setSelectedOrgId} disabled={isLoadingOrgs}>
                   <SelectTrigger data-testid="select-org-image-organization">
-                    <SelectValue placeholder="조직을 선택하세요" />
+                    <SelectValue placeholder={t("admin.contentManagement.personaImages.selectOrganization")} />
                   </SelectTrigger>
                   <SelectContent>
                     {organizations.map((org) => (
@@ -466,7 +489,7 @@ export function OrganizationPersonaImageManager() {
 
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-700">
-                {scope === "company" ? "회사 기본 템플릿" : "조직 기본 템플릿"}
+                {t(scope === "company" ? "admin.contentManagement.personaImages.companyTemplate" : "admin.contentManagement.personaImages.organizationTemplate")}
               </label>
               <Select
                 value={defaultTemplateKey}
@@ -478,36 +501,36 @@ export function OrganizationPersonaImageManager() {
                 </SelectTrigger>
                 <SelectContent>
                   {scope === "company" ? (
-                    <SelectItem value="__auto__">사용자 언어에 맞춰 자동 적용 (권장)</SelectItem>
+                    <SelectItem value="__auto__">{t("admin.contentManagement.personaImages.autoByLanguage")}</SelectItem>
                   ) : (
-                    <SelectItem value="__inherit_company__">회사 설정 따름 (없으면 언어별 자동 적용)</SelectItem>
+                    <SelectItem value="__inherit_company__">{t("admin.contentManagement.personaImages.inheritCompanyAuto")}</SelectItem>
                   )}
                   {BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => (
                     <SelectItem key={tpl.key} value={tpl.key}>
-                      {tpl.labelKo}
+                      {templateLabel(tpl.key)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <p className="text-xs text-slate-500">
                 {scope === "company"
-                  ? "회사에 속한 조직에 기본 적용됩니다. 한국어는 한국인, 영어는 다양한 인종, 일본어·중국어는 각 지역 템플릿 이미지를 사용합니다."
-                  : "회사 템플릿을 기본으로 사용합니다. 조직별로 다른 템플릿을 선택하면 해당 값이 회사 설정을 덮어씁니다."}
+                  ? t("admin.contentManagement.personaImages.companyRule")
+                  : t("admin.contentManagement.personaImages.organizationRule")}
               </p>
             </div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
             <div>
-              <h4 className="text-sm font-semibold text-slate-800">언어별 템플릿 매핑 (선택)</h4>
+              <h4 className="text-sm font-semibold text-slate-800">{t("admin.contentManagement.personaImages.languageMapping")}</h4>
               <p className="text-xs text-slate-500">
-                특정 언어를 선택한 학습자에게 다른 언어·지역 템플릿을 연결하고 싶을 때 지정합니다.
+                {t("admin.contentManagement.personaImages.languageMappingDescription")}
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {LANGUAGE_LABELS.map((lang) => (
                 <div key={lang.code} className="space-y-1">
-                  <span className="text-xs font-medium text-slate-600">{lang.label}</span>
+                  <span className="text-xs font-medium text-slate-600">{languageNames[lang.code]}</span>
                   <Select
                     value={languageTemplateMap[lang.code] || "__default__"}
                     onValueChange={(value) =>
@@ -523,11 +546,11 @@ export function OrganizationPersonaImageManager() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__default__">
-                        {scope === "company" ? "기본 규칙 따름" : "회사 규칙 따름"}
+                        {t(scope === "company" ? "admin.contentManagement.personaImages.inheritDefault" : "admin.contentManagement.personaImages.inheritCompany")}
                       </SelectItem>
                       {BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => (
                         <SelectItem key={tpl.key} value={tpl.key}>
-                          {tpl.labelKo}
+                          {templateLabel(tpl.key)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -537,9 +560,9 @@ export function OrganizationPersonaImageManager() {
             </div>
             <div className="space-y-2 border-t border-slate-200 pt-3">
               <div className="flex flex-wrap items-baseline justify-between gap-1">
-                <h5 className="text-xs font-semibold text-slate-700">언어별 적용 이미지 미리보기</h5>
+                <h5 className="text-xs font-semibold text-slate-700">{t("admin.contentManagement.personaImages.languagePreview")}</h5>
                 <span className="text-[11px] text-slate-500">
-                  저장 전 변경 사항도 반영됩니다 · 언어별 최대 {Math.min(personas.length, 4)}명 미리보기
+                  {t("admin.contentManagement.personaImages.previewCount", { count: Math.min(personas.length, 4) })}
                 </span>
               </div>
               {personas.length > 0 ? (
@@ -563,13 +586,13 @@ export function OrganizationPersonaImageManager() {
                         key={lang.code}
                         type="button"
                         onClick={() => setDetailLanguage(lang.code)}
-                        aria-label={`${lang.label} 전체 페르소나 이미지 상세 보기`}
+                        aria-label={t("admin.contentManagement.personaImages.languageDetails", { language: languageNames[lang.code] })}
                         data-testid={`button-preview-language-${lang.code}`}
                         className="group min-w-0 rounded-md border border-slate-200 bg-white p-2.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                       >
                         <span className="mb-2 flex items-center justify-between gap-1">
-                          <span className="truncate text-xs font-semibold text-slate-800">{lang.label}</span>
-                          <span className="shrink-0 text-[10px] font-medium text-blue-700 group-hover:underline">전체 보기</span>
+                          <span className="truncate text-xs font-semibold text-slate-800">{languageNames[lang.code]}</span>
+                          <span className="shrink-0 text-[10px] font-medium text-blue-700 group-hover:underline">{t("admin.contentManagement.personaImages.viewAll")}</span>
                         </span>
                         <span className="grid grid-cols-2 gap-1.5">
                           {personaPreviews.map(({ persona, genders }) => (
@@ -583,10 +606,10 @@ export function OrganizationPersonaImageManager() {
                                     {resolved.baseImage ? (
                                       <img
                                         src={toMediaUrl(resolved.baseImage)}
-                                        alt={`${persona.mbti} ${gender === "male" ? "남성" : "여성"} 대표 이미지`}
+                                        alt={t("admin.contentManagement.personaImages.openOriginal", { persona: persona.mbti, gender: t(gender === "male" ? "admin.contentManagement.personaImages.male" : "admin.contentManagement.personaImages.female") })}
                                         className="h-full w-full object-cover"
                                       />
-                                    ) : "없음"}
+                                    ) : t("admin.contentManagement.personaImages.none")}
                                   </span>
                                 ))}
                               </span>
@@ -595,7 +618,7 @@ export function OrganizationPersonaImageManager() {
                           ))}
                         </span>
                         <span className="mt-1.5 block truncate text-[10px] text-slate-500">
-                          {personaPreviews.length}명 미리보기 · 남성 / 여성
+                          {t("admin.contentManagement.personaImages.personasPreviewCount", { count: personaPreviews.length })}
                         </span>
                       </button>
                     );
@@ -603,7 +626,7 @@ export function OrganizationPersonaImageManager() {
                 </div>
               ) : (
                 <p className="rounded-md border border-dashed border-slate-300 bg-white px-3 py-5 text-center text-xs text-slate-500">
-                  미리 볼 페르소나가 없습니다.
+                  {t("admin.contentManagement.personaImages.noPreviewPersona")}
                 </p>
               )}
             </div>
@@ -617,13 +640,13 @@ export function OrganizationPersonaImageManager() {
             <div>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <ImageIcon className="h-5 w-5 text-blue-600" />
-                페르소나별 세부 이미지 커스터마이징
+                {t("admin.contentManagement.personaImages.customizePersonas")}
               </CardTitle>
               <CardDescription>
-                특정 페르소나만 다른 템플릿을 적용하거나 {scope === "company" ? "회사" : "조직"} 전용 커스텀 이미지를 업로드해 교체합니다.
+                {t("admin.contentManagement.personaImages.customDescription", { scope: t(scope === "company" ? "admin.contentManagement.personaImages.company" : "admin.contentManagement.personaImages.organization") })}
               </CardDescription>
             </div>
-            <Badge variant="secondary">개별 설정 {overrideCount}개</Badge>
+            <Badge variant="secondary">{t("admin.contentManagement.personaImages.overrideCount", { count: overrideCount })}</Badge>
           </div>
         </CardHeader>
 
@@ -635,7 +658,7 @@ export function OrganizationPersonaImageManager() {
                 <Input
                   value={personaSearch}
                   onChange={(e) => setPersonaSearch(e.target.value)}
-                  placeholder="페르소나 검색..."
+                  placeholder={t("admin.contentManagement.personaImages.searchPersona")}
                   className="pl-8"
                   data-testid="input-org-persona-search"
                 />
@@ -659,14 +682,14 @@ export function OrganizationPersonaImageManager() {
                       </span>
                       {hasOverride && (
                         <Badge variant="outline" className="ml-2 shrink-0 border-blue-300 bg-blue-100 text-[10px] text-blue-800">
-                          커스텀
+                          {t("admin.contentManagement.personaImages.custom")}
                         </Badge>
                       )}
                     </button>
                   );
                 })}
                 {filteredPersonas.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400">일치하는 페르소나가 없습니다.</p>
+                  <p className="py-6 text-center text-xs text-slate-400">{t("admin.contentManagement.personaImages.noMatchingPersona")}</p>
                 )}
               </div>
             </div>
@@ -679,7 +702,11 @@ export function OrganizationPersonaImageManager() {
                       {selectedPersona.mbti} · {selectedPersona.id}
                     </h4>
                     <p className="text-xs text-slate-500">
-                      우선순위: {scope === "organization" ? "조직 커스텀 이미지 → 조직 템플릿 → 회사 템플릿 → " : "회사 커스텀 이미지 → 회사 템플릿 → "}페르소나 템플릿 → 기본(한국어)
+                      {t("admin.contentManagement.personaImages.priority", {
+                        path: scope === "organization"
+                          ? `${t("admin.contentManagement.personaImages.priorityOrganization")} ${t("admin.contentManagement.personaImages.personaTemplateDefault")}`
+                          : `${t("admin.contentManagement.personaImages.priorityCompany")} ${t("admin.contentManagement.personaImages.personaTemplateDefault")}`,
+                      })}
                     </p>
                   </div>
                   {personaOverrides[selectedPersona.id] && (
@@ -691,14 +718,14 @@ export function OrganizationPersonaImageManager() {
                       data-testid="button-clear-persona-override"
                     >
                       <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                      이 페르소나 초기화
+                      {t("admin.contentManagement.personaImages.clearPersona")}
                     </Button>
                   )}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">개별 템플릿 지정</label>
+                    <label className="text-xs font-medium text-slate-700">{t("admin.contentManagement.personaImages.individualTemplate")}</label>
                     <Select
                       value={personaOverrides[selectedPersona.id]?.templateKey || "__inherit__"}
                       onValueChange={(value) => handlePersonaTemplateChange(selectedPersona.id, value)}
@@ -707,10 +734,10 @@ export function OrganizationPersonaImageManager() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__inherit__">{scope === "company" ? "회사 기본 정책 따름" : "상위 설정 따름"}</SelectItem>
+                        <SelectItem value="__inherit__">{t(scope === "company" ? "admin.contentManagement.personaImages.companyPolicy" : "admin.contentManagement.personaImages.parentSettings")}</SelectItem>
                         {BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => (
                           <SelectItem key={tpl.key} value={tpl.key}>
-                            {tpl.labelKo}
+                            {templateLabel(tpl.key)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -718,7 +745,7 @@ export function OrganizationPersonaImageManager() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">미리보기 (남성 / 여성)</label>
+                    <label className="text-xs font-medium text-slate-700">{t("admin.contentManagement.personaImages.previewGender")}</label>
                     <div className="flex items-center gap-3">
                       {(["male", "female"] as const).map((g) => {
                         const resolved = resolvePersonaImages({
@@ -734,16 +761,16 @@ export function OrganizationPersonaImageManager() {
                               {resolved.baseImage ? (
                                 <img
                                   src={toMediaUrl(resolved.baseImage)}
-                                  alt={`${selectedPersona.id}-${g}`}
+                                  alt={t("admin.contentManagement.personaImages.openOriginal", { persona: selectedPersona.id, gender: genderName(g) })}
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                <span className="text-[10px] text-slate-400">없음</span>
+                                <span className="text-[10px] text-slate-400">{t("admin.contentManagement.personaImages.none")}</span>
                               )}
                             </div>
                             <div className="text-[11px] leading-tight">
-                              <div className="font-medium text-slate-700">{g === "male" ? "남성" : "여성"}</div>
-                              <div className="text-slate-500">{resolved.resolvedTemplateKey}</div>
+                              <div className="font-medium text-slate-700">{genderName(g)}</div>
+                              <div className="text-slate-500">{templateLabel(resolved.resolvedTemplateKey)}</div>
                             </div>
                           </div>
                         );
@@ -754,7 +781,7 @@ export function OrganizationPersonaImageManager() {
 
                 <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 space-y-3">
                   <div className="text-xs font-semibold text-slate-700">
-                    {scope === "company" ? "회사 전용 커스텀 이미지 업로드" : "조직 전용 커스텀 이미지 업로드"}
+                    {t(scope === "company" ? "admin.contentManagement.personaImages.companyCustomUpload" : "admin.contentManagement.personaImages.organizationCustomUpload")}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Select value={uploadGender} onValueChange={(v: "male" | "female") => setUploadGender(v)}>
@@ -762,8 +789,8 @@ export function OrganizationPersonaImageManager() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="male">남성</SelectItem>
-                        <SelectItem value="female">여성</SelectItem>
+                        <SelectItem value="male">{genderName("male")}</SelectItem>
+                        <SelectItem value="female">{genderName("female")}</SelectItem>
                       </SelectContent>
                     </Select>
 
@@ -774,7 +801,7 @@ export function OrganizationPersonaImageManager() {
                       <SelectContent>
                         {PERSONA_EMOTION_KO_KEYS.map((emo) => (
                           <SelectItem key={emo} value={emo}>
-                            {emo}
+                            {emotionName(emo)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -782,7 +809,7 @@ export function OrganizationPersonaImageManager() {
 
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
                       <Upload className="h-3.5 w-3.5" />
-                      <span>{isUploading ? "업로드 중..." : "이미지 선택"}</span>
+                      <span>{isUploading ? t("admin.contentManagement.personaImages.uploadingImage") : t("admin.contentManagement.personaImages.chooseImage")}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -797,7 +824,7 @@ export function OrganizationPersonaImageManager() {
               </div>
             ) : (
               <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-300 p-8 text-sm text-slate-400">
-                페르소나를 선택해 세부 이미지를 설정하세요.
+                {t("admin.contentManagement.personaImages.noPersonaSelected")}
               </div>
             )}
           </div>
@@ -813,17 +840,17 @@ export function OrganizationPersonaImageManager() {
         <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {LANGUAGE_LABELS.find((language) => language.code === detailLanguage)?.label ?? "언어"} 이미지 상세
+              {t("admin.contentManagement.personaImages.languageDetails", { language: languageName(detailLanguage), code: detailLanguage ?? "" })}
             </DialogTitle>
             <DialogDescription>
-              전체 페르소나에 현재 적용되는 남성·여성 대표 이미지입니다. 이미지를 선택하면 새 탭에서 원본을 열 수 있습니다.
+              {t("admin.contentManagement.personaImages.languageDetailDescription")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <section className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-800">전체 페르소나 대표 이미지</h3>
-                <span className="text-[11px] text-slate-500">{languagePersonaDetails.length}명</span>
+                <h3 className="text-sm font-semibold text-slate-800">{t("admin.contentManagement.personaImages.allPortraits")}</h3>
+                <span className="text-[11px] text-slate-500">{languagePersonaDetails.length}</span>
               </div>
               {languagePersonaDetails.length > 0 ? (
                 <div className="max-h-[46dvh] space-y-2 overflow-y-auto pr-1">
@@ -831,7 +858,7 @@ export function OrganizationPersonaImageManager() {
                     <article key={persona.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <h4 className="text-xs font-semibold text-slate-800">{persona.mbti} · {persona.id}</h4>
-                        {selectedPersona?.id === persona.id && <Badge variant="secondary" className="text-[10px]">표정 상세 대상</Badge>}
+                        {selectedPersona?.id === persona.id && <Badge variant="secondary" className="text-[10px]">{t("admin.contentManagement.personaImages.portraitDetailsTarget")}</Badge>}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         {genders.map((genderDetail) => (
@@ -841,18 +868,18 @@ export function OrganizationPersonaImageManager() {
                                 href={toMediaUrl(genderDetail.baseImage)}
                                 target="_blank"
                                 rel="noreferrer"
-                                aria-label={`${persona.mbti} ${genderDetail.label} 대표 이미지 원본 열기`}
+                                aria-label={t("admin.contentManagement.personaImages.openOriginal", { persona: persona.mbti, gender: genderDetail.label })}
                                 className="h-16 w-16 shrink-0 overflow-hidden rounded border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                               >
                                 <img
                                   src={toMediaUrl(genderDetail.baseImage)}
-                                  alt={`${persona.mbti} ${genderDetail.label} 대표 이미지`}
+                                  alt={t("admin.contentManagement.personaImages.openOriginal", { persona: persona.mbti, gender: genderDetail.label })}
                                   className="h-full w-full object-cover"
                                 />
                               </a>
                             ) : (
                               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-400">
-                                이미지 없음
+                                {t("admin.contentManagement.personaImages.imageUnavailable")}
                               </div>
                             )}
                             <div className="min-w-0">
@@ -867,7 +894,7 @@ export function OrganizationPersonaImageManager() {
                 </div>
               ) : (
                 <p className="rounded-md border border-dashed border-slate-300 px-3 py-8 text-center text-xs text-slate-500">
-                  표시할 페르소나가 없습니다.
+                  {t("admin.contentManagement.personaImages.noPersonasToShow")}
                 </p>
               )}
             </section>
@@ -875,7 +902,7 @@ export function OrganizationPersonaImageManager() {
             {selectedPersona && (
               <section className="space-y-2 border-t border-slate-200 pt-3">
                 <h3 className="text-sm font-semibold text-slate-800">
-                  {selectedPersona.mbti} 표정 이미지 상세
+                  {t("admin.contentManagement.personaImages.emotionDetails", { persona: selectedPersona.mbti })}
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {(languagePersonaDetails.find(({ persona }) => persona.id === selectedPersona.id)?.genders ?? []).map((genderDetail) => {
@@ -894,23 +921,23 @@ export function OrganizationPersonaImageManager() {
                                 href={toMediaUrl(image.src)}
                                 target="_blank"
                                 rel="noreferrer"
-                                aria-label={`${genderDetail.label} ${image.label} 원본 이미지 열기`}
+                                aria-label={t("admin.contentManagement.personaImages.openOriginal", { persona: emotionName(image.label), gender: genderDetail.label })}
                                 className="group overflow-hidden rounded-md border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                               >
                                 <div className="aspect-square overflow-hidden bg-slate-100">
                                   <img
                                     src={toMediaUrl(image.src)}
-                                    alt={`${genderDetail.label} ${image.label}`}
+                                    alt={t("admin.contentManagement.personaImages.openOriginal", { persona: emotionName(image.label), gender: genderDetail.label })}
                                     className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                                   />
                                 </div>
-                                <span className="block truncate px-1.5 py-1 text-[10px] text-slate-600">{image.label}</span>
+                                <span className="block truncate px-1.5 py-1 text-[10px] text-slate-600">{emotionName(image.label)}</span>
                               </a>
                             ))}
                           </div>
                         ) : (
                           <p className="rounded-md border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500">
-                            등록된 표정 이미지가 없습니다.
+                            {t("admin.contentManagement.personaImages.noExpressionImages")}
                           </p>
                         )}
                       </section>

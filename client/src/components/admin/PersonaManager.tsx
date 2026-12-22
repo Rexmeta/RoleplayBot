@@ -53,15 +53,6 @@ const VIDEO_CLIP_SLOTS: ReadonlyArray<{
 
 const VIDEO_CLIP_SLOT_KEYS: readonly string[] = VIDEO_CLIP_SLOTS.map(s => s.slot);
 
-const BEHAVIOR_LABELS: Record<VideoClipBehavior, string> = {
-  listening: '듣는 중',
-  speaking: '말하는 중',
-};
-const EMOTION_LABELS: Record<VideoClipEmotion, string> = {
-  positive: '긍정',
-  neutral: '중립',
-  negative: '부정',
-};
 
 /** Keep only the six known slots, dropping anything left over from older records. */
 function pickClipSlots(value: unknown): Partial<Record<string, string>> {
@@ -79,8 +70,8 @@ function pickClipSlots(value: unknown): Partial<Record<string, string>> {
  * Returns a user-friendly error description for avatar clip generation failures.
  * Content-policy blocks get a distinct, actionable message; other errors pass through as-is.
  */
-function getAvatarClipErrorMessage(raw: string | undefined): string {
-  if (!raw) return '클립 생성 실패';
+function getAvatarClipErrorMessage(raw: string | undefined, t: (key: string) => string): string {
+  if (!raw) return t('admin.contentManagement.persona.videoClips.generationFailed');
   const lower = raw.toLowerCase();
   if (
     lower.includes('콘텐츠 정책') ||
@@ -88,9 +79,9 @@ function getAvatarClipErrorMessage(raw: string | undefined): string {
     lower.includes('content filter') ||
     lower.includes('필터링되었을 수 있습니다')
   ) {
-    return '비디오 프롬프트가 콘텐츠 정책에 의해 차단되었습니다 — 페르소나 설명을 조정한 후 다시 시도해 주세요.';
+    return t('admin.contentManagement.persona.videoClips.policyBlocked');
   }
-  return raw;
+  return t('admin.contentManagement.persona.videoClips.requestFailed');
 }
 
 /**
@@ -806,7 +797,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     } catch (error: any) {
       toast({
         title: t('admin.personaManager.toast.createError'),
-        description: error.message || t('admin.personaManager.toast.baseImageError'),
+        description: t('admin.personaManager.toast.baseImageError'),
         variant: "destructive"
       });
     } finally {
@@ -908,7 +899,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     } catch (error: any) {
       toast({
         title: t('admin.personaManager.toast.createError'),
-        description: error.message || t('admin.personaManager.toast.expressionError'),
+        description: t('admin.personaManager.toast.expressionError'),
         variant: "destructive"
       });
     } finally {
@@ -985,7 +976,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     } catch (error: any) {
       toast({
         title: t('admin.personaManager.toast.createError'),
-        description: error.message || t('admin.personaManager.toast.singleExpressionError', { emotion }),
+        description: t('admin.personaManager.toast.singleExpressionError', { emotion }),
         variant: "destructive"
       });
     } finally {
@@ -1004,7 +995,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
       if (Date.now() > deadline) {
         localStorage.removeItem(videoJobKey(personaId, gender, slot));
         setGeneratingVideoClip(prev => { const s = new Set(prev); s.delete(`${gender}:${slot}`); return s; });
-        toast({ title: '시간 초과', description: '클립 생성 시간이 초과되었습니다. 나중에 다시 시도해주세요.', variant: 'destructive' });
+          toast({ title: t('admin.contentManagement.persona.videoClips.jobTimedOut'), description: t('admin.contentManagement.common.requestFailed'), variant: 'destructive' });
         return;
       }
 
@@ -1044,11 +1035,11 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             };
           });
           setGeneratingVideoClip(prev => { const s = new Set(prev); s.delete(`${gender}:${slot}`); return s; });
-          toast({ title: '클립 생성 완료', description: `${doneGender} / ${doneSlot} 클립이 자동으로 저장됐습니다.` });
+          toast({ title: t('admin.contentManagement.persona.videoClips.generated'), description: t('admin.contentManagement.persona.videoClips.generatedDescription', { gender: doneGender, slot: doneSlot }) });
         } else if (data.status === 'error') {
           localStorage.removeItem(videoJobKey(personaId, gender, slot));
           setGeneratingVideoClip(prev => { const s = new Set(prev); s.delete(`${gender}:${slot}`); return s; });
-          toast({ title: '생성 오류', description: getAvatarClipErrorMessage(data.error), variant: 'destructive' });
+          toast({ title: t('admin.contentManagement.persona.videoClips.generationFailed'), description: getAvatarClipErrorMessage(data.error, t), variant: 'destructive' });
         } else if (data.status === undefined && !data.jobId) {
           // Job expired from server store (> 30 min) — clear gracefully
           localStorage.removeItem(videoJobKey(personaId, gender, slot));
@@ -1067,7 +1058,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         if (is404) {
           localStorage.removeItem(videoJobKey(personaId, gender, slot));
           setGeneratingVideoClip(prev => { const s = new Set(prev); s.delete(`${gender}:${slot}`); return s; });
-          toast({ title: '작업 만료', description: '생성 작업 기록을 찾을 수 없습니다. 다시 시도해주세요.', variant: 'destructive' });
+          toast({ title: t('admin.contentManagement.persona.videoClips.jobExpired'), description: t('admin.contentManagement.common.requestFailed'), variant: 'destructive' });
           return;
         }
         // Network glitch — keep polling unless we've timed out
@@ -1087,7 +1078,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     useSeedImage?: boolean,
   ) => {
     if (!formData.id || !editingPersona) {
-      toast({ title: '오류', description: '페르소나를 먼저 저장해주세요.', variant: 'destructive' });
+      toast({ title: t('admin.contentManagement.persona.videoClips.generationFailed'), description: t('admin.contentManagement.persona.videoClips.savePersonaFirst'), variant: 'destructive' });
       return;
     }
     const personaId = formData.id;
@@ -1120,14 +1111,14 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
       const deadline = Date.now() + POLL_TIMEOUT_MS;
       localStorage.setItem(videoJobKey(personaId, gender, slot), JSON.stringify({ jobId, deadline }));
 
-      toast({ title: '생성 시작', description: `${gender} / ${slot} 클립 생성 중… 완료되면 자동으로 반영됩니다.` });
+      toast({ title: t('admin.contentManagement.persona.videoClips.generationStarted'), description: t('admin.contentManagement.persona.videoClips.generationStartedDescription', { gender, slot }) });
 
       // Step 3: start polling
       pollVideoJob(personaId, gender, slot, jobId, deadline);
     } catch (error: any) {
       localStorage.removeItem(videoJobKey(personaId, gender, slot));
       setGeneratingVideoClip(prev => { const s = new Set(prev); s.delete(clipKey); return s; });
-      toast({ title: '생성 오류', description: getAvatarClipErrorMessage(error.message), variant: 'destructive' });
+      toast({ title: t('admin.contentManagement.persona.videoClips.generationFailed'), description: getAvatarClipErrorMessage(error.message, t), variant: 'destructive' });
     }
   };
 
@@ -1146,7 +1137,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
       document.body.removeChild(a);
       URL.revokeObjectURL(objectUrl);
     } catch {
-      toast({ title: '다운로드 오류', description: '파일을 다운로드할 수 없습니다.', variant: 'destructive' });
+      toast({ title: t('admin.contentManagement.persona.videoClips.downloadFailed'), description: t('admin.contentManagement.common.requestFailed'), variant: 'destructive' });
     }
   };
 
@@ -1158,7 +1149,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     file: File,
   ) => {
     if (!formData.id || !editingPersona) {
-      toast({ title: '오류', description: '페르소나를 먼저 저장해주세요.', variant: 'destructive' });
+      toast({ title: t('admin.contentManagement.persona.videoClips.uploadFailed'), description: t('admin.contentManagement.persona.videoClips.savePersonaFirst'), variant: 'destructive' });
       return;
     }
     const personaId = formData.id;
@@ -1178,7 +1169,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
       });
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error((err as any).message || '업로드 실패');
+        throw new Error('UPLOAD_FAILED');
       }
       const { storageKey } = await response.json();
       // Update form state with the new storage key (stable path, not signed URL)
@@ -1196,9 +1187,9 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
           },
         };
       });
-      toast({ title: '업로드 완료', description: `${gender} / ${slot} 클립이 업로드되었습니다.` });
+      toast({ title: t('admin.contentManagement.persona.videoClips.uploaded'), description: t('admin.contentManagement.persona.videoClips.uploadedDescription', { gender, slot }) });
     } catch (error: any) {
-      toast({ title: '업로드 오류', description: error.message || '알 수 없는 오류', variant: 'destructive' });
+      toast({ title: t('admin.contentManagement.persona.videoClips.uploadFailed'), description: t('admin.contentManagement.common.requestFailed'), variant: 'destructive' });
     } finally {
       setUploadingVideoClip(prev => { const s = new Set(prev); s.delete(clipKey); return s; });
     }
@@ -1345,7 +1336,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
     });
     if (resumingKeys.length > 0) {
       setGeneratingVideoClip(prev => new Set(Array.from(prev).concat(resumingKeys)));
-      toast({ title: '생성 재개', description: `진행 중인 클립 작업을 재개합니다: ${resumingKeys.join(', ')}` });
+      toast({ title: t('admin.contentManagement.persona.videoClips.resumeTitle'), description: t('admin.contentManagement.persona.videoClips.resumeDescription', { jobs: resumingKeys.join(', ') }) });
     }
   };
 
@@ -1386,7 +1377,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             data-testid="button-bulk-persona-images"
           >
             <Images className="h-4 w-4 mr-1.5" />
-            페르소나 템플릿 일괄 생성
+            {t('admin.contentManagement.persona.videoClips.bulkTemplates')}
           </Button>
           <Dialog open={isCreateOpen || !!editingPersona} onOpenChange={(open) => {
             if (!open) closeEditor();
@@ -1411,9 +1402,9 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               onSubmit={handleSubmit}
             >
               <PersonaEditorRegion section="basic">
-                <EditorGroup title={t('admin.personaManager.section.basicInfo')} description="ID는 영문 소문자만, 유형은 영문 대문자만 입력할 수 있습니다.">
+                <EditorGroup title={t('admin.contentManagement.persona.identificationTitle')} description={t('admin.contentManagement.persona.basicDescription')}>
                   <FieldGrid>
-                    <Field label={t('admin.personaManager.form.personaId')} htmlFor="id" required hint={editingPersona ? '저장된 페르소나의 ID입니다. 시나리오가 이 ID를 참조합니다.' : undefined}>
+                    <Field label={t('admin.personaManager.form.personaId')} htmlFor="id" required hint={editingPersona ? t('admin.contentManagement.persona.savedIdHint') : undefined}>
                       <Input
                         id="id"
                         value={formData.id}
@@ -1444,8 +1435,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               </PersonaEditorRegion>
 
               <PersonaEditorRegion section="personality">
-                <EditorGroup title={t('admin.personaManager.section.personalityTraits')} description="여러 항목은 쉼표로 구분해 입력하세요.">
-                  <Field label={t('admin.personaManager.form.personalityTraits')} htmlFor="personality_traits" hint="쉼표로 구분">
+                <EditorGroup title={t('admin.personaManager.section.personalityTraits')} description={t('admin.contentManagement.persona.commaDescription')}>
+                  <Field label={t('admin.personaManager.form.personalityTraits')} htmlFor="personality_traits" hint={t('admin.contentManagement.persona.commaHint')}>
                     <AutoResizeTextarea
                       id="personality_traits"
                       value={rawInputs.personality_traits}
@@ -1478,7 +1469,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                       data-testid="input-motivation"
                     />
                   </Field>
-                  <Field label={t('admin.personaManager.form.fears')} htmlFor="fears" hint="쉼표로 구분">
+                  <Field label={t('admin.personaManager.form.fears')} htmlFor="fears" hint={t('admin.contentManagement.persona.commaHint')}>
                     <Input
                       id="fears"
                       value={rawInputs.fears}
@@ -1495,7 +1486,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               </PersonaEditorRegion>
 
               <PersonaEditorRegion section="background">
-                <EditorGroup title={t('admin.personaManager.section.backgroundInfo')} description="가치관과 취미는 쉼표로 구분해 입력하세요.">
+                <EditorGroup title={t('admin.personaManager.section.backgroundInfo')} description={t('admin.contentManagement.persona.backgroundDescription')}>
                   <Field label={t('admin.personaManager.form.personalValues')} htmlFor="personal_values">
                     <Input
                       id="personal_values"
@@ -1523,7 +1514,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                     />
                   </Field>
                 </EditorGroup>
-                <EditorGroup title="사회적 성향" description="사람들과 어울리는 방식과 그때의 행동입니다.">
+                <EditorGroup title={t('admin.contentManagement.persona.socialTitle')} description={t('admin.contentManagement.persona.socialDescription')}>
                   <FieldGrid>
                     <Field label={t('admin.personaManager.form.socialPreference')} htmlFor="social_preference">
                       <Input
@@ -1567,7 +1558,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                       data-testid="input-opening-style"
                     />
                   </Field>
-                  <Field label={t('admin.personaManager.form.keyPhrases')} htmlFor="key_phrases" hint="쉼표로 구분">
+                  <Field label={t('admin.personaManager.form.keyPhrases')} htmlFor="key_phrases" hint={t('admin.contentManagement.persona.commaHint')}>
                     <AutoResizeTextarea
                       id="key_phrases"
                       value={rawInputs.key_phrases}
@@ -1581,7 +1572,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                       data-testid="textarea-key-phrases"
                     />
                   </Field>
-                  <Field label={t('admin.personaManager.form.winConditions')} htmlFor="win_conditions" hint="쉼표로 구분">
+                  <Field label={t('admin.personaManager.form.winConditions')} htmlFor="win_conditions" hint={t('admin.contentManagement.persona.commaHint')}>
                     <AutoResizeTextarea
                       id="win_conditions"
                       value={rawInputs.win_conditions}
@@ -1599,7 +1590,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               </PersonaEditorRegion>
 
               <PersonaEditorRegion section="voice">
-                <EditorGroup title="음성" description="음성 대화에서 사용할 톤과 말하는 속도입니다.">
+                <EditorGroup title={t('admin.contentManagement.persona.voiceTitle')} description={t('admin.contentManagement.persona.voiceDescription')}>
                   <FieldGrid>
                     <Field label={t('admin.personaManager.form.voiceTone')} htmlFor="voice_tone">
                       <Input
@@ -1621,7 +1612,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                     </Field>
                   </FieldGrid>
                 </EditorGroup>
-                <EditorGroup title={t('admin.personaManager.gender')} description="성별을 바꾸면 해당 성별의 표정 이미지 세트가 사용됩니다.">
+                <EditorGroup title={t('admin.personaManager.gender')} description={t('admin.contentManagement.persona.genderDescription')}>
                   <Field label={t('admin.personaManager.gender')} htmlFor="gender" className="se-narrow">
                     <Select value={formData.gender} onValueChange={(value: 'male' | 'female') => {
                       setFormData(prev => {
@@ -1651,7 +1642,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                     ? getDeterministicDiversityPreset(formData.id || formData.mbti || 'persona', formData.gender)
                     : null;
                   const templateTabs: Array<{ key: 'default' | 'ko' | 'en' | 'ja' | 'zh'; label: string }> = [
-                    { key: 'default', label: '기본 (한국어)' },
+                    { key: 'default', label: t('admin.contentManagement.persona.defaultTemplateLabel') },
                     ...BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => ({
                       key: tpl.key,
                       label: tpl.labelKo,
@@ -1661,8 +1652,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                   return (
                     <>
                       <EditorGroup
-                        title="언어·지역 페르소나 템플릿"
-                        description="언어·지역별로 페르소나 기본 이미지와 10종 감정 표정을 따로 관리합니다. 별도 템플릿 이미지가 없으면 기본(한국어) 이미지로 자동 폴백됩니다."
+                        title={t('admin.contentManagement.persona.templateTitle')}
+                        description={t('admin.contentManagement.persona.templateDescription')}
                       >
                         <div className="flex flex-wrap gap-2" data-testid="persona-image-template-tabs">
                           {templateTabs.map((tab) => {
@@ -1705,10 +1696,10 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                             <p className="font-medium text-slate-800">{activeMeta.descriptionKo}</p>
                             {autoDiversityPreset && (
                               <p>
-                                자동 다양성 프리셋: <span className="font-semibold text-slate-800">{autoDiversityPreset.labelKo}</span> ({autoDiversityPreset.labelEn})
+                                {t('admin.contentManagement.persona.autoDiversityPresetLabel')} <span className="font-semibold text-slate-800">{autoDiversityPreset.labelKo}</span> ({autoDiversityPreset.labelEn})
                               </p>
                             )}
-                            <Field label="외모·지역 프롬프트 힌트 (선택)" htmlFor="images_appearance_hint">
+                            <Field label={t('admin.contentManagement.persona.appearanceHint')} htmlFor="images_appearance_hint">
                               <Input
                                 id="images_appearance_hint"
                                 value={activeBucket.appearanceHint || ''}
@@ -1783,7 +1774,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           <>
                             {t('admin.personaManager.image.currentSelection')}:{' '}
                             <span className="font-semibold">
-                              {activeImageTemplate === 'default' ? '기본 (한국어)' : activeMeta?.labelKo || activeImageTemplate}
+                              {activeImageTemplate === 'default' ? t('admin.contentManagement.persona.defaultTemplateLabel') : activeMeta?.labelKo || activeImageTemplate}
                               {' · '}
                               {formData.gender === 'male' ? t('admin.personaManager.image.maleExpressions') : t('admin.personaManager.image.femaleExpressions')}
                             </span>
@@ -1913,20 +1904,20 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               <PersonaEditorRegion section="video">
                 {!canManageVideoAvatar ? (
                   <div className="se-empty" data-testid="persona-video-unavailable">
-                    <span className="se-empty-title">비디오 클립 관리 권한이 없습니다</span>
-                    <span>관리자 또는 비디오 아바타 권한이 허용된 운영자만 클립을 관리할 수 있습니다.</span>
+                    <span className="se-empty-title">{t('admin.contentManagement.persona.videoPermissionTitle')}</span>
+                    <span>{t('admin.contentManagement.persona.videoPermissionDescription')}</span>
                   </div>
                 ) : (formData.avatarMode ?? (formData.videos?.enabled ? 'video' : 'image')) !== 'video' ? (
                   <div className="se-empty" data-testid="persona-video-inactive">
-                    <span className="se-empty-title">영상 아바타 모드가 아닙니다</span>
-                    <span>아바타 표시 섹션에서 영상 모드를 선택하면 클립을 관리할 수 있습니다.</span>
+                    <span className="se-empty-title">{t('admin.contentManagement.persona.videoModeTitle')}</span>
+                    <span>{t('admin.contentManagement.persona.videoModeDescription')}</span>
                   </div>
                 ) : (
-                <EditorGroup title="비디오 아바타" description="행동은 음성 스트림이, 감정은 LLM이 결정합니다.">
+                <EditorGroup title={t('admin.contentManagement.persona.videoTitle')} description={t('admin.contentManagement.persona.videoDescription')}>
                 {/* Mode is managed above so videos.enabled cannot drift from avatarMode. */}
                 <div className="flex flex-col sm:flex-row gap-4 mb-4">
                   <div className="flex-1">
-                    <Field label="Avatar ID" htmlFor="videoAvatarId" hint="비워두면 페르소나 ID를 사용합니다.">
+                    <Field label={t('admin.contentManagement.persona.avatarId')} htmlFor="videoAvatarId" hint={t('admin.contentManagement.persona.avatarIdHint')}>
                     <Input
                       id="videoAvatarId"
                       value={formData.videos?.avatarId ?? formData.id}
@@ -1936,7 +1927,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           videos: { enabled: prev.videos?.enabled ?? false, avatarId: e.target.value, clips: prev.videos?.clips ?? { male: {}, female: {} }, clipModels: prev.videos?.clipModels },
                         }))
                       }
-                      placeholder="아바타 ID (기본: 페르소나 ID)"
+                      placeholder={t('admin.contentManagement.persona.avatarIdHint')}
                     />
                     </Field>
                   </div>
@@ -1955,7 +1946,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           : 'bg-white text-slate-600 border-slate-300 hover:border-violet-400'
                       }`}
                     >
-                      {g === 'male' ? '남성 (Male)' : '여성 (Female)'}
+                      {g === 'male' ? t('admin.personaManager.male') : t('admin.personaManager.female')}
                     </button>
                   ))}
                 </div>
@@ -1970,25 +1961,25 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                       <div className="flex items-center gap-3 mb-4 p-2 bg-violet-50 border border-violet-200 rounded-lg">
                         <img
                           src={toMediaUrl(neutralUrl)}
-                          alt="시드 이미지"
+                          alt={t('admin.contentManagement.persona.seedImage')}
                           className="w-12 h-12 rounded object-cover border border-violet-300"
                         />
                         <p className="text-xs text-violet-700">
-                          <span className="font-semibold">시드 이미지 사용 중</span> — Veo 생성 시 이 {videoGender === 'male' ? '남성' : '여성'} 중립 이미지를 레퍼런스로 전달합니다.
+                          <span className="font-semibold">{t('admin.contentManagement.persona.seedUsing')}</span> — {t('admin.contentManagement.persona.seedDescription', { gender: t(videoGender === 'male' ? 'admin.personaManager.male' : 'admin.personaManager.female') })}
                         </p>
                       </div>
                     );
                   }
                   return (
                     <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
-                      {videoGender === 'male' ? '남성' : '여성'} 중립 표정 이미지를 먼저 생성하면 해당 인물 모습으로 영상이 만들어집니다.
+                      {t('admin.contentManagement.persona.videoClips.seedRequirement', { gender: t(videoGender === 'male' ? 'admin.personaManager.male' : 'admin.personaManager.female') })}
                     </p>
                   );
                 })()}
 
                 {/* 6개 클립 슬롯: 행동(음성 스트림) × 감정(LLM) */}
                 <p className="text-xs text-slate-500 mb-2">
-                  행동은 음성 스트림이, 감정은 LLM이 결정합니다. 두 축의 조합으로 재생할 클립이 선택됩니다.
+                  {t('admin.contentManagement.persona.videoClips.behaviorEmotionDescription')}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {VIDEO_CLIP_SLOTS.map(({ behavior, emotion, slot }) => {
@@ -2001,12 +1992,20 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                         : clipModel.includes('fast') ? 'Fast'
                         : 'Full'
                       : null;
+                    const behaviorLabel = t(behavior === 'listening'
+                      ? 'admin.contentManagement.persona.videoClips.behaviors.listening'
+                      : 'admin.contentManagement.persona.videoClips.behaviors.speaking');
+                    const emotionLabel = t(emotion === 'positive'
+                      ? 'admin.contentManagement.persona.videoClips.emotions.positive'
+                      : emotion === 'neutral'
+                        ? 'admin.contentManagement.persona.videoClips.emotions.neutral'
+                        : 'admin.contentManagement.persona.videoClips.emotions.negative');
                     return (
                       <div key={slot} className="border border-slate-200 rounded-lg p-3 bg-slate-50 flex flex-col gap-2">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-semibold text-slate-700">
-                              {BEHAVIOR_LABELS[behavior]} · {EMOTION_LABELS[emotion]}
+                              {behaviorLabel} · {emotionLabel}
                             </span>
                             {modelLabel && (
                               <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 border-violet-300 text-violet-700 bg-violet-50 font-mono">
@@ -2015,7 +2014,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                             )}
                           </div>
                           {clipUrl && (
-                            <a href={toMediaUrl(clipUrl)} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline truncate max-w-[80px]">보기</a>
+                            <a href={toMediaUrl(clipUrl)} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline truncate max-w-[80px]">{t('admin.contentManagement.persona.preview')}</a>
                           )}
                         </div>
                         {clipUrl && (
@@ -2041,9 +2040,9 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                                 `${editingPersona?.name ?? 'clip'}-${videoGender}-${slot}.mp4`
                               )}
                               className="h-7 text-xs flex-1 border-slate-300"
-                              title="이 클립을 로컬에 저장합니다"
+                              title={t('admin.contentManagement.persona.preview')}
                             >
-                              <Download className="w-3 h-3 mr-1" />다운로드
+                              <Download className="w-3 h-3 mr-1" />{t("admin.contentManagement.persona.download")}
                             </Button>
                           )}
                           <Button
@@ -2053,12 +2052,12 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                             disabled={uploadingVideoClip.has(clipKey) || !editingPersona}
                             onClick={() => document.getElementById(`upload-clip-${clipKey}`)?.click()}
                             className="h-7 text-xs flex-1 border-slate-300"
-                            title="로컬 영상 파일을 이 슬롯에 업로드합니다"
+                            title={t('admin.contentManagement.persona.upload')}
                           >
                             {uploadingVideoClip.has(clipKey) ? (
-                              <><RefreshCw className="w-3 h-3 mr-1 animate-spin" />업로드 중…</>
+                              <><RefreshCw className="w-3 h-3 mr-1 animate-spin" />{t('admin.contentManagement.persona.uploading')}</>
                             ) : (
-                              <><Upload className="w-3 h-3 mr-1" />업로드</>
+                              <><Upload className="w-3 h-3 mr-1" />{t('admin.contentManagement.persona.upload')}</>
                             )}
                           </Button>
                           <input
@@ -2090,13 +2089,13 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                               };
                             })
                           }
-                          placeholder="URL 직접 입력"
+                          placeholder={t("admin.contentManagement.persona.urlPlaceholder")}
                           className="text-xs border-slate-300 bg-white h-7"
                         />
                         <textarea
                           value={clipExtraPrompts[clipKey] ?? ''}
                           onChange={(e) => setClipExtraPrompts(prev => ({ ...prev, [clipKey]: e.target.value }))}
-                          placeholder="추가 프롬프트 (선택)"
+                          placeholder={t('admin.contentManagement.persona.extraPrompt')}
                           rows={2}
                           className="w-full text-xs rounded-md border border-slate-300 bg-white px-2 py-1 resize-none focus:outline-none focus:ring-1 focus:ring-slate-400 placeholder:text-slate-400"
                         />
@@ -2121,7 +2120,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                             }}
                             className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
                           />
-                          <span className="text-xs text-slate-600">시드 이미지 사용</span>
+                          <span className="text-xs text-slate-600">{t('admin.contentManagement.persona.useSeed')}</span>
                         </label>
                         <Button
                           type="button"
@@ -2132,9 +2131,9 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           className="h-7 text-xs"
                         >
                           {isGenerating ? (
-                            <><RefreshCw className="w-3 h-3 mr-1 animate-spin" />생성 중…</>
+                            <><RefreshCw className="w-3 h-3 mr-1 animate-spin" />{t('admin.contentManagement.persona.generating')}</>
                           ) : (
-                            <><Wand2 className="w-3 h-3 mr-1" />Veo 생성</>
+                            <><Wand2 className="w-3 h-3 mr-1" />{t('admin.contentManagement.persona.generateVeo')}</>
                           )}
                         </Button>
                       </div>
@@ -2143,43 +2142,43 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                 </div>
 
                 {!editingPersona && (
-                  <p className="text-sm text-slate-500 mt-3">페르소나를 먼저 저장한 후 클립을 생성할 수 있습니다.</p>
+                  <p className="text-sm text-slate-500 mt-3">{t('admin.contentManagement.persona.saveFirstForClips')}</p>
                 )}
                 </EditorGroup>
                 )}
               </PersonaEditorRegion>
 
               <PersonaEditorRegion section="publish">
-                <EditorGroup title="자유 대화" description="학습자가 시나리오 없이 이 페르소나와 대화할 수 있게 합니다.">
+                <EditorGroup title={t('admin.contentManagement.persona.freeChatTitle')} description={t('admin.contentManagement.persona.freeChatDescription')}>
                   <ToggleRow
                     id="freeChatAvailable"
-                    label="자유 대화 활성화"
-                    description={formData.freeChatAvailable ? '자유 대화 목록에 노출됩니다.' : '자유 대화 목록에 노출되지 않습니다.'}
+                    label={t('admin.contentManagement.persona.freeChatEnabled')}
+                    description={t(formData.freeChatAvailable ? 'admin.contentManagement.persona.freeChatVisibilityEnabled' : 'admin.contentManagement.persona.freeChatVisibilityDisabled')}
                     checked={formData.freeChatAvailable ?? false}
                     onCheckedChange={(checked) => setFormData(prev => ({ ...prev, freeChatAvailable: checked }))}
                   />
                   {formData.freeChatAvailable && (
-                    <Field label="자유 대화 설명" htmlFor="freeChatDescription">
+                    <Field label={t('admin.contentManagement.persona.freeChatLabel')} htmlFor="freeChatDescription">
                       <AutoResizeTextarea
                         id="freeChatDescription"
                         value={formData.freeChatDescription || ''}
                         onChange={(e) => setFormData(prev => ({ ...prev, freeChatDescription: e.target.value }))}
-                        placeholder="이 페르소나와의 자유 대화에 대한 설명을 입력하세요."
+                        placeholder={t('admin.contentManagement.persona.freeChatPlaceholder')}
                       />
                     </Field>
                   )}
                 </EditorGroup>
-                <EditorGroup title="스토어" description="콘텐츠 스토어에 페르소나를 등록합니다.">
+                <EditorGroup title={t('admin.contentManagement.persona.storeTitle')} description={t('admin.contentManagement.persona.storeDescription')}>
                   <ToggleRow
                     id="personaStoreListed"
-                    label="스토어에 등록"
-                    description={formData.storeListed ? '콘텐츠 스토어에 등록됩니다.' : '콘텐츠 스토어에 등록되지 않습니다.'}
+                    label={t('admin.contentManagement.persona.storeListed')}
+                    description={t(formData.storeListed ? 'admin.contentManagement.persona.storeVisibilityEnabled' : 'admin.contentManagement.persona.storeVisibilityDisabled')}
                     checked={formData.storeListed ?? false}
                     onCheckedChange={(checked) => setFormData(prev => ({ ...prev, storeListed: checked }))}
                   />
                   {formData.storeListed && (
                     <FieldGrid>
-                      <Field label="가격 (USD)" htmlFor="personaStorePrice" hint="0이면 무료입니다.">
+                      <Field label={t('admin.contentManagement.persona.priceUsd')} htmlFor="personaStorePrice" hint={t('admin.contentManagement.persona.freePriceHint')}>
                         <Input
                           id="personaStorePrice"
                           type="number"
@@ -2190,7 +2189,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           onChange={e => setFormData(prev => ({ ...prev, storePriceUsd: e.target.value ? parseFloat(e.target.value) : null }))}
                         />
                       </Field>
-                      <Field label="Pack ID" htmlFor="personaStorePackId" optional>
+                  <Field label={t('admin.contentManagement.persona.storePackId')} htmlFor="personaStorePackId" optional>
                         <Input
                           id="personaStorePackId"
                           placeholder="Store pack ID"
@@ -2212,7 +2211,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         testId="persona-filter-bar"
         search={personaSearch}
         onSearchChange={setPersonaSearch}
-        searchPlaceholder="페르소나 ID, 이름, MBTI, 성격 특성, 소통 스타일 검색..."
+        searchPlaceholder={t('admin.contentManagement.persona.listSearch')}
         totalCount={personas.length}
         filteredCount={filteredPersonas.length}
         filters={[
@@ -2223,48 +2222,48 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             onChange: setMbtiFilter,
             widthClassName: 'w-[130px]',
             options: [
-              { value: 'all', label: '전체 MBTI' },
+              { value: 'all', label: t('admin.contentManagement.persona.videoClips.allMbti') },
               ...mbtiOptions.map((m) => ({ value: m, label: m })),
             ],
           },
           {
             id: 'avatar',
-            label: '아바타 모드',
+            label: t('admin.contentManagement.persona.videoClips.avatarMode'),
             value: avatarModeFilter,
             onChange: setAvatarModeFilter,
             widthClassName: 'w-[145px]',
             options: [
-              { value: 'all', label: '전체 아바타' },
-              { value: 'image', label: '이미지' },
-              { value: 'video', label: '비디오 클립' },
-              { value: 'live', label: '라이브 아바타' },
+              { value: 'all', label: t('admin.contentManagement.persona.videoClips.allAvatarModes') },
+              { value: 'image', label: t('admin.contentManagement.persona.videoClips.image') },
+              { value: 'video', label: t('admin.contentManagement.persona.videoClips.videoClip') },
+              { value: 'live', label: t('admin.contentManagement.persona.videoClips.liveAvatar') },
             ],
           },
           {
             id: 'image-template',
-            label: '카드 이미지 언어',
+            label: t('admin.contentManagement.persona.videoClips.cardImageLanguage'),
             value: previewImageTemplate,
             defaultValue: 'default',
             onChange: setPreviewImageTemplate,
             widthClassName: 'w-[165px]',
             options: [
-              { value: 'default', label: '기본 (한국어) 이미지' },
-              ...BUILTIN_PERSONA_IMAGE_TEMPLATES.filter((tpl) => tpl.key !== 'ko').map((tpl) => ({ value: tpl.key, label: `${tpl.labelKo} 이미지` })),
+              { value: 'default', label: t('admin.contentManagement.persona.videoClips.defaultKoreanImage') },
+              ...BUILTIN_PERSONA_IMAGE_TEMPLATES.filter((tpl) => tpl.key !== 'ko').map((tpl) => ({ value: tpl.key, label: t('admin.contentManagement.persona.videoClips.languageImage', { language: tpl.labelEn }) })),
             ],
           },
           {
             id: 'usage',
-            label: '활용 상태',
+            label: t('admin.contentManagement.persona.videoClips.usageStatus'),
             value: personaUsageFilter,
             onChange: setPersonaUsageFilter,
             widthClassName: 'w-[145px]',
             options: [
-              { value: 'all', label: '전체 상태' },
-              { value: 'used', label: '시나리오 사용중' },
-              { value: 'unused', label: '미사용' },
-              { value: 'freeChat', label: '자유대화 허용' },
-              { value: 'store', label: '스토어 등록' },
-              { value: 'agent', label: '에이전트 작성' },
+              { value: 'all', label: t('admin.contentManagement.persona.videoClips.allStatus') },
+              { value: 'used', label: t('admin.contentManagement.persona.videoClips.usedInScenarios') },
+              { value: 'unused', label: t('admin.contentManagement.persona.videoClips.unused') },
+              { value: 'freeChat', label: t('admin.contentManagement.persona.videoClips.freeChatAllowed') },
+              { value: 'store', label: t('admin.contentManagement.persona.videoClips.storeListed') },
+              { value: 'agent', label: t('admin.contentManagement.persona.agentAuthored') },
             ],
           },
         ]}
@@ -2333,7 +2332,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                       <span className="text-slate-700">{persona.id}</span>
                       {persona.authoredByAgent && (
                         <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-300 text-amber-700 bg-amber-50" title={persona.authoredByAgent.agentKeyName}>
-                          에이전트 작성
+                          {t('admin.contentManagement.persona.agentAuthored')}
                         </Badge>
                       )}
                     </CardTitle>
@@ -2356,17 +2355,17 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                               : 'border-slate-300 bg-slate-100 text-slate-600'}
                           >
                             {configured
-                              ? '라이브 아바타 설정됨'
+                              ? t('admin.contentManagement.persona.liveConfigured')
                               : isLiveMode
-                              ? '라이브 아바타 미연결'
-                              : '라이브 아바타 미설정'}
+                              ? t('admin.contentManagement.persona.liveMissing')
+                              : t('admin.contentManagement.persona.liveNotConfigured')}
                           </Badge>
                         );
                       })()}
                       <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-700">
                         {persona.avatarMode === 'live'
-                          ? `현재 대화 표시: ${persona.videos?.enabled ? '비디오' : '이미지'}`
-                          : (persona.avatarMode ?? (persona.videos?.enabled ? 'video' : 'image')) === 'video' ? '비디오 표시' : '이미지 표시'}
+                          ? t('admin.contentManagement.persona.currentDisplay', { mode: persona.videos?.enabled ? t('admin.contentManagement.persona.avatarModeVideo') : t('admin.contentManagement.persona.avatarModeImage') })
+                          : (persona.avatarMode ?? (persona.videos?.enabled ? 'video' : 'image')) === 'video' ? t('admin.contentManagement.persona.videoDisplay') : t('admin.contentManagement.persona.imageDisplay')}
                       </Badge>
                       {(() => {
                         const videoBadge = getVideoModelBadge(persona);
@@ -2389,7 +2388,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           : 'bg-amber-100 text-amber-800 border-amber-300';
                         return (
                           <Badge variant="outline" className={colorClass}>
-                            🎞 {count}/{total} 클립
+                            🎞 {t('admin.contentManagement.persona.clipCount', { count, total })}
                           </Badge>
                         );
                       })()}
@@ -2410,15 +2409,15 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                             if (!entry) {
                               icon = '–';
                               colorClass = 'text-slate-400 bg-slate-50 border-slate-200';
-                              tooltip = `${lang.name}: 번역 없음`;
+                              tooltip = t('admin.contentManagement.persona.translationNoTranslation', { language: lang.name });
                             } else if (entry.isMachineTranslated && !entry.isReviewed) {
                               icon = '⚠';
                               colorClass = 'text-amber-600 bg-amber-50 border-amber-200';
-                              tooltip = `${lang.name}: AI 번역 (검토 대기)`;
+                              tooltip = t('admin.contentManagement.persona.translationMachinePending', { language: lang.name });
                             } else {
                               icon = '✓';
                               colorClass = 'text-green-600 bg-green-50 border-green-200';
-                              tooltip = `${lang.name}: 번역 완료${entry.isReviewed ? ' (검토됨)' : ''}`;
+                              tooltip = t(entry.isReviewed ? 'admin.contentManagement.persona.translationReviewed' : 'admin.contentManagement.persona.translationComplete', { language: lang.name });
                             }
                             return (
                               <TooltipProvider key={lang.code}>
@@ -2551,7 +2550,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
 
       {personas?.length > 0 && filteredPersonas.length === 0 && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">검색 또는 필터 조건에 일치하는 페르소나가 없습니다.</p>
+          <p className="text-sm font-medium text-slate-700">{t('admin.contentManagement.persona.noFilterMatches')}</p>
           <Button
             type="button"
             variant="outline"
@@ -2564,7 +2563,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
               setPersonaUsageFilter('all');
             }}
           >
-            필터 초기화
+            {t('admin.contentManagement.persona.resetFilters')}
           </Button>
         </div>
       )}

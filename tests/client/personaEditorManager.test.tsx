@@ -254,7 +254,7 @@ it('keeps real video clip controls available to permitted users in video mode', 
   expect(screen.queryByTestId('persona-video-inactive')).toBeNull();
   expect(screen.queryByTestId('persona-video-unavailable')).toBeNull();
   expect(screen.getByLabelText('Avatar ID')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '여성 (Female)' }));
+  fireEvent.click(screen.getByRole('button', { name: '여성' }));
   expect(screen.getAllByText('Veo 생성').length).toBe(6);
   expect(api).not.toHaveBeenCalled();
 });

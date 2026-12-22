@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import i18n from "@/lib/i18n";
 import { apiRequest } from "@/lib/queryClient";
 import {
   AvatarTestPreflight,
@@ -12,16 +13,16 @@ import { useAvatarTestRoom } from "./useAvatarTestRoom";
 const endpoint = "/api/live-avatar/test";
 function friendlyError(cause: unknown): string {
   const code = (cause instanceof Error ? cause.message : "").toUpperCase();
-  if (code.includes("SCOPE") || code.includes("FORBIDDEN") || code.includes("403")) return "관리자 테스트 권한을 확인할 수 없습니다. 필요한 권한 범위를 확인하세요.";
-  if (code.includes("AI_NOT_READY") || code.includes("AI_UNAVAILABLE")) return "AI 응답 제공자가 준비되지 않았습니다. 사전 점검을 다시 확인하세요.";
-  if (code.includes("WORKER") || code.includes("RENDERER")) return "아바타 워커가 준비되지 않았습니다. 새 세션을 만들지 말고 상태를 확인하세요.";
-  if (code.includes("LIMIT") || code.includes("QUOTA") || code.includes("429")) return "관리자 테스트 사용 한도에 도달했습니다. 잔여 시간과 초기화 시각을 확인하세요.";
-  if (code.includes("CREATION_UNCERTAIN")) return "이전 세션 생성 결과를 확인 중입니다. 원격 조정이 끝날 때까지 다시 생성할 수 없습니다.";
-  if (code.includes("SESSION_EXPIRED") || code.includes("410")) return "테스트 세션이 만료되었습니다. 종료 상태를 확인하세요.";
-  if (code.includes("NOT_READY")) return "아바타가 아직 준비되지 않았습니다. renderer 상태가 running이 될 때까지 기다리세요.";
-  if (code.includes("CLEANUP_PENDING")) return "이전 세션 정리가 진행 중입니다. 정리 완료를 확인하세요.";
-  if (code.includes("NETWORK") || code.includes("FAILED TO FETCH")) return "서버에 연결하지 못했습니다. 연결 상태를 확인한 뒤 새로고침하세요.";
-  return "요청을 완료하지 못했습니다. 상태를 확인하고 필요한 경우 세션을 복구하거나 종료하세요.";
+  if (code.includes("SCOPE") || code.includes("FORBIDDEN") || code.includes("403")) return i18n.t("admin.contentManagement.persona.avatarPanels.errScope");
+  if (code.includes("AI_NOT_READY") || code.includes("AI_UNAVAILABLE")) return i18n.t("admin.contentManagement.persona.avatarPanels.errAiNotReady");
+  if (code.includes("WORKER") || code.includes("RENDERER")) return i18n.t("admin.contentManagement.persona.avatarPanels.errWorker");
+  if (code.includes("LIMIT") || code.includes("QUOTA") || code.includes("429")) return i18n.t("admin.contentManagement.persona.avatarPanels.errLimit");
+  if (code.includes("CREATION_UNCERTAIN")) return i18n.t("admin.contentManagement.persona.avatarPanels.errCreationUncertain");
+  if (code.includes("SESSION_EXPIRED") || code.includes("410")) return i18n.t("admin.contentManagement.persona.avatarPanels.errSessionExpired");
+  if (code.includes("NOT_READY")) return i18n.t("admin.contentManagement.persona.avatarPanels.errNotReady");
+  if (code.includes("CLEANUP_PENDING")) return i18n.t("admin.contentManagement.persona.avatarPanels.errCleanupPending");
+  if (code.includes("NETWORK") || code.includes("FAILED TO FETCH")) return i18n.t("admin.contentManagement.persona.avatarPanels.errNetwork");
+  return i18n.t("admin.contentManagement.persona.avatarPanels.errGeneric");
 }
 
 async function get<T>(path: string, base = endpoint): Promise<T> {
@@ -246,11 +247,11 @@ export function useAdminAvatarTest(endpoint = "/api/live-avatar/test") {
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
       }
       if (mountedRef.current && (!ended || !avatarTestTerminal(ended))) {
-        setStopWarning("종료는 요청했지만 정리 완료를 확인하지 못했습니다. 상태를 새로고침하거나 종료를 재시도하세요. 워커의 120초 제한은 브라우저 종료만으로 보장되지 않습니다.");
+        setStopWarning(i18n.t("admin.contentManagement.persona.avatarPanels.stopCleanupUnconfirmed"));
       }
       await loadPreflight();
     } catch (cause) {
-      if (mountedRef.current) setStopWarning(`종료 상태를 확인하지 못했습니다: ${friendlyError(cause)}`);
+      if (mountedRef.current) setStopWarning(i18n.t("admin.contentManagement.persona.avatarPanels.stopCheckFailed", { reason: friendlyError(cause) }));
     } finally {
       stoppingRef.current = false;
       if (mountedRef.current) setStopping(false);

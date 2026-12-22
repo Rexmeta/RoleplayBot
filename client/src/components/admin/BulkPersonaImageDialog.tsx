@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -107,10 +108,10 @@ const BULK_TEMPLATES = BUILTIN_PERSONA_IMAGE_TEMPLATES.filter((t) =>
   (BULK_IMAGE_TEMPLATE_KEYS as readonly string[]).includes(t.key),
 );
 
-const GENDER_OPTION_LABELS: Record<PersonaBulkGenderOption, string> = {
-  both: '남성 + 여성 모두',
-  male: '남성만',
-  female: '여성만',
+const GENDER_OPTION_KEYS: Record<PersonaBulkGenderOption, string> = {
+  both: 'admin.contentManagement.personaImages.bulkDialog.genderBoth',
+  male: 'admin.contentManagement.personaImages.bulkDialog.genderMale',
+  female: 'admin.contentManagement.personaImages.bulkDialog.genderFemale',
 };
 
 function formatUsd(amount: number): string {
@@ -123,54 +124,56 @@ function getTemplateLabel(key: BulkImageTemplateKey): string {
   return BULK_TEMPLATES.find((t) => t.key === key)?.labelKo || key.toUpperCase();
 }
 
-function getItemStatusBadge(status: BulkJobItem['status']) {
+function ItemStatusBadge({ status }: { status: BulkJobItem['status'] }) {
+  const { t } = useTranslation();
   switch (status) {
     case 'succeeded':
       return (
         <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-700 gap-1">
           <CheckCircle2 className="h-3 w-3" />
-          완료
+          {t('admin.contentManagement.personaImages.bulkDialog.statusSucceeded')}
         </Badge>
       );
     case 'running':
       return (
         <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-700 gap-1">
           <Loader2 className="h-3 w-3 animate-spin" />
-          생성 중
+          {t('admin.contentManagement.personaImages.bulkDialog.statusRunning')}
         </Badge>
       );
     case 'partial':
       return (
         <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 gap-1">
           <AlertTriangle className="h-3 w-3" />
-          부분 실패
+          {t('admin.contentManagement.personaImages.bulkDialog.statusPartial')}
         </Badge>
       );
     case 'failed':
       return (
         <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700 gap-1">
           <XCircle className="h-3 w-3" />
-          실패
+          {t('admin.contentManagement.personaImages.bulkDialog.statusFailed')}
         </Badge>
       );
     case 'cancelled':
       return (
         <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-600 gap-1">
           <StopCircle className="h-3 w-3" />
-          중단됨
+          {t('admin.contentManagement.personaImages.bulkDialog.statusCancelled')}
         </Badge>
       );
     default:
       return (
         <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-500 gap-1">
           <Clock className="h-3 w-3" />
-          대기
+          {t('admin.contentManagement.personaImages.bulkDialog.statusPending')}
         </Badge>
       );
   }
 }
 
 export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageDialogProps) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [templateKey, setTemplateKey] = useState<BulkImageTemplateKey>('en');
   const [genderOption, setGenderOption] = useState<PersonaBulkGenderOption>('both');
@@ -203,18 +206,18 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       });
       const data = await res.json();
       if (!data?.success || !data.plan) {
-        throw new Error(data?.error || '일괄 생성 계획을 불러오지 못했습니다.');
+        throw new Error(data?.error || t('admin.contentManagement.personaImages.bulkDialog.planLoadError'));
       }
       if (!targets) {
         setPlan(data.plan);
       }
       return data.plan as BulkPlanResponse;
     } catch (err: any) {
-      const message = err?.message || '일괄 생성 계획을 불러오지 못했습니다.';
+      const message = err?.message || t('admin.contentManagement.personaImages.bulkDialog.planLoadError');
       if (!targets) {
         setPlanError(message);
       } else {
-        toast({ title: '재시도 계획 조회 실패', description: message, variant: 'destructive' });
+        toast({ title: t('admin.contentManagement.personaImages.bulkDialog.retryPlanErrorTitle'), description: message, variant: 'destructive' });
       }
       return null;
     } finally {
@@ -287,19 +290,19 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       queryClient.invalidateQueries({ queryKey: ['/api/admin/personas'] });
       if (curr === 'completed') {
         toast({
-          title: '일괄 이미지 생성 완료',
-          description: `${activeJob?.generatedImages ?? 0}장의 페르소나 템플릿 이미지가 생성되어 저장되었습니다.`,
+          title: t('admin.contentManagement.personaImages.bulkDialog.jobCompletedTitle'),
+          description: t('admin.contentManagement.personaImages.bulkDialog.jobCompletedDesc', { count: activeJob?.generatedImages ?? 0 }),
         });
       } else if (curr === 'completed_with_errors') {
         toast({
-          title: '일부 항목 생성 실패',
-          description: `성공 ${activeJob?.succeededItems ?? 0}건 / 실패·부분실패 ${activeJob?.failedItems ?? 0}건 — 실패 항목만 재시도할 수 있습니다.`,
+          title: t('admin.contentManagement.personaImages.bulkDialog.jobPartialTitle'),
+          description: t('admin.contentManagement.personaImages.bulkDialog.jobPartialDesc', { succeeded: activeJob?.succeededItems ?? 0, failed: activeJob?.failedItems ?? 0 }),
           variant: 'destructive',
         });
       } else if (curr === 'cancelled') {
         toast({
-          title: '일괄 생성 중단됨',
-          description: `중단 전까지 생성된 ${activeJob?.generatedImages ?? 0}장은 저장되었습니다.`,
+          title: t('admin.contentManagement.personaImages.bulkDialog.jobCancelledTitle'),
+          description: t('admin.contentManagement.personaImages.bulkDialog.jobCancelledDesc', { count: activeJob?.generatedImages ?? 0 }),
         });
       }
     }
@@ -335,8 +338,8 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       if (!retryPlan) return;
       if (retryPlan.totalImagesToGenerate === 0) {
         toast({
-          title: '재시도할 미생성 이미지가 없습니다',
-          description: '선택된 항목의 이미지가 모두 이미 생성되었습니다.',
+          title: t('admin.contentManagement.personaImages.bulkDialog.noRetryTitle'),
+          description: t('admin.contentManagement.personaImages.bulkDialog.noRetryDesc'),
         });
         queryClient.invalidateQueries({ queryKey: ['/api/admin/personas'] });
         return;
@@ -372,8 +375,8 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
 
       if (data?.nothingToGenerate) {
         toast({
-          title: '생성할 이미지가 없습니다',
-          description: '모든 대상 페르소나의 템플릿 이미지가 이미 완료되었습니다.',
+          title: t('admin.contentManagement.personaImages.bulkDialog.nothingToGenerateTitle'),
+          description: t('admin.contentManagement.personaImages.bulkDialog.nothingToGenerateDesc'),
         });
         fetchPlan(batch.templateKey, batch.gender);
         return;
@@ -382,14 +385,16 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
       if (data?.job) {
         setActiveJob(data.job);
         toast({
-          title: batch.mode === 'retry' ? '실패 항목 재시도 시작' : '일괄 생성 시작',
-          description: `${data.job.totalItems}개 대상(총 ${data.job.totalImages}장) 이미지 생성을 시작합니다.`,
+          title: batch.mode === 'retry'
+            ? t('admin.contentManagement.personaImages.bulkDialog.retryStartedTitle')
+            : t('admin.contentManagement.personaImages.bulkDialog.startTitle'),
+          description: t('admin.contentManagement.personaImages.bulkDialog.startDesc', { items: data.job.totalItems, images: data.job.totalImages }),
         });
       }
     } catch (err: any) {
       toast({
-        title: '일괄 생성 시작 실패',
-        description: err?.message || '작업을 시작할 수 없습니다.',
+        title: t('admin.contentManagement.personaImages.bulkDialog.startFailedTitle'),
+        description: err?.message || t('admin.contentManagement.personaImages.bulkDialog.startFailedDesc'),
         variant: 'destructive',
       });
     } finally {
@@ -407,13 +412,13 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
         setActiveJob(data.job);
       }
       toast({
-        title: '중단 요청됨',
-        description: '현재 생성 중인 이미지가 마무리된 뒤 작업을 안전하게 중단합니다.',
+        title: t('admin.contentManagement.personaImages.bulkDialog.cancelRequestedTitle'),
+        description: t('admin.contentManagement.personaImages.bulkDialog.cancelRequestedDesc'),
       });
     } catch (err: any) {
       toast({
-        title: '중단 요청 실패',
-        description: err?.message || '작업을 중단하지 못했습니다.',
+        title: t('admin.contentManagement.personaImages.bulkDialog.cancelFailedTitle'),
+        description: err?.message || t('admin.contentManagement.personaImages.bulkDialog.cancelFailedDesc'),
         variant: 'destructive',
       });
     } finally {
@@ -435,10 +440,10 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Images className="h-5 w-5 text-blue-600" />
-              페르소나 템플릿 이미지 일괄 생성
+              {t('admin.contentManagement.personaImages.bulkDialog.dialogTitle')}
             </DialogTitle>
             <DialogDescription>
-              영어(미국) 전체 재생성을 선택하면 한국어 세트와 분리된 새 이미지를 만들고, 성공한 페르소나만 영어 참조를 교체합니다.
+              {t('admin.contentManagement.personaImages.bulkDialog.dialogDescription')}
             </DialogDescription>
           </DialogHeader>
 
@@ -448,7 +453,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700" htmlFor="bulk-template-select">
-                    대상 언어·지역 템플릿
+                    {t('admin.contentManagement.personaImages.bulkDialog.targetTemplateLabel')}
                   </label>
                   <Select
                     value={templateKey}
@@ -472,7 +477,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700" htmlFor="bulk-gender-select">
-                    생성 성별 범위
+                    {t('admin.contentManagement.personaImages.bulkDialog.genderScopeLabel')}
                   </label>
                   <Select
                     value={genderOption}
@@ -482,9 +487,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="both">{GENDER_OPTION_LABELS.both}</SelectItem>
-                      <SelectItem value="male">{GENDER_OPTION_LABELS.male}</SelectItem>
-                      <SelectItem value="female">{GENDER_OPTION_LABELS.female}</SelectItem>
+                      <SelectItem value="both">{t(GENDER_OPTION_KEYS.both)}</SelectItem>
+                      <SelectItem value="male">{t(GENDER_OPTION_KEYS.male)}</SelectItem>
+                      <SelectItem value="female">{t(GENDER_OPTION_KEYS.female)}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -500,9 +505,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                     data-testid="checkbox-regenerate-all-english"
                   />
                   <span>
-                    <span className="block font-semibold text-blue-900">영어(미국) 이미지 전체 새로 생성</span>
+                    <span className="block font-semibold text-blue-900">{t('admin.contentManagement.personaImages.bulkDialog.regenerateAllEnTitle')}</span>
                     <span className="mt-0.5 block text-xs text-slate-600">
-                      남성·여성 각각 중립 포함 10종 이미지를 새 경로에 생성합니다. 한국어 이미지는 변경하지 않으며, 성별별 10장 세트가 완성된 경우에만 해당 영어 참조를 교체합니다.
+                      {t('admin.contentManagement.personaImages.bulkDialog.regenerateAllEnDesc')}
                     </span>
                   </span>
                 </label>
@@ -512,21 +517,21 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
               {isLoadingPlan ? (
                 <div className="flex items-center justify-center py-10 text-sm text-slate-500 gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  미생성 페르소나 및 예상 비용을 계산하고 있습니다...
+                  {t('admin.contentManagement.personaImages.bulkDialog.calculatingPlan')}
                 </div>
               ) : planError ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-center justify-between gap-3">
                   <span>{planError}</span>
                   <Button type="button" variant="outline" size="sm" onClick={() => fetchPlan()}>
                     <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-                    다시 조회
+                    {t('admin.contentManagement.personaImages.bulkDialog.retryLoad')}
                   </Button>
                 </div>
               ) : plan ? (
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" data-testid="bulk-plan-summary">
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <div className="text-[11px] text-slate-500">{plan.regenerateAll ? '재생성 대상 성별' : '이미 완료됨'}</div>
+                      <div className="text-[11px] text-slate-500">{plan.regenerateAll ? t('admin.contentManagement.personaImages.bulkDialog.cardRegeneratePairs') : t('admin.contentManagement.personaImages.bulkDialog.cardAlreadyComplete')}</div>
                       <div className="text-lg font-bold text-emerald-700 mt-0.5">
                         {plan.regenerateAll ? plan.totalPersonaGenderPairs : plan.alreadyCompleteCount}
                         <span className="text-xs font-normal text-slate-400">
@@ -535,24 +540,24 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <div className="text-[11px] text-slate-500">{plan.regenerateAll ? '새로 교체할 페어' : '미생성·미완료 대상'}</div>
+                      <div className="text-[11px] text-slate-500">{plan.regenerateAll ? t('admin.contentManagement.personaImages.bulkDialog.cardNewPairs') : t('admin.contentManagement.personaImages.bulkDialog.cardPendingTargets')}</div>
                       <div className="text-lg font-bold text-slate-900 mt-0.5">
-                        {plan.pendingItems.length}건
+                        {t('admin.contentManagement.personaImages.bulkDialog.countItems', { count: plan.pendingItems.length })}
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <div className="text-[11px] text-slate-500">생성 예정 이미지</div>
+                      <div className="text-[11px] text-slate-500">{t('admin.contentManagement.personaImages.bulkDialog.cardPlannedImages')}</div>
                       <div className="text-lg font-bold text-blue-700 mt-0.5">
-                        {plan.totalImagesToGenerate}장
+                        {t('admin.contentManagement.personaImages.bulkDialog.countImages', { count: plan.totalImagesToGenerate })}
                       </div>
                     </div>
                     <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
-                      <div className="text-[11px] text-amber-800">예상 비용 (추정)</div>
+                      <div className="text-[11px] text-amber-800">{t('admin.contentManagement.personaImages.bulkDialog.cardEstimatedCost')}</div>
                       <div className="text-lg font-bold text-amber-900 mt-0.5" data-testid="bulk-estimated-cost">
-                        약 {formatUsd(plan.totalEstimatedCostUsd)}
+                        {t('admin.contentManagement.personaImages.bulkDialog.approxCost', { cost: formatUsd(plan.totalEstimatedCostUsd) })}
                       </div>
                       <div className="text-[10px] text-amber-700 mt-0.5 truncate" title={plan.imageModel}>
-                        {plan.imageModel} · 장당 ~{formatUsd(plan.estimatedCostPerImageUsd)}
+                        {t('admin.contentManagement.personaImages.bulkDialog.costPerImage', { model: plan.imageModel, cost: formatUsd(plan.estimatedCostPerImageUsd) })}
                       </div>
                     </div>
                   </div>
@@ -562,21 +567,28 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                       <CheckCircle2 className="h-7 w-7 text-emerald-600 mx-auto mb-2" />
                       <p className="text-sm font-medium text-emerald-900">
                           {plan.regenerateAll
-                            ? '재생성할 페르소나가 없습니다.'
-                            : '선택한 조건의 모든 페르소나 이미지가 이미 생성되어 있습니다.'}
+                            ? t('admin.contentManagement.personaImages.bulkDialog.emptyRegenerate')
+                            : t('admin.contentManagement.personaImages.bulkDialog.emptyAllDone')}
                       </p>
                       <p className="text-xs text-emerald-700 mt-1">
-                        다른 언어·지역 템플릿이나 성별 범위를 선택해 확인해보세요.
+                        {t('admin.contentManagement.personaImages.bulkDialog.emptyHint')}
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs text-slate-600">
                         <span className="font-semibold text-slate-800">
-                          생성 대상 목록 ({plan.pendingItems.length}건 · {plan.regenerateAll ? '영어 세트 전체 재생성' : '미생성 슬롯만 생성'})
+                          {t('admin.contentManagement.personaImages.bulkDialog.targetListTitle', {
+                            count: plan.pendingItems.length,
+                            mode: plan.regenerateAll
+                              ? t('admin.contentManagement.personaImages.bulkDialog.modeRegenerateAll')
+                              : t('admin.contentManagement.personaImages.bulkDialog.modeMissingOnly'),
+                          })}
                         </span>
                         <span className="text-slate-500">
-                          {plan.regenerateAll ? '성별별 새 세트가 완성되면 해당 영어 참조만 교체합니다' : '완료된 페르소나는 자동으로 건너뜁니다'}
+                          {plan.regenerateAll
+                            ? t('admin.contentManagement.personaImages.bulkDialog.hintRegenerateAll')
+                            : t('admin.contentManagement.personaImages.bulkDialog.hintSkipCompleted')}
                         </span>
                       </div>
                       <div className="max-h-60 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white">
@@ -591,7 +603,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                               </span>
                               <span className="font-medium text-slate-800 truncate">{item.personaId}</span>
                               <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                                {item.gender === 'male' ? '남성' : '여성'}
+                                {item.gender === 'male'
+                                  ? t('admin.contentManagement.personaImages.bulkDialog.maleShort')
+                                  : t('admin.contentManagement.personaImages.bulkDialog.femaleShort')}
                               </Badge>
                               {item.diversityPresetLabelKo && (
                                 <span className="text-[11px] text-slate-500 truncate">
@@ -601,10 +615,12 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="text-slate-500">
-                                {plan.regenerateAll ? `기존 ${item.existingCount}/10 보존` : `기존 ${item.existingCount}/10`}
+                                {plan.regenerateAll
+                                  ? t('admin.contentManagement.personaImages.bulkDialog.existingPreserved', { count: item.existingCount })
+                                  : t('admin.contentManagement.personaImages.bulkDialog.existingCount', { count: item.existingCount })}
                               </span>
                               <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 text-[10px]">
-                                +{item.missingImageCount}장
+                                {t('admin.contentManagement.personaImages.bulkDialog.addImagesBadge', { count: item.missingImageCount })}
                               </Badge>
                             </div>
                           </div>
@@ -625,23 +641,29 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                       {getTemplateLabel(activeJob.templateKey)}
                     </span>
                     <Badge variant="secondary" className="text-xs">
-                      {GENDER_OPTION_LABELS[activeJob.genderOption]}
+                      {t(GENDER_OPTION_KEYS[activeJob.genderOption])}
                     </Badge>
                     {activeJob.status === 'running' ? (
                       <Badge className="bg-blue-600 text-white gap-1">
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        {activeJob.cancelRequested ? '중단 대기 중' : '생성 진행 중'}
+                        {activeJob.cancelRequested
+                          ? t('admin.contentManagement.personaImages.bulkDialog.jobStopping')
+                          : t('admin.contentManagement.personaImages.bulkDialog.jobRunning')}
                       </Badge>
                     ) : activeJob.status === 'completed' ? (
-                      <Badge className="bg-emerald-600 text-white">전체 완료</Badge>
+                      <Badge className="bg-emerald-600 text-white">{t('admin.contentManagement.personaImages.bulkDialog.jobAllCompleted')}</Badge>
                     ) : activeJob.status === 'cancelled' ? (
-                      <Badge variant="secondary">중단됨</Badge>
+                      <Badge variant="secondary">{t('admin.contentManagement.personaImages.bulkDialog.statusCancelled')}</Badge>
                     ) : (
-                      <Badge className="bg-amber-600 text-white">일부 실패</Badge>
+                      <Badge className="bg-amber-600 text-white">{t('admin.contentManagement.personaImages.bulkDialog.jobPartialFailed')}</Badge>
                     )}
                   </div>
                   <div className="text-xs text-slate-600">
-                    이미지 {activeJob.generatedImages + activeJob.failedImages} / {activeJob.totalImages}장 ({progressPercent}%)
+                    {t('admin.contentManagement.personaImages.bulkDialog.imagesProgress', {
+                      done: activeJob.generatedImages + activeJob.failedImages,
+                      total: activeJob.totalImages,
+                      percent: progressPercent,
+                    })}
                   </div>
                 </div>
 
@@ -649,21 +671,21 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
 
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded bg-white border border-slate-200 px-3 py-2">
-                    <span className="text-slate-500">처리 완료 대상</span>
+                    <span className="text-slate-500">{t('admin.contentManagement.personaImages.bulkDialog.processedItems')}</span>
                     <div className="font-bold text-slate-900 mt-0.5">
-                      {activeJob.completedItems} / {activeJob.totalItems}건
+                      {t('admin.contentManagement.personaImages.bulkDialog.processedItemsValue', { done: activeJob.completedItems, total: activeJob.totalItems })}
                     </div>
                   </div>
                   <div className="rounded bg-white border border-emerald-200 px-3 py-2">
-                    <span className="text-emerald-700">생성 성공</span>
+                    <span className="text-emerald-700">{t('admin.contentManagement.personaImages.bulkDialog.succeededItems')}</span>
                     <div className="font-bold text-emerald-700 mt-0.5">
-                      {activeJob.succeededItems}건 ({activeJob.generatedImages}장)
+                      {t('admin.contentManagement.personaImages.bulkDialog.itemsAndImages', { items: activeJob.succeededItems, images: activeJob.generatedImages })}
                     </div>
                   </div>
                   <div className="rounded bg-white border border-red-200 px-3 py-2">
-                    <span className="text-red-700">실패 · 부분실패</span>
+                    <span className="text-red-700">{t('admin.contentManagement.personaImages.bulkDialog.failedItems')}</span>
                     <div className="font-bold text-red-700 mt-0.5">
-                      {activeJob.failedItems}건 ({activeJob.failedImages}장)
+                      {t('admin.contentManagement.personaImages.bulkDialog.itemsAndImages', { items: activeJob.failedItems, images: activeJob.failedImages })}
                     </div>
                   </div>
                 </div>
@@ -671,7 +693,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
 
               {/* 개별 항목 진행 및 실패 내역 */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-slate-800">항목별 상태</div>
+                <div className="text-xs font-semibold text-slate-800">{t('admin.contentManagement.personaImages.bulkDialog.itemStatusTitle')}</div>
                 <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white">
                   {activeJob.items.map((item) => (
                     <div key={item.key} className="px-3 py-2.5 text-xs space-y-1.5">
@@ -682,7 +704,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                           </span>
                           <span className="font-medium text-slate-800 truncate">{item.personaId}</span>
                           <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                            {item.gender === 'male' ? '남성' : '여성'}
+                            {item.gender === 'male'
+                              ? t('admin.contentManagement.personaImages.bulkDialog.maleShort')
+                              : t('admin.contentManagement.personaImages.bulkDialog.femaleShort')}
                           </Badge>
                           {item.currentStep && (
                             <span className="text-blue-600 truncate">· {item.currentStep}</span>
@@ -690,9 +714,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="text-slate-500">
-                            {item.completedImages}/{item.totalImages}장
+                            {t('admin.contentManagement.personaImages.bulkDialog.itemImageProgress', { done: item.completedImages, total: item.totalImages })}
                           </span>
-                          {getItemStatusBadge(item.status)}
+                          <ItemStatusBadge status={item.status} />
                         </div>
                       </div>
 
@@ -716,7 +740,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
             {!activeJob ? (
               <>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                  닫기
+                  {t('common.close')}
                 </Button>
                 <Button
                   type="button"
@@ -728,12 +752,14 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                   {isStarting ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                      시작 중...
+                      {t('admin.contentManagement.personaImages.bulkDialog.starting')}
                     </>
                   ) : (
                     <>
                       <Images className="h-4 w-4 mr-1.5" />
-                      {plan?.regenerateAll ? '영어(미국) 전체 새로 생성' : '미생성 페르소나 일괄 생성'} ({plan?.totalImagesToGenerate ?? 0}장)
+                      {plan?.regenerateAll
+                        ? t('admin.contentManagement.personaImages.bulkDialog.startRegenerateEnLabel', { count: plan?.totalImagesToGenerate ?? 0 })
+                        : t('admin.contentManagement.personaImages.bulkDialog.startBulkMissingLabel', { count: plan?.totalImagesToGenerate ?? 0 })}
                     </>
                   )}
                 </Button>
@@ -741,7 +767,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
             ) : activeJob.status === 'running' ? (
               <>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                  창 닫기 (백그라운드 유지)
+                  {t('admin.contentManagement.personaImages.bulkDialog.closeBackground')}
                 </Button>
                 <Button
                   type="button"
@@ -751,7 +777,9 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                   data-testid="button-cancel-bulk-persona-images"
                 >
                   <StopCircle className="h-4 w-4 mr-1.5" />
-                  {activeJob.cancelRequested ? '중단 요청됨...' : '생성 중단'}
+                  {activeJob.cancelRequested
+                    ? t('admin.contentManagement.personaImages.bulkDialog.cancelRequestedEllipsis')
+                    : t('admin.contentManagement.personaImages.bulkDialog.stopGeneration')}
                 </Button>
               </>
             ) : (
@@ -763,7 +791,7 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                     setActiveJob(null);
                   }}
                 >
-                  새 설정으로 돌아가기
+                  {t('admin.contentManagement.personaImages.bulkDialog.backToNewConfig')}
                 </Button>
                 {retryableItems.length > 0 && (
                   <Button
@@ -778,11 +806,11 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
                     ) : (
                       <RotateCcw className="h-4 w-4 mr-1.5" />
                     )}
-                    실패 항목만 재시도 ({retryableItems.length}건)
+                    {t('admin.contentManagement.personaImages.bulkDialog.retryFailedOnlyButton', { count: retryableItems.length })}
                   </Button>
                 )}
                 <Button type="button" onClick={() => onOpenChange(false)}>
-                  완료
+                  {t('admin.contentManagement.personaImages.bulkDialog.statusSucceeded')}
                 </Button>
               </>
             )}
@@ -797,37 +825,39 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-600" />
               {confirmBatch?.mode === 'retry'
-                ? '실패 항목 유료 AI 이미지 재시도 확인'
-                : '유료 AI 이미지 일괄 생성 확인'}
+                ? t('admin.contentManagement.personaImages.bulkDialog.confirmRetryPaidTitle')
+                : t('admin.contentManagement.personaImages.bulkDialog.confirmStartPaidTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3 pt-1 text-slate-600">
                 <p>
                   {confirmBatch?.regenerateAll
-                    ? '영어(미국) 이미지 전체를 새 경로에 생성합니다. 한국어 이미지와 기존 파일은 보존하며, 각 남성·여성 10장 세트가 성공한 경우에만 해당 영어 참조를 교체합니다.'
-                    : '아래 범위의 미생성 템플릿 이미지를 Gemini 유료 AI 이미지 모델로 일괄 생성합니다.'}
-                  {' '}생성된 모든 이미지는 AI 사용량 로그에 자동 기록됩니다.
+                    ? t('admin.contentManagement.personaImages.bulkDialog.confirmRegenerateAllBody')
+                    : t('admin.contentManagement.personaImages.bulkDialog.confirmMissingBody')}
                 </p>
                 {confirmBatch && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-slate-800 space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-slate-600">대상 템플릿</span>
+                      <span className="text-slate-600">{t('admin.contentManagement.personaImages.bulkDialog.confirmTemplateLabel')}</span>
                       <span className="font-semibold">{getTemplateLabel(confirmBatch.templateKey)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600">생성 대상</span>
+                      <span className="text-slate-600">{t('admin.contentManagement.personaImages.bulkDialog.confirmTargetLabel')}</span>
                       <span className="font-semibold">
-                        {confirmBatch.plan.pendingItems.length}건 ({confirmBatch.plan.totalImagesToGenerate}장)
+                        {t('admin.contentManagement.personaImages.bulkDialog.itemsAndImages', {
+                          items: confirmBatch.plan.pendingItems.length,
+                          images: confirmBatch.plan.totalImagesToGenerate,
+                        })}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600">사용 모델</span>
+                      <span className="text-slate-600">{t('admin.contentManagement.personaImages.bulkDialog.confirmModelLabel')}</span>
                       <span className="font-mono font-medium">{confirmBatch.plan.imageModel}</span>
                     </div>
                     <div className="flex justify-between border-t border-amber-200 pt-1.5">
-                      <span className="font-semibold text-amber-900">예상 비용 (추정)</span>
+                      <span className="font-semibold text-amber-900">{t('admin.contentManagement.personaImages.bulkDialog.cardEstimatedCost')}</span>
                       <span className="font-bold text-amber-900">
-                        약 {formatUsd(confirmBatch.plan.totalEstimatedCostUsd)}
+                        {t('admin.contentManagement.personaImages.bulkDialog.approxCost', { cost: formatUsd(confirmBatch.plan.totalEstimatedCostUsd) })}
                       </span>
                     </div>
                   </div>
@@ -836,13 +866,13 @@ export function BulkPersonaImageDialog({ open, onOpenChange }: BulkPersonaImageD
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmedStart}
               className="bg-corporate-600 hover:bg-corporate-700"
               data-testid="button-confirm-bulk-persona-images"
             >
-              확인 후 생성 시작
+              {t('admin.contentManagement.personaImages.bulkDialog.confirmProceed')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

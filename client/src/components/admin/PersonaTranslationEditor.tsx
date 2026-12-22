@@ -249,13 +249,13 @@ export function PersonaTranslationEditor({
     const isReviewed = translation?.isReviewed;
     const isMachine = translation?.isMachineTranslated && !isReviewed;
     if (!hasTranslation) {
-      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">누락</Badge>;
+      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">{t('admin.contentManagement.evaluation.managementUi.missingTranslation')}</Badge>;
     } else if (isReviewed) {
-      return <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">번역됨</Badge>;
+      return <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">{t('admin.contentManagement.evaluation.managementUi.translated')}</Badge>;
     } else if (isMachine) {
-      return <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">기계번역</Badge>;
+      return <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">{t('admin.contentManagement.evaluation.managementUi.machineTranslated')}</Badge>;
     } else {
-      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">수동</Badge>;
+      return <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">{t('admin.contentManagement.evaluation.managementUi.manualTranslation')}</Badge>;
     }
   };
 
@@ -285,13 +285,13 @@ export function PersonaTranslationEditor({
                 >
                   <span className="font-medium">{lang.nativeName}</span>
                   {!hasTranslation ? (
-                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">누락</Badge>
+                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-slate-400 border-slate-300">{t('admin.contentManagement.evaluation.managementUi.missingTranslation')}</Badge>
                   ) : isReviewed ? (
-                    <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">번역됨</Badge>
+                    <Badge className="text-[10px] px-1 py-0 h-4 bg-green-100 text-green-700 border-green-200 border">{t('admin.contentManagement.evaluation.managementUi.translated')}</Badge>
                   ) : isMachine ? (
-                    <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">기계번역</Badge>
+                    <Badge className="text-[10px] px-1 py-0 h-4 bg-amber-100 text-amber-700 border-amber-200 border">{t('admin.contentManagement.evaluation.managementUi.machineTranslated')}</Badge>
                   ) : (
-                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">수동</Badge>
+                    <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 text-blue-600 border-blue-300">{t('admin.contentManagement.evaluation.managementUi.manualTranslation')}</Badge>
                   )}
                 </button>
               );

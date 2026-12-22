@@ -188,17 +188,17 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
       markAiFilled(filled);
       if (!showAdvanced) setShowAdvanced(true);
       toast({
-        title: isRefresh ? '새 제안으로 교체됨' : '자동완성 완료',
+        title: isRefresh ? t('admin.contentManagement.scenario.aiGeneratorUi.replacedTitle') : t('admin.contentManagement.scenario.aiGeneratorUi.autofillDoneTitle'),
         description: isRefresh
-          ? '필드가 새로운 AI 제안으로 교체되었습니다. 내용을 확인하고 수정하세요.'
-          : '필드가 채워졌습니다. 내용을 확인하고 수정하세요.',
+          ? t('admin.contentManagement.scenario.aiGeneratorUi.replacedDesc')
+          : t('admin.contentManagement.scenario.aiGeneratorUi.autofillDoneDesc'),
         variant: 'default'
       });
     },
     onError: () => {
       toast({
         title: t('common.error'),
-        description: '자동완성에 실패했습니다. 다시 시도해주세요.',
+        description: t('admin.contentManagement.scenario.aiGeneratorUi.autofillFailed'),
         variant: 'destructive'
       });
     }
@@ -208,7 +208,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
     if (!formData.idea.trim()) {
       toast({
         title: t('admin.aiGenerator.requiredFieldMissing'),
-        description: t('admin.aiGenerator.pleaseEnter', { field: '시나리오 아이디어' }),
+        description: t('admin.aiGenerator.pleaseEnter', { field: t('admin.contentManagement.scenario.aiGeneratorUi.ideaField') }),
         variant: "destructive"
       });
       return;
@@ -234,7 +234,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
               </Button>
             </DialogTrigger>
           </TooltipTrigger>
-          <TooltipContent side="bottom">AI를 사용해 시나리오를 자동 생성합니다</TooltipContent>
+          <TooltipContent side="bottom">{t('admin.contentManagement.scenario.aiGeneratorUi.tooltip')}</TooltipContent>
         </Tooltip>
       </TooltipProvider>
       
@@ -244,7 +244,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
             <i className="fas fa-magic"></i>
             {t('admin.aiGenerator.title')}
           </DialogTitle>
-          <p className="text-purple-100 text-sm mt-1">아이디어만 입력하면 AI가 나머지 필드를 자동으로 완성합니다</p>
+          <p className="text-purple-100 text-sm mt-1">{t('admin.contentManagement.scenario.aiGeneratorUi.subtitle')}</p>
         </DialogHeader>
         
         <div className="space-y-5">
@@ -252,22 +252,22 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
           <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200">
             <h3 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 pb-2 border-b border-slate-200">
               <i className="fas fa-lightbulb text-yellow-500"></i>
-              시나리오 아이디어 <span className="text-red-500">*</span>
+              {t('admin.contentManagement.scenario.aiGeneratorUi.ideaField')} <span className="text-red-500">*</span>
             </h3>
             <div>
               <Label htmlFor="idea" className="text-sm font-semibold text-slate-700 mb-1.5 block">
-                어떤 상황의 시나리오를 만들고 싶으신가요?
+                {t('admin.contentManagement.scenario.aiGeneratorUi.ideaPrompt')}
               </Label>
               <AutoResizeTextarea
                 id="idea"
                 value={formData.idea}
                 onChange={(e) => setFormData(prev => ({ ...prev, idea: e.target.value }))}
-                placeholder="예: 팀장과 연봉 협상하는 상황, 프로젝트 일정 지연으로 팀 간 갈등이 생긴 상황, 신입사원이 무리한 업무 요청을 받은 상황"
+                placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.ideaPlaceholder')}
                 className="min-h-[100px] border-slate-300 focus:border-purple-500 focus:ring-purple-500 bg-white"
                 data-testid="textarea-idea"
               />
               <div className="flex items-center justify-between mt-2">
-                <p className="text-xs text-slate-500">AI가 업종, 상황 세부사항, 시간 제약, 이해관계 등을 자동으로 추론합니다</p>
+                <p className="text-xs text-slate-500">{t('admin.contentManagement.scenario.aiGeneratorUi.ideaHint')}</p>
                 <div className="flex items-center gap-2 shrink-0 ml-3">
                   {formData.idea.trim() && (
                     <Button
@@ -278,7 +278,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                       className="text-slate-400 hover:text-red-500 hover:bg-red-50 px-2"
                     >
                       <X className="h-3.5 w-3.5 mr-1" />
-                      전체 초기화
+                      {t('admin.contentManagement.scenario.aiGeneratorUi.resetAll')}
                     </Button>
                   )}
                   {aiFilledFields.size > 0 && (
@@ -290,7 +290,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                       className="border-slate-300 text-slate-500 hover:bg-slate-50 hover:text-slate-700"
                     >
                       <X className="h-3.5 w-3.5 mr-1.5" />
-                      초기화
+                      {t('admin.contentManagement.common.reset')}
                     </Button>
                   )}
                   <Button
@@ -299,7 +299,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                     variant="outline"
                     onClick={() => {
                       if (!formData.idea.trim()) {
-                        toast({ title: '아이디어를 먼저 입력해주세요', variant: 'destructive' });
+                        toast({ title: t('admin.contentManagement.scenario.aiGeneratorUi.enterIdeaFirst'), variant: 'destructive' });
                         return;
                       }
                       fillFieldsMutation.mutate(formData.idea);
@@ -308,11 +308,11 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                     className="border-purple-400 text-purple-600 hover:bg-purple-50"
                   >
                     {fillFieldsMutation.isPending ? (
-                      <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />생성 중...</>
+                      <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />{t('admin.contentManagement.scenario.aiGeneratorUi.generating')}</>
                     ) : aiFilledFields.size > 0 ? (
-                      <><RefreshCw className="h-3.5 w-3.5 mr-1.5" />다시 생성</>
+                      <><RefreshCw className="h-3.5 w-3.5 mr-1.5" />{t('admin.contentManagement.scenario.aiGeneratorUi.regenerate')}</>
                     ) : (
-                      <><i className="fas fa-magic mr-1.5"></i>생성하기</>
+                      <><i className="fas fa-magic mr-1.5"></i>{t('admin.contentManagement.scenario.aiGeneratorUi.generate')}</>
                     )}
                   </Button>
                 </div>
@@ -324,7 +324,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
           <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200">
             <h3 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 pb-2 border-b border-slate-200">
               <i className="fas fa-user-tie text-blue-600"></i>
-              플레이어 역할 <span className="text-xs font-normal text-slate-400 ml-1">(선택사항 — 자동완성 또는 직접 입력)</span>
+              {t('admin.contentManagement.scenario.aiGeneratorUi.playerRole')} <span className="text-xs font-normal text-slate-400 ml-1">{t('admin.contentManagement.scenario.aiGeneratorUi.playerRoleOptional')}</span>
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -342,7 +342,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         playerRole: { ...prev.playerRole, position: e.target.value }
                       }));
                     }}
-                    placeholder="예: 개발자, 매니저, 팀장"
+                    placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.positionPlaceholder')}
                     className={aiBorderClass('playerRole.position')}
                     data-testid="input-position"
                   />
@@ -365,7 +365,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         playerRole: { ...prev.playerRole, department: e.target.value }
                       }));
                     }}
-                    placeholder="예: 개발팀, 마케팅팀, 기획팀"
+                    placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.departmentPlaceholder')}
                     className={aiBorderClass('playerRole.department')}
                     data-testid="input-department"
                   />
@@ -389,15 +389,12 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                     }}
                   >
                     <SelectTrigger className={aiBorderClass('playerRole.experience')}>
-                      <SelectValue placeholder="경력 선택" />
+                      <SelectValue placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.experiencePlaceholder')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="신입">신입</SelectItem>
-                      <SelectItem value="1년차">1년차</SelectItem>
-                      <SelectItem value="3년차">3년차</SelectItem>
-                      <SelectItem value="5년차">5년차</SelectItem>
-                      <SelectItem value="10년차">10년차</SelectItem>
-                      <SelectItem value="팀장급">팀장급</SelectItem>
+                      {(['신입', '1년차', '3년차', '5년차', '10년차', '팀장급'] as const).map((exp) => (
+                        <SelectItem key={exp} value={exp}>{t(`admin.contentManagement.scenario.aiGeneratorUi.experiences.${exp}`)}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   {isAiFilled('playerRole.experience') && <AIBadge />}
@@ -419,7 +416,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         playerRole: { ...prev.playerRole, responsibility: e.target.value }
                       }));
                     }}
-                    placeholder="예: 최적의 해결안 도출"
+                    placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.responsibilityPlaceholder')}
                     className={aiBorderClass('playerRole.responsibility')}
                     data-testid="input-responsibility"
                   />
@@ -433,7 +430,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
           <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200">
             <h3 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 pb-2 border-b border-slate-200">
               <i className="fas fa-users text-green-600"></i>
-              페르소나 수
+              {t('admin.contentManagement.scenario.aiGeneratorUi.personaCount')}
             </h3>
             <div>
               <Select 
@@ -444,16 +441,9 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">1명</SelectItem>
-                  <SelectItem value="2">2명</SelectItem>
-                  <SelectItem value="3">3명</SelectItem>
-                  <SelectItem value="4">4명</SelectItem>
-                  <SelectItem value="5">5명</SelectItem>
-                  <SelectItem value="6">6명</SelectItem>
-                  <SelectItem value="7">7명</SelectItem>
-                  <SelectItem value="8">8명</SelectItem>
-                  <SelectItem value="9">9명</SelectItem>
-                  <SelectItem value="10">10명</SelectItem>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => (
+                    <SelectItem key={count} value={String(count)}>{t('admin.contentManagement.scenario.aiGeneratorUi.personCountUnit', { count })}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <p className="text-xs text-slate-500 mt-1">
@@ -471,7 +461,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
             >
               <span className="text-base font-bold text-slate-700 flex items-center gap-2">
                 <i className="fas fa-sliders-h text-slate-500"></i>
-                고급 설정 <span className="text-sm font-normal text-slate-400">(선택사항 — 미입력 시 AI가 자동 추론)</span>
+                {t('admin.contentManagement.scenario.aiGeneratorUi.advancedSettings')} <span className="text-sm font-normal text-slate-400">{t('admin.contentManagement.scenario.aiGeneratorUi.advancedOptional')}</span>
               </span>
               {showAdvanced ? (
                 <ChevronUp className="h-5 w-5 text-slate-400" />
@@ -493,7 +483,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                           clearAiFilled('industry');
                           setFormData(prev => ({ ...prev, industry: e.target.value }));
                         }}
-                        placeholder="예: IT, 제조업, 서비스업"
+                        placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.industryPlaceholder')}
                         className={aiBorderClass('industry')}
                         data-testid="input-ai-industry"
                       />
@@ -514,7 +504,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         clearAiFilled('situation');
                         setFormData(prev => ({ ...prev, situation: e.target.value }));
                       }}
-                      placeholder="예: 신규 제품 출시 일정이 지연되면서 부서 간 갈등이 심화되고 있습니다."
+                      placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.situationPlaceholder')}
                       className={`min-h-[80px] ${aiBorderClass('situation')}`}
                       data-testid="textarea-situation"
                     />
@@ -535,7 +525,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                           clearAiFilled('timeline');
                           setFormData(prev => ({ ...prev, timeline: e.target.value }));
                         }}
-                        placeholder="예: 마케팅 행사까지 1주일 남음"
+                        placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.timelinePlaceholder')}
                         className={aiBorderClass('timeline')}
                         data-testid="input-timeline"
                       />
@@ -555,7 +545,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                           clearAiFilled('stakes');
                           setFormData(prev => ({ ...prev, stakes: e.target.value }));
                         }}
-                        placeholder="예: 품질 vs 일정 vs 고객 만족도"
+                        placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.stakesPlaceholder')}
                         className={aiBorderClass('stakes')}
                         data-testid="input-stakes"
                       />
@@ -576,29 +566,12 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         }}
                       >
                         <SelectTrigger className={aiBorderClass('conflictType')}>
-                          <SelectValue placeholder="갈등 유형 선택" />
+                          <SelectValue placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.conflictPlaceholder')} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="역할불명확">역할 불명확</SelectItem>
-                          <SelectItem value="업무우선순위충돌">업무 우선순위 충돌</SelectItem>
-                          <SelectItem value="성과불균형인식">성과 불균형 인식</SelectItem>
-                          <SelectItem value="세대차이">세대 차이</SelectItem>
-                          <SelectItem value="소통오류">소통 오류</SelectItem>
-                          <SelectItem value="의사결정방식차이">의사결정 방식 차이</SelectItem>
-                          <SelectItem value="리더십스타일차이">리더십 스타일 차이</SelectItem>
-                          <SelectItem value="성과독점">성과 독점</SelectItem>
-                          <SelectItem value="정보독점">정보 독점</SelectItem>
-                          <SelectItem value="책임떠넘기기">책임 떠넘기기</SelectItem>
-                          <SelectItem value="업무방식차이">업무 방식 차이</SelectItem>
-                          <SelectItem value="개인목표조직목표불일치">개인 목표와 조직 목표 불일치</SelectItem>
-                          <SelectItem value="지식경험차이">지식/경험의 차이</SelectItem>
-                          <SelectItem value="업무범위침범">업무 범위 침범</SelectItem>
-                          <SelectItem value="정치적갈등">정치적 갈등</SelectItem>
-                          <SelectItem value="감정누적">감정의 누적</SelectItem>
-                          <SelectItem value="인정욕구미충족">인정 욕구 미충족</SelectItem>
-                          <SelectItem value="신뢰부족">신뢰 부족</SelectItem>
-                          <SelectItem value="리소스경쟁">리소스 경쟁</SelectItem>
-                          <SelectItem value="다양성가치관차이">다양성·가치관 차이</SelectItem>
+                          {(['역할불명확', '업무우선순위충돌', '성과불균형인식', '세대차이', '소통오류', '의사결정방식차이', '리더십스타일차이', '성과독점', '정보독점', '책임떠넘기기', '업무방식차이', '개인목표조직목표불일치', '지식경험차이', '업무범위침범', '정치적갈등', '감정누적', '인정욕구미충족', '신뢰부족', '리소스경쟁', '다양성가치관차이'] as const).map((code) => (
+                            <SelectItem key={code} value={code}>{t(`admin.contentManagement.scenario.aiGeneratorUi.conflicts.${code}`)}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                       {isAiFilled('conflictType') && <AIBadge />}
@@ -616,29 +589,12 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         }}
                       >
                         <SelectTrigger className={aiBorderClass('objectiveType')}>
-                          <SelectValue placeholder="목표 유형 선택" />
+                          <SelectValue placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.objectivePlaceholder')} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="역할책임명확화">역할 및 책임 명확화</SelectItem>
-                          <SelectItem value="우선순위협의">우선순위 협의 및 합의</SelectItem>
-                          <SelectItem value="공정평가기준수립">공정한 평가 기준 수립</SelectItem>
-                          <SelectItem value="세대간이해증진">세대 간 상호 이해 증진</SelectItem>
-                          <SelectItem value="효과적소통정보공유">효과적 소통 및 정보 공유</SelectItem>
-                          <SelectItem value="의사결정표준화">의사결정 프로세스 표준화</SelectItem>
-                          <SelectItem value="리더십스타일조정">리더십 스타일 조정</SelectItem>
-                          <SelectItem value="공로분배팀워크">공로 분배 및 팀워크 강화</SelectItem>
-                          <SelectItem value="정보투명성공유">정보 투명성 및 공유</SelectItem>
-                          <SelectItem value="책임소재명확화">책임 소재 명확화</SelectItem>
-                          <SelectItem value="업무프로세스조정">업무 프로세스 조정</SelectItem>
-                          <SelectItem value="목표정렬">목표 정렬 및 방향성 통일</SelectItem>
-                          <SelectItem value="전문성존중학습">전문성 존중 및 학습</SelectItem>
-                          <SelectItem value="업무경계협력">업무 경계 설정 및 협력</SelectItem>
-                          <SelectItem value="공정한조직문화">공정한 조직 문화 조성</SelectItem>
-                          <SelectItem value="신뢰회복감정해소">신뢰 회복 및 감정 해소</SelectItem>
-                          <SelectItem value="기여도인정동기부여">기여도 인정 및 동기 부여</SelectItem>
-                          <SelectItem value="신뢰관계재구축">신뢰 관계 재구축</SelectItem>
-                          <SelectItem value="리소스배분협의">리소스 배분 협의 및 최적화</SelectItem>
-                          <SelectItem value="다양성포용성증진">다양성 이해 및 포용성 증진</SelectItem>
+                          {(['역할책임명확화', '우선순위협의', '공정평가기준수립', '세대간이해증진', '효과적소통정보공유', '의사결정표준화', '리더십스타일조정', '공로분배팀워크', '정보투명성공유', '책임소재명확화', '업무프로세스조정', '목표정렬', '전문성존중학습', '업무경계협력', '공정한조직문화', '신뢰회복감정해소', '기여도인정동기부여', '신뢰관계재구축', '리소스배분협의', '다양성포용성증진'] as const).map((code) => (
+                            <SelectItem key={code} value={code}>{t(`admin.contentManagement.scenario.aiGeneratorUi.objectives.${code}`)}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                       {isAiFilled('objectiveType') && <AIBadge />}
@@ -647,7 +603,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                 </div>
 
                 <div>
-                  <Label htmlFor="skills" className="text-sm font-semibold text-slate-700 mb-1.5 block">필요 역량 (쉼표로 구분)</Label>
+                  <Label htmlFor="skills" className="text-sm font-semibold text-slate-700 mb-1.5 block">{t('admin.contentManagement.scenario.aiGeneratorUi.skillsLabel')}</Label>
                   <div className="relative">
                     <Input
                       id="skills"
@@ -656,7 +612,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
                         clearAiFilled('skills');
                         setFormData(prev => ({ ...prev, skills: e.target.value }));
                       }}
-                      placeholder="예: 갈등 중재, 협상, 의사소통"
+                      placeholder={t('admin.contentManagement.scenario.aiGeneratorUi.skillsPlaceholder')}
                       className={aiBorderClass('skills')}
                       data-testid="input-skills"
                     />
@@ -681,7 +637,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
               ) : (
                 <>
                   <i className="fas fa-magic mr-2"></i>
-                  완성하기
+                  {t('admin.contentManagement.scenario.aiGeneratorUi.complete')}
                 </>
               )}
             </Button>
@@ -700,18 +656,18 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
     <AlertDialog open={showResetConfirm} onOpenChange={setShowResetConfirm}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>전체 초기화</AlertDialogTitle>
+          <AlertDialogTitle>{t('admin.contentManagement.scenario.aiGeneratorUi.resetAll')}</AlertDialogTitle>
           <AlertDialogDescription>
-            입력된 모든 내용이 삭제됩니다. 계속하시겠습니까?
+            {t('admin.contentManagement.scenario.aiGeneratorUi.resetAllConfirm')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>취소</AlertDialogCancel>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleResetAll}
             className="bg-red-600 hover:bg-red-700"
           >
-            확인
+            {t('common.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -720,18 +676,18 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
     <AlertDialog open={showResetAutoFilledConfirm} onOpenChange={setShowResetAutoFilledConfirm}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>AI 자동완성 초기화</AlertDialogTitle>
+          <AlertDialogTitle>{t('admin.contentManagement.scenario.aiGeneratorUi.resetAiTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            AI가 자동으로 입력한 내용이 삭제됩니다. 계속하시겠습니까?
+            {t('admin.contentManagement.scenario.aiGeneratorUi.resetAiConfirm')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>취소</AlertDialogCancel>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => { handleResetAutoFilled(); setShowResetAutoFilledConfirm(false); }}
             className="bg-red-600 hover:bg-red-700"
           >
-            확인
+            {t('common.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

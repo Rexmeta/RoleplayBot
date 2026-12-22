@@ -1,5 +1,7 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Loader2, Sparkles } from 'lucide-react';
+import i18n from '@/lib/i18n';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -30,13 +32,14 @@ export function Field({ label, htmlFor, hint, error, required, optional, action,
   label: React.ReactNode; htmlFor?: string; hint?: React.ReactNode; error?: React.ReactNode;
   required?: boolean; optional?: boolean; action?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className={cx('se-field', className)}>
       <div className="se-field-label">
         <Label htmlFor={htmlFor}>
           {label}
           {required && <span className="se-req" aria-hidden="true">*</span>}
-          {optional && <span className="se-opt">선택</span>}
+          {optional && <span className="se-opt">{t('admin.contentManagement.common.optional')}</span>}
         </Label>
         {action}
       </div>
@@ -82,15 +85,17 @@ export function AdvancedDisclosure({ summary, description, children, id }: {
 }
 
 /** The single consistent AI action. Explains why it is unavailable instead of silently disabling. */
-export function AiGenerateButton({ onClick, loading, disabled, blockedReason, label = 'AI 초안', loadingLabel, variant = 'secondary', block, testId }: {
+export function AiGenerateButton({ onClick, loading, disabled, blockedReason, label, loadingLabel, variant = 'secondary', block, testId }: {
   onClick: () => void; loading: boolean; disabled: boolean; blockedReason?: string; label?: React.ReactNode;
   loadingLabel?: React.ReactNode; variant?: 'primary' | 'secondary'; block?: boolean; testId?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedLabel = label ?? t('admin.contentManagement.common.aiDraft');
   const button = (
     <button type="button" onClick={onClick} disabled={disabled} data-testid={testId}
       className={cx('se-ai-button', variant === 'primary' && 'is-primary', block && 'is-block')}>
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
-      <span>{loading ? (loadingLabel ?? '생성 중…') : label}</span>
+      <span>{loading ? (loadingLabel ?? t('admin.contentManagement.common.generating')) : resolvedLabel}</span>
     </button>
   );
   if (!blockedReason) return button;
@@ -105,7 +110,7 @@ export function AiGenerateButton({ onClick, loading, disabled, blockedReason, la
 }
 
 export function aiBlockedReason(opts: { needsContext?: boolean; otherRunning?: boolean; contextMessage?: string }) {
-  if (opts.needsContext) return opts.contextMessage ?? '시나리오 제목 또는 설명을 먼저 입력해 주세요';
-  if (opts.otherRunning) return '다른 AI 생성이 진행 중입니다';
+  if (opts.needsContext) return opts.contextMessage ?? i18n.t('admin.contentManagement.common.aiNeedsContext');
+  if (opts.otherRunning) return i18n.t('admin.contentManagement.common.aiOtherRunning');
   return undefined;
 }

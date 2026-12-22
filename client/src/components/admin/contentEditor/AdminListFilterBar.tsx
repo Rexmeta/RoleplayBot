@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { RotateCcw, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -41,11 +42,13 @@ export function AdminListFilterBar({
   filters = [],
   totalCount,
   filteredCount,
-  unitLabel = '개',
+  unitLabel,
   extraSummary,
   onReset,
   testId,
 }: AdminListFilterBarProps) {
+  const { t } = useTranslation();
+  const resolvedUnit = unitLabel ?? t('admin.contentManagement.common.defaultUnit');
   const hasActiveFilter =
     search.trim().length > 0 ||
     filters.some((f) => f.value !== (f.defaultValue ?? 'all'));
@@ -85,7 +88,7 @@ export function AdminListFilterBar({
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              aria-label="검색어 지우기"
+              aria-label={t('admin.contentManagement.common.clearSearch')}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -122,7 +125,7 @@ export function AdminListFilterBar({
             data-testid={testId ? `${testId}-reset` : undefined}
           >
             <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            초기화
+            {t('admin.contentManagement.common.reset')}
           </Button>
         )}
       </div>
@@ -131,11 +134,11 @@ export function AdminListFilterBar({
         <span data-testid={testId ? `${testId}-count` : undefined}>
           {hasActiveFilter ? (
             <>
-              검색 결과 <strong className="font-semibold text-slate-800">{filteredCount}</strong> / 전체 {totalCount}{unitLabel}
+              {t('admin.contentManagement.common.searchResultLabel')} <strong className="font-semibold text-slate-800">{filteredCount}</strong> / {t('admin.contentManagement.common.totalLabel')} {totalCount}{resolvedUnit}
             </>
           ) : (
             <>
-              전체 <strong className="font-semibold text-slate-800">{totalCount}</strong>{unitLabel}
+              {t('admin.contentManagement.common.totalLabel')} <strong className="font-semibold text-slate-800">{totalCount}</strong>{resolvedUnit}
             </>
           )}
         </span>

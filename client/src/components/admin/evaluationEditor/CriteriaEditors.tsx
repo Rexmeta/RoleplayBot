@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,10 +20,10 @@ export type CriteriaSetFormData = {
   useDefaultDimensions: boolean; autoTranslate: boolean;
 };
 
-export const CRITERIA_SET_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'basic', label: '기본 정보', description: '평가 기준 세트의 이름과 설명입니다. 운영자가 목록에서 이 세트를 구분합니다.', group: '평가 기준', icon: FileText },
-  { id: 'evaluation', label: '평가 구성', description: '적용할 카테고리와 처음 포함할 평가 차원을 정합니다.', group: '평가 기준', icon: ListChecks },
-  { id: 'publish', label: '공개 설정', description: '활성 상태, 기본 기준 지정과 번역을 관리합니다.', group: '배포', icon: Settings2 },
+const getCriteriaSetSections = (t: (key: string) => string): readonly EditorSectionDef[] => [
+  { id: 'basic', label: t('admin.contentManagement.evaluation.editor.setBasic'), description: t('admin.contentManagement.evaluation.editor.setBasicDescription'), group: t('admin.contentManagement.evaluation.editor.evaluationSet'), icon: FileText },
+  { id: 'evaluation', label: t('admin.contentManagement.evaluation.editor.setEvaluation'), description: t('admin.contentManagement.evaluation.editor.setEvaluationDescription'), group: t('admin.contentManagement.evaluation.editor.evaluationSet'), icon: ListChecks },
+  { id: 'publish', label: t('admin.contentManagement.evaluation.editor.publish'), description: t('admin.contentManagement.evaluation.editor.publishDescription'), group: t('admin.contentManagement.evaluation.editor.publishing'), icon: Settings2 },
 ];
 
 /** Single create/edit implementation for an evaluation criteria set. */
@@ -31,6 +32,7 @@ export function CriteriaSetEditor({ isNew, formData, onChange, categories, pendi
   pending: boolean; onClose: () => void; onSave: () => void; onTranslate: () => void; translatePending: boolean; canTranslate: boolean;
 }) {
   const { t } = useTranslation();
+  const sections = useMemo(() => getCriteriaSetSections(t), [t]);
   const patch = (next: Partial<CriteriaSetFormData>) => onChange({ ...formData, ...next });
   const idp = isNew ? '' : 'edit-';
   return (
@@ -39,9 +41,9 @@ export function CriteriaSetEditor({ isNew, formData, onChange, categories, pendi
       revision={JSON.stringify(formData)}
       pending={pending}
       isNew={isNew}
-      sections={CRITERIA_SET_SECTIONS}
-      breadcrumb="평가 기준 관리"
-      newTitle="새 평가 기준 세트"
+      sections={sections}
+      breadcrumb={t('admin.contentManagement.evaluation.editor.breadcrumb')}
+      newTitle={t('admin.contentManagement.evaluation.editor.newSet')}
       formId="evaluation-editor-form"
       saveTestId="button-save-evaluation"
       testId="evaluation-editor"
@@ -50,54 +52,54 @@ export function CriteriaSetEditor({ isNew, formData, onChange, categories, pendi
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
     >
       <ContentEditorRegion sections="basic" className="se-stack">
-        <EditorGroup title="세트 정보" description="대화 피드백에 사용될 평가 기준 세트입니다.">
-          <Field label="이름" htmlFor={`${idp}name`} required>
-            <Input id={`${idp}name`} required value={formData.name} onChange={(e) => patch({ name: e.target.value })} placeholder="예: 영업팀 평가 기준" />
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.setInfo')} description={t('admin.contentManagement.evaluation.editor.setInfoDescription')}>
+          <Field label={t('admin.contentManagement.evaluation.editor.name')} htmlFor={`${idp}name`} required>
+            <Input id={`${idp}name`} required value={formData.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t('admin.contentManagement.evaluation.editor.setNamePlaceholder')} />
           </Field>
-          <Field label="설명" htmlFor={`${idp}description`} optional>
-            <AutoResizeTextarea id={`${idp}description`} value={formData.description} onChange={(e) => patch({ description: e.target.value })} placeholder="이 평가 기준 세트에 대한 설명" />
+          <Field label={t('admin.contentManagement.evaluation.editor.description')} htmlFor={`${idp}description`} optional>
+            <AutoResizeTextarea id={`${idp}description`} value={formData.description} onChange={(e) => patch({ description: e.target.value })} placeholder={t('admin.contentManagement.evaluation.editor.setDescriptionPlaceholder')} />
           </Field>
         </EditorGroup>
       </ContentEditorRegion>
 
       <ContentEditorRegion sections="evaluation" className="se-stack">
-        <EditorGroup title="적용 범위">
-          <Field label="연결 카테고리" htmlFor={`${idp}category`} hint="특정 카테고리에 연결하면 해당 카테고리의 시나리오에서만 이 기준이 사용됩니다.">
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.scope')}>
+          <Field label={t('admin.contentManagement.evaluation.editor.category')} htmlFor={`${idp}category`} hint={t('admin.contentManagement.evaluation.editor.categoryHint')}>
             <Select value={formData.categoryId || 'none'} onValueChange={(value) => patch({ categoryId: value === 'none' ? '' : value })}>
-              <SelectTrigger id={`${idp}category`}><SelectValue placeholder="선택 없음 (모든 카테고리)" /></SelectTrigger>
+              <SelectTrigger id={`${idp}category`}><SelectValue placeholder={t('admin.contentManagement.evaluation.editor.noCategory')} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">선택 없음</SelectItem>
+                <SelectItem value="none">{t('admin.contentManagement.evaluation.editor.noCategory')}</SelectItem>
                 {categories.map((cat) => <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </Field>
         </EditorGroup>
         {isNew ? (
-          <EditorGroup title="초기 평가 차원" description="세트를 만든 뒤에도 차원을 추가하거나 수정할 수 있습니다.">
-            <ToggleRow id="useDefault" label="기본 5개 평가 차원 포함" checked={formData.useDefaultDimensions}
-              description={formData.useDefaultDimensions ? '명확성, 경청, 상황대응, 설득력, 전략적 소통 차원이 루브릭과 함께 추가됩니다.' : '빈 세트로 시작합니다.'}
+          <EditorGroup title={t('admin.contentManagement.evaluation.editor.initialDimensions')} description={t('admin.contentManagement.evaluation.editor.initialDimensionsDescription')}>
+            <ToggleRow id="useDefault" label={t('admin.contentManagement.evaluation.editor.includeDefaultDimensions')} checked={formData.useDefaultDimensions}
+              description={formData.useDefaultDimensions ? t('admin.contentManagement.evaluation.editor.defaultDimensionsIncluded') : t('admin.contentManagement.evaluation.editor.startEmpty')}
               onCheckedChange={(checked) => patch({ useDefaultDimensions: checked })} />
           </EditorGroup>
         ) : (
-          <EditorGroup title="평가 차원" description="차원은 세트 상세 화면의 평가 차원 목록에서 추가하고 수정합니다." flat>
-            <p className="text-sm text-slate-500">저장 후 목록에서 이 세트를 펼쳐 차원을 관리하세요.</p>
+          <EditorGroup title={t('admin.contentManagement.evaluation.editor.dimensions')} description={t('admin.contentManagement.evaluation.editor.dimensionsDescription')} flat>
+            <p className="text-sm text-slate-500">{t('admin.contentManagement.evaluation.editor.expandSetHint')}</p>
           </EditorGroup>
         )}
       </ContentEditorRegion>
 
       <ContentEditorRegion sections="publish" className="se-stack">
-        <EditorGroup title="상태">
-          {!isNew && <ToggleRow id="edit-isActive" label="활성화" checked={formData.isActive}
-            description={formData.isActive ? '시나리오 평가에 사용할 수 있습니다.' : '비활성 상태에서는 선택할 수 없습니다.'}
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.status')}>
+          {!isNew && <ToggleRow id="edit-isActive" label={t('admin.contentManagement.evaluation.editor.active')} checked={formData.isActive}
+            description={formData.isActive ? t('admin.contentManagement.evaluation.editor.activeDescription') : t('admin.contentManagement.evaluation.editor.inactiveDescription')}
             onCheckedChange={(checked) => patch({ isActive: checked })} />}
-          <ToggleRow id={isNew ? 'isDefault' : 'edit-isDefault'} label="기본 기준으로 설정" checked={formData.isDefault}
-            description="별도 지정이 없는 시나리오에 이 기준이 적용됩니다."
+          <ToggleRow id={isNew ? 'isDefault' : 'edit-isDefault'} label={t('admin.contentManagement.evaluation.editor.setDefault')} checked={formData.isDefault}
+            description={t('admin.contentManagement.evaluation.editor.defaultDescription')}
             onCheckedChange={(checked) => patch({ isDefault: checked })} />
         </EditorGroup>
         <EditorGroup title={<span className="inline-flex items-center gap-2"><Sparkles className="h-4 w-4 text-amber-500" />{t('admin.evaluationCriteria.autoTranslate')}</span>}
           description={t('admin.evaluationCriteria.autoTranslateDescription')}>
           {isNew ? (
-            <ToggleRow id="autoTranslate" label="생성 후 자동 번역" checked={formData.autoTranslate} onCheckedChange={(checked) => patch({ autoTranslate: checked })} />
+            <ToggleRow id="autoTranslate" label={t('admin.evaluationCriteria.autoTranslate')} checked={formData.autoTranslate} onCheckedChange={(checked) => patch({ autoTranslate: checked })} />
           ) : (
             <div>
               <Button type="button" variant="outline" size="sm" onClick={onTranslate} disabled={translatePending || !canTranslate}>
@@ -117,16 +119,14 @@ export type DimensionFormData = {
   scoringRubric: ScoringRubric[]; evaluationPrompt: string;
 };
 
-export const DIMENSION_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'basic', label: '기본 정보', description: '차원의 키, 이름, 설명과 유형입니다. 키는 생성 후 변경할 수 없습니다.', group: '평가 차원', icon: FileText },
-  { id: 'scoring', label: '점수와 가중치', description: '전체 점수에서 차지하는 비중과 점수 범위를 정합니다.', group: '평가 차원', icon: Gauge },
-  { id: 'rubric', label: '루브릭', description: '점수대별 행동 기준과 AI 평가 지침을 정합니다. 증거 기반 채점에 사용됩니다.', group: '평가 방식', icon: ClipboardList },
-  { id: 'appearance', label: '표시와 상태', description: '피드백 화면에 쓰일 아이콘, 색상과 활성 상태입니다.', group: '배포', icon: Palette },
+const getDimensionSections = (t: (key: string) => string): readonly EditorSectionDef[] => [
+  { id: 'basic', label: t('admin.contentManagement.evaluation.editor.basic'), description: t('admin.contentManagement.evaluation.editor.dimensionBasicDescription'), group: t('admin.contentManagement.evaluation.editor.dimension'), icon: FileText },
+  { id: 'scoring', label: t('admin.contentManagement.evaluation.editor.scoring'), description: t('admin.contentManagement.evaluation.editor.scoringDescription'), group: t('admin.contentManagement.evaluation.editor.dimension'), icon: Gauge },
+  { id: 'rubric', label: t('admin.contentManagement.evaluation.editor.rubric'), description: t('admin.contentManagement.evaluation.editor.rubricDescription'), group: t('admin.contentManagement.evaluation.editor.evaluationMethod'), icon: ClipboardList },
+  { id: 'appearance', label: t('admin.contentManagement.evaluation.editor.appearance'), description: t('admin.contentManagement.evaluation.editor.appearanceDescription'), group: t('admin.contentManagement.evaluation.editor.publishing'), icon: Palette },
 ];
 
 /** Add/edit implementation for an evaluation dimension, inside the shared editor shell. */
-const FEW_SHOT_SECTION: EditorSectionDef = { id: 'fewshot', label: '퓨샷 예시', description: '이 차원의 채점 예시 대화를 관리합니다. 예시는 각각 바로 저장되며 차원 저장과 별개입니다.', group: '평가 방식', icon: MessagesSquare };
-
 export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubricOverview, onRubricOverviewChange, presetColors, pending, generating, onGenerate, onClose, onSave }: {
   isNew: boolean;
   /** Existing dimension id; enables the few-shot examples section (edit only). */
@@ -136,15 +136,19 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
   onRubricOverviewChange: (next: { positiveOverview: string; negativeOverview: string }) => void;
   presetColors: string[]; pending: boolean; generating: boolean; onGenerate: () => void; onClose: () => void; onSave: () => void;
 }) {
+  const { t } = useTranslation();
   const patch = (next: Partial<DimensionFormData>) => onChange({ ...formData, ...next });
   const rangeInvalid = formData.minScore < 1 || formData.maxScore > 10 || formData.minScore >= formData.maxScore;
   const missingAnchors = formData.scoringRubric.filter(r => !r.behaviorAnchor?.trim()).length;
   const anchorsBlocking = formData.scoringRubric.length >= 5 && missingAnchors > 0;
   const noOverview = !rubricOverview.positiveOverview.trim() && !rubricOverview.negativeOverview.trim();
   const IconComp = getIconComponent(formData.icon || 'Star');
-  const sections = dimensionId
-    ? [...DIMENSION_SECTIONS.slice(0, 3), FEW_SHOT_SECTION, DIMENSION_SECTIONS[3]]
-    : DIMENSION_SECTIONS;
+  const sections = useMemo(() => {
+    const dimensionSections = getDimensionSections(t);
+    return dimensionId
+      ? [...dimensionSections.slice(0, 3), { id: 'fewshot', label: t('admin.contentManagement.evaluation.editor.fewShot'), description: t('admin.contentManagement.evaluation.editor.fewShotDescription'), group: t('admin.contentManagement.evaluation.editor.evaluationMethod'), icon: MessagesSquare }, dimensionSections[3]]
+      : dimensionSections;
+  }, [dimensionId, t]);
   return (
     <ContentEditor
       title={formData.name}
@@ -152,36 +156,36 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
       pending={pending}
       isNew={isNew}
       sections={sections}
-      breadcrumb="평가 기준 관리"
-      newTitle="새 평가 차원"
+      breadcrumb={t('admin.contentManagement.evaluation.editor.breadcrumb')}
+      newTitle={t('admin.contentManagement.evaluation.editor.newDimension')}
       formId="evaluation-dimension-editor-form"
       saveTestId="button-save-evaluation-dimension"
       testId="evaluation-dimension-editor"
       saveDisabled={anchorsBlocking}
-      footerActions={anchorsBlocking ? <span className="text-xs text-amber-700">행동 기준 {missingAnchors}개 미입력</span> : undefined}
+       footerActions={anchorsBlocking ? <span className="text-xs text-amber-700">{t('admin.contentManagement.evaluation.editor.missingAnchorCount', { count: missingAnchors })}</span> : undefined}
       onClose={onClose}
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
     >
       <ContentEditorRegion sections="basic" className="se-stack">
-        <EditorGroup title="차원 정보">
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.dimensionInfo')}>
           <FieldGrid>
-            <Field label="키 (영문)" htmlFor="dim-key" required hint={isNew ? undefined : '기존 차원의 키는 변경할 수 없습니다.'}>
+            <Field label={t('admin.contentManagement.evaluation.editor.key')} htmlFor="dim-key" required hint={isNew ? undefined : t('admin.contentManagement.evaluation.editor.keyImmutable')}>
               <Input id="dim-key" required value={formData.key} onChange={(e) => patch({ key: e.target.value })} placeholder="clarityLogic" disabled={!isNew} />
             </Field>
-            <Field label="이름" htmlFor="dim-name" required>
-              <Input id="dim-name" required value={formData.name} onChange={(e) => patch({ name: e.target.value })} placeholder="명확성 & 논리성" />
+            <Field label={t('admin.contentManagement.evaluation.editor.name')} htmlFor="dim-name" required>
+              <Input id="dim-name" required value={formData.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t('admin.contentManagement.evaluation.editor.dimensionNamePlaceholder')} />
             </Field>
           </FieldGrid>
-          <Field label="설명" htmlFor="dim-description" optional>
-            <AutoResizeTextarea id="dim-description" value={formData.description} onChange={(e) => patch({ description: e.target.value })} placeholder="이 평가 차원에 대한 상세 설명" />
+          <Field label={t('admin.contentManagement.evaluation.editor.description')} htmlFor="dim-description" optional>
+            <AutoResizeTextarea id="dim-description" value={formData.description} onChange={(e) => patch({ description: e.target.value })} placeholder={t('admin.contentManagement.evaluation.editor.dimensionDescriptionPlaceholder')} />
           </Field>
-          <Field label="차원 유형" htmlFor="dim-type">
+          <Field label={t('admin.contentManagement.evaluation.editor.dimensionType')} htmlFor="dim-type">
             <Select value={formData.dimensionType} onValueChange={(value: 'core' | 'standard' | 'bonus') => patch({ dimensionType: value })}>
               <SelectTrigger id="dim-type"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {DIMENSION_TYPE_OPTIONS.map(opt => (
                   <SelectItem key={opt.value} value={opt.value}>
-                    <div className="flex items-center gap-2"><span className={opt.color}>{opt.label}</span><span className="text-xs text-slate-400">- {opt.description}</span></div>
+                    <div className="flex items-center gap-2"><span className={opt.color}>{t(opt.labelKey)}</span><span className="text-xs text-slate-400">- {t(opt.descriptionKey)}</span></div>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -191,18 +195,18 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
       </ContentEditorRegion>
 
       <ContentEditorRegion sections="scoring" className="se-stack">
-        <EditorGroup title="가중치" description="모든 활성 차원의 가중치 합계가 100%가 되도록 설정하세요."
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.weight')} description={t('admin.contentManagement.evaluation.editor.weightDescription')}
           actions={<span className="text-lg font-bold text-blue-600">{formData.weight}%</span>}>
-          <Slider id="dim-weight" aria-label="가중치 (%)" min={0} max={100} step={5} value={[formData.weight]} onValueChange={(values) => patch({ weight: values[0] })} className="my-2" />
+          <Slider id="dim-weight" aria-label={t('admin.contentManagement.evaluation.editor.weightPercent')} min={0} max={100} step={5} value={[formData.weight]} onValueChange={(values) => patch({ weight: values[0] })} className="my-2" />
         </EditorGroup>
-        <EditorGroup title="점수 범위" description="1~10점 척도입니다. 종합 점수는 가중치 환산을 통해 100점으로 표시됩니다.">
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.scoreRange')} description={t('admin.contentManagement.evaluation.editor.scoreRangeDescription')}>
           <FieldGrid>
-            <Field label="최소 점수" htmlFor="dim-minScore">
+            <Field label={t('admin.contentManagement.evaluation.editor.minimumScore')} htmlFor="dim-minScore">
               <Input id="dim-minScore" type="number" min={1} max={10} value={formData.minScore}
                 onChange={(e) => patch({ minScore: parseInt(e.target.value) || 1 })}
                 className={formData.minScore < 1 || formData.minScore >= formData.maxScore ? 'border-red-400 focus-visible:ring-red-400' : ''} />
             </Field>
-            <Field label="최대 점수" htmlFor="dim-maxScore">
+            <Field label={t('admin.contentManagement.evaluation.editor.maximumScore')} htmlFor="dim-maxScore">
               <Input id="dim-maxScore" type="number" min={1} max={10} value={formData.maxScore}
                 onChange={(e) => patch({ maxScore: parseInt(e.target.value) || 10 })}
                 className={formData.maxScore > 10 || formData.minScore >= formData.maxScore ? 'border-red-400 focus-visible:ring-red-400' : ''} />
@@ -211,7 +215,7 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
           {rangeInvalid && (
             <div className="flex items-center gap-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>점수 범위는 최소 1점, 최대 10점이어야 하며 최소 점수는 최대 점수보다 작아야 합니다. 종합 점수는 가중치 환산을 통해 100점으로 표시됩니다.</span>
+              <span>{t('admin.contentManagement.evaluation.editor.invalidScoreRange')}</span>
             </div>
           )}
         </EditorGroup>
@@ -221,53 +225,53 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
         {formData.scoringRubric.length < 5 && (
           <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>채점 루브릭은 최소 5단계 이상 입력해야 합니다 (현재: {formData.scoringRubric.length}단계).</span>
+            <span>{t('admin.contentManagement.evaluation.editor.rubricMinimum', { count: formData.scoringRubric.length })}</span>
           </div>
         )}
         {anchorsBlocking && (
           <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>루브릭 {missingAnchors}개 항목에 행동 기준(Behavior Anchor)이 누락되었습니다. 저장 전 모두 입력해 주세요.</span>
+            <span>{t('admin.contentManagement.evaluation.editor.missingAnchors', { count: missingAnchors })}</span>
           </div>
         )}
         {formData.scoringRubric.length > 0 && (
-          <EditorGroup title={<span className="inline-flex items-center gap-1.5"><Bot className="h-4 w-4 text-indigo-500" />행동 기준 개요 (AI 자동 생성용)</span>}
-            description="긍정·부정 행동 개요를 입력한 뒤 AI 생성 버튼을 누르면 각 점수대의 행동 기준·지표가 자동으로 채워집니다.">
-            <Field label="긍정적 행동 개요" htmlFor="dim-positiveOverview">
+          <EditorGroup title={<span className="inline-flex items-center gap-1.5"><Bot className="h-4 w-4 text-indigo-500" />{t('admin.contentManagement.evaluation.editor.behaviorAnchorOverview')}</span>}
+            description={t('admin.contentManagement.evaluation.editor.behaviorAnchorOverviewDescription')}>
+            <Field label={t('admin.contentManagement.evaluation.editor.positiveBehaviorOverview')} htmlFor="dim-positiveOverview">
               <AutoResizeTextarea id="dim-positiveOverview" value={rubricOverview.positiveOverview}
                 onChange={(e) => onRubricOverviewChange({ ...rubricOverview, positiveOverview: e.target.value })}
                 className="text-xs min-h-[52px]"
-                placeholder="높은 점수를 받는 사람이 보이는 구체적인 행동 패턴을 설명하세요. (예: 핵심 메시지를 먼저 제시하고 구체적 근거를 들어 논리적으로 설명한다)" />
+                placeholder={t('admin.contentManagement.evaluation.editor.positiveBehaviorPlaceholder')} />
             </Field>
-            <Field label="부정적 행동 개요" htmlFor="dim-negativeOverview">
+            <Field label={t('admin.contentManagement.evaluation.editor.negativeBehaviorOverview')} htmlFor="dim-negativeOverview">
               <AutoResizeTextarea id="dim-negativeOverview" value={rubricOverview.negativeOverview}
                 onChange={(e) => onRubricOverviewChange({ ...rubricOverview, negativeOverview: e.target.value })}
                 className="text-xs min-h-[52px]"
-                placeholder="낮은 점수를 받는 사람이 보이는 구체적인 행동 패턴을 설명하세요. (예: 주장만 반복하고 근거 없이 강압적으로 요구한다)" />
+                placeholder={t('admin.contentManagement.evaluation.editor.negativeBehaviorPlaceholder')} />
             </Field>
-            <AiGenerateButton block variant="primary" label="AI로 루브릭 생성" loadingLabel="AI가 생성 중..." loading={generating}
-              disabled={noOverview || generating} blockedReason={noOverview ? '긍정 또는 부정 행동 개요를 먼저 입력해 주세요' : undefined}
+          <AiGenerateButton block variant="primary" label={t('admin.contentManagement.evaluation.editor.generateRubric')} loadingLabel={t('admin.contentManagement.evaluation.editor.generatingRubric')} loading={generating}
+            disabled={noOverview || generating} blockedReason={noOverview ? t('admin.contentManagement.evaluation.editor.enterOverviewFirst') : undefined}
               onClick={onGenerate} />
           </EditorGroup>
         )}
         <RubricItemsEditor rubric={formData.scoringRubric} onChange={(updated) => patch({ scoringRubric: updated })} />
-        <EditorGroup title={<span className="inline-flex items-center gap-2">평가 요청 스크립트<Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-300 text-amber-600 bg-amber-50">AI 전용</Badge></span>}
-          description="이 스크립트는 AI가 해당 차원을 평가할 때 참고하는 지침입니다. 일반 유저에게 노출되지 않습니다.">
-          <AutoResizeTextarea id="dim-evaluationPrompt" aria-label="평가 요청 스크립트" value={formData.evaluationPrompt}
+        <EditorGroup title={<span className="inline-flex items-center gap-2">{t('admin.contentManagement.evaluation.editor.evaluationPrompt')}<Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-300 text-amber-600 bg-amber-50">{t('admin.contentManagement.evaluation.editor.aiOnly')}</Badge></span>}
+          description={t('admin.contentManagement.evaluation.editor.evaluationPromptDescription')}>
+          <AutoResizeTextarea id="dim-evaluationPrompt" aria-label={t('admin.contentManagement.evaluation.editor.evaluationPrompt')} value={formData.evaluationPrompt}
             onChange={(e) => patch({ evaluationPrompt: e.target.value })}
             className="font-mono text-xs bg-slate-50 border-dashed"
-            placeholder="AI 모델에 전달할 평가 지침을 입력하세요. 이 내용은 피드백 생성 시 AI에 전달되며 일반 유저에게는 보이지 않습니다." />
+            placeholder={t('admin.contentManagement.evaluation.editor.evaluationPromptPlaceholder')} />
         </EditorGroup>
       </ContentEditorRegion>
 
       <ContentEditorRegion sections="appearance" className="se-stack">
-        <EditorGroup title="표시">
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.display')}>
           <FieldGrid>
-            <Field label="아이콘" htmlFor="dim-icon">
+            <Field label={t('admin.contentManagement.evaluation.editor.icon')} htmlFor="dim-icon">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button id="dim-icon" type="button" variant="outline" className="w-full justify-start gap-2">
-                    <IconComp className="h-4 w-4" /><span>{formData.icon || '아이콘 선택'}</span>
+                    <IconComp className="h-4 w-4" /><span>{formData.icon || t('admin.contentManagement.evaluation.editor.selectIcon')}</span>
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-80 p-3" align="start">
@@ -281,7 +285,7 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
                 </PopoverContent>
               </Popover>
             </Field>
-            <Field label="색상" htmlFor="dim-color">
+            <Field label={t('admin.contentManagement.evaluation.editor.color')} htmlFor="dim-color">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button id="dim-color" type="button" variant="outline" className="w-full justify-between px-3">
@@ -311,9 +315,9 @@ export function DimensionEditor({ isNew, dimensionId, formData, onChange, rubric
             </Field>
           </FieldGrid>
         </EditorGroup>
-        <EditorGroup title="상태">
-          <ToggleRow id="dim-isActive" label="활성화" checked={formData.isActive}
-            description={formData.isActive ? '이 차원이 평가에 포함됩니다.' : '비활성 차원은 평가와 가중치 합계에서 제외됩니다.'}
+        <EditorGroup title={t('admin.contentManagement.evaluation.editor.status')}>
+          <ToggleRow id="dim-isActive" label={t('admin.contentManagement.evaluation.editor.active')} checked={formData.isActive}
+            description={formData.isActive ? t('admin.contentManagement.evaluation.editor.dimensionActiveDescription') : t('admin.contentManagement.evaluation.editor.dimensionInactiveDescription')}
             onCheckedChange={(checked) => patch({ isActive: checked })} />
         </EditorGroup>
       </ContentEditorRegion>
