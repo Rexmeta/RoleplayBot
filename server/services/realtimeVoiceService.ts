@@ -325,7 +325,9 @@ export class RealtimeVoiceService {
 
     const scenarioWithUserDifficulty = {
       ...resolvedScenarioObj,
-      difficulty: userSelectedDifficulty || 4
+      difficulty: userSelectedDifficulty || 4,
+      // 스냅샷이 있는 실행은 글자 대화처럼 실시간 MBTI 프로필로 캐릭터 설정을 덮지 않는다.
+      _snapshotBound: !!boundScenarioRun?.scenarioSnapshot,
     };
 
     const allPersonas = resolvedScenarioObj.personas || [];

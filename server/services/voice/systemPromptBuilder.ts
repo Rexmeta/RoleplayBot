@@ -6,6 +6,8 @@ import type { PlayerConstraints } from '../../../shared/schema/scenarios';
 import type { ScenarioOverrideData } from '@shared/schema/scenarios';
 import { buildOverridePromptBlock } from '../scenarios/overrideResolver';
 import { buildActorCultureLayer } from "../cultureMap/prompt";
+import { buildPersonaSettingsLines } from '../conversationContextBuilder';
+import { buildRuntimePersonaProfile, RUNTIME_PERSONA_PROFILE_KEY } from '../runtimeScenario';
 
 interface UserRoleInfo {
   name: string;
@@ -95,6 +97,18 @@ export function buildSystemInstructions(
   const langInst = LANGUAGE_INSTRUCTIONS[userLanguage];
   const st = SECTION_TEXT[userLanguage];
 
+  // 글자 대화와 같은 프로필 해석·서식을 써야 같은 캐릭터 설정이 전달된다.
+  const snapshotBound = !!scenario._snapshotBound || !!scenarioPersona[RUNTIME_PERSONA_PROFILE_KEY];
+  const settingsLines = buildPersonaSettingsLines(
+    buildRuntimePersonaProfile(scenarioPersona, mbtiPersona, snapshotBound)
+  );
+  const settingsHeader: Record<LangCode, string> = {
+    ko: '# 페르소나 설정',
+    en: '# Persona Settings',
+    ja: '# ペルソナ設定',
+    zh: '# 角色设定',
+  };
+
   const userInfoSection = userRoleInfo ? [
     st.userInfoHeader,
     st.userInfoDesc,
@@ -113,6 +127,7 @@ export function buildSystemInstructions(
     st.identityDesc(scenarioPersona.name),
     st.positionLabel(scenarioPersona.position, scenarioPersona.department),
     ``,
+    ...(settingsLines ? [settingsHeader[userLanguage], settingsLines, ``] : []),
     ...userInfoSection,
     st.scenarioBackground,
     scenario.context?.situation || st.defaultSituation,
