@@ -235,6 +235,7 @@ export default function createTranslationsRouter(isAuthenticated: any) {
       position: p.position || '',
       department: p.department || '',
       role: p.role || '',
+      experience: p.experience || '',
       stance: p.stance || '',
       goal: p.goal || '',
       tradeoff: p.tradeoff || '',
@@ -264,7 +265,7 @@ export default function createTranslationsRouter(isAuthenticated: any) {
     }
 
     const personaContextsPrompt = sourceData.personaContexts?.length > 0
-      ? `\nPersona Contexts (translate position, department, role, stance, goal, tradeoff for each persona):\n${JSON.stringify(sourceData.personaContexts, null, 2)}`
+      ? `\nPersona Contexts (translate position, department, role, experience, stance, goal, tradeoff for each persona):\n${JSON.stringify(sourceData.personaContexts, null, 2)}`
       : '';
 
     const personaContextsJsonFormat = sourceData.personaContexts?.length > 0
@@ -275,6 +276,7 @@ export default function createTranslationsRouter(isAuthenticated: any) {
         "position": "translated position",
         "department": "translated department",
         "role": "translated role",
+        "experience": "translated experience",
         "stance": "translated stance",
         "goal": "translated goal",
         "tradeoff": "translated tradeoff"
@@ -373,6 +375,7 @@ Return ONLY valid JSON in this exact format:
       position: p.position || '',
       department: p.department || '',
       role: p.role || '',
+      experience: p.experience || '',
       stance: p.stance || '',
       goal: p.goal || '',
       tradeoff: p.tradeoff || '',
@@ -411,7 +414,7 @@ Return ONLY valid JSON in this exact format:
       if (fatalError) break;
 
       const personaContextsPrompt = personaContexts.length > 0
-        ? `\nPersona Contexts (translate position, department, role, stance, goal, tradeoff for each persona):\n${JSON.stringify(personaContexts, null, 2)}`
+        ? `\nPersona Contexts (translate position, department, role, experience, stance, goal, tradeoff for each persona):\n${JSON.stringify(personaContexts, null, 2)}`
         : '';
 
       const personaContextsJsonFormat = personaContexts.length > 0
@@ -422,6 +425,7 @@ Return ONLY valid JSON in this exact format:
         "position": "translated position",
         "department": "translated department",
         "role": "translated role",
+        "experience": "translated experience",
         "stance": "translated stance",
         "goal": "translated goal",
         "tradeoff": "translated tradeoff"

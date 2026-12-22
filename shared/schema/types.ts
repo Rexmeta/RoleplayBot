@@ -264,6 +264,7 @@ export type PersonaContextTranslation = {
   position?: string;
   department?: string;
   role?: string;
+  experience?: string;
   stance?: string;
   goal?: string;
   tradeoff?: string;

@@ -151,6 +151,7 @@ export default function Home() {
       position: ctx.position || persona.position,
       department: ctx.department || persona.department,
       role: ctx.role || persona.role,
+      experience: ctx.experience || persona.experience,
     };
   };
 
@@ -816,7 +817,7 @@ export default function Home() {
                 name: p.name,
                 role: translated.position || translated.role,
                 department: translated.department,
-                experience: p.experience,
+                experience: translated.experience,
                 gender: p.gender,
                 personality: {
                   traits: [],
@@ -826,7 +827,7 @@ export default function Home() {
                 },
                 background: {
                   education: '',
-                  previousExperience: p.experience || '',
+                  previousExperience: translated.experience || '',
                   majorProjects: [],
                   expertise: []
                 },
@@ -912,7 +913,7 @@ export default function Home() {
                   name: p.name,
                   role: translated.position || translated.role,
                   department: translated.department,
-                  experience: p.experience,
+                  experience: translated.experience,
                   gender: p.gender,
                   personality: {
                     traits: [],
@@ -922,7 +923,7 @@ export default function Home() {
                   },
                   background: {
                     education: '',
-                    previousExperience: p.experience || '',
+                    previousExperience: translated.experience || '',
                     majorProjects: [],
                     expertise: []
                   },
