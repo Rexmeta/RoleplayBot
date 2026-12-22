@@ -11,6 +11,7 @@ const controls = vi.hoisted(() => ({
   failSave: false,
   mode: 'image',
   personalityTraits: null as string[] | null,
+  personaImages: null as any,
 }));
 const api = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ json: async () => ({}) })));
 const saveMocks = vi.hoisted(() => ({ invalidateQueries: vi.fn(async () => {}) }));
@@ -22,6 +23,7 @@ vi.mock('@tanstack/react-query', () => ({
     data: queryKey[0] === '/api/admin/personas' ? [{
       ...samplePersona,
       personality_traits: controls.personalityTraits ?? samplePersona.personality_traits,
+      images: controls.personaImages ?? samplePersona.images,
       avatarMode: controls.mode,
     }] :
       queryKey[0] === '/api/settings/video-avatar-access' ? { operatorEnabled: controls.videoAllowed } : [],
@@ -51,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   controls.role = 'admin'; controls.videoAllowed = false; controls.pending = false; controls.failSave = false; controls.mode = 'image';
   controls.personalityTraits = null;
+  controls.personaImages = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1; });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
@@ -154,6 +157,41 @@ it('keeps persona cards compact and shows full details in the details dialog', a
   expect(screen.getByText('현재 상황과 우선순위를 먼저 확인합니다.')).toBeTruthy();
   expect(screen.getByText('근거를 확인하고 실행 가능성을 검토합니다.')).toBeTruthy();
   expect(screen.getByText('차분하고 명확한 어조')).toBeTruthy();
+});
+
+it('shows English template portraits on persona cards when available', () => {
+  controls.personaImages = {
+    base: 'personas/persona-review/male/neutral.webp',
+    male: { expressions: { 중립: 'personas/persona-review/male/neutral.webp' } },
+    female: { expressions: { 중립: 'personas/persona-review/female/neutral.webp' } },
+    variants: {
+      en: {
+        male: { expressions: { neutral: 'personas/persona-review/versions/en/male/neutral.webp' } },
+        female: { expressions: { neutral: 'personas/persona-review/versions/en/female/neutral.webp' } },
+      },
+    },
+  };
+  render(<PersonaManager />);
+
+  expect((screen.getByAltText('persona-review male') as HTMLImageElement).getAttribute('src'))
+    .toContain(encodeURIComponent('personas/persona-review/versions/en/male/neutral.webp'));
+  expect((screen.getByAltText('persona-review female') as HTMLImageElement).getAttribute('src'))
+    .toContain(encodeURIComponent('personas/persona-review/versions/en/female/neutral.webp'));
+});
+
+it('keeps the default persona portraits visible when there is no English set', () => {
+  controls.personaImages = {
+    base: 'personas/persona-review/male/neutral.webp',
+    male: { expressions: { 중립: 'personas/persona-review/male/neutral.webp' } },
+    female: { expressions: { 중립: 'personas/persona-review/female/neutral.webp' } },
+    variants: {},
+  };
+  render(<PersonaManager />);
+
+  expect((screen.getByAltText('persona-review male') as HTMLImageElement).getAttribute('src'))
+    .toContain(encodeURIComponent('personas/persona-review/male/neutral.webp'));
+  expect((screen.getByAltText('persona-review female') as HTMLImageElement).getAttribute('src'))
+    .toContain(encodeURIComponent('personas/persona-review/female/neutral.webp'));
 });
 
 it('switches language/region image templates in the persona editor and edits diversity hints', async () => {

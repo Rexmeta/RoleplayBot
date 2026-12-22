@@ -28,6 +28,7 @@ import {
   BUILTIN_PERSONA_IMAGE_TEMPLATES,
   ENGLISH_DIVERSITY_PRESETS,
   countVariantExpressions,
+  extractGenderExpressionsEn,
   getDeterministicDiversityPreset,
   type PersonaImageVariant,
 } from '@shared/personaImageTemplates';
@@ -2259,9 +2260,10 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         {filteredPersonas.map((persona: MBTIPersona) => {
           const scenarioUsage = getPersonaUsageInScenarios(persona.id);
 
-          const maleNeutralKey = persona.images?.male?.expressions?.['중립']
-            || persona.images?.expressions?.['중립'];
-          const femaleNeutralKey = persona.images?.female?.expressions?.['중립'];
+          const maleNeutralKey = extractGenderExpressionsEn(persona.images?.variants?.en, 'male').base
+            || extractGenderExpressionsEn(persona.images, 'male').base;
+          const femaleNeutralKey = extractGenderExpressionsEn(persona.images?.variants?.en, 'female').base
+            || extractGenderExpressionsEn(persona.images, 'female').base;
           const maleNeutralUrl = maleNeutralKey ? toMediaUrl(maleNeutralKey) : null;
           const femaleNeutralUrl = femaleNeutralKey ? toMediaUrl(femaleNeutralKey) : null;
 
