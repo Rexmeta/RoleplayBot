@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
-import { Bell, Check, ChevronUp, Plug, Settings, User, UserCog } from "lucide-react";
+import { Check, ChevronUp, Plug, Settings, User, UserCog } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -11,10 +11,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguageChange } from "@/hooks/useLanguageChange";
 import { SUPPORTED_LANGUAGES } from "@/lib/i18n";
+import { AnnouncementBell } from "./announcements/AnnouncementBell";
 import { OwnProfileEditDialog } from "./OwnProfileEditDialog";
 import { roleConfig } from "./UserProfileMenu";
 
@@ -22,7 +22,7 @@ const triggerClass = "flex h-10 items-center rounded-lg text-slate-600 hover:bg-
 const iconTriggerClass = `${triggerClass} w-10 flex-shrink-0 justify-center`;
 
 /** One-row account bar at the bottom of the sidebar: name, settings, notifications. */
-export function PersonalSettingsPanel() {
+export function PersonalSettingsPanel({ collapsed = false, expand }: { collapsed?: boolean; expand?: () => void } = {}) {
   const { user } = useAuth();
   const { i18n, t } = useTranslation();
   const changeLanguage = useLanguageChange();
@@ -32,6 +32,18 @@ export function PersonalSettingsPanel() {
   const role = user.role || "user";
   const roleInfo = roleConfig[role] || roleConfig.user;
   const name = user.name || t('common.user');
+
+  if (collapsed) {
+    // The narrow sidebar keeps the unread mark visible; the other controls need it expanded.
+    return (
+      <div className="flex flex-col items-center gap-1 border-t border-slate-200 pt-2" data-testid="personal-settings">
+        <AnnouncementBell className={iconTriggerClass} />
+        <button type="button" className={iconTriggerClass} onClick={expand} aria-label={t('menu.personalSettings')} title={t('menu.personalSettings')} data-testid="sidebar-personal-settings-toggle">
+          <Settings className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center gap-1 border-t border-slate-200 pt-2" data-testid="personal-settings">
@@ -84,15 +96,7 @@ export function PersonalSettingsPanel() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Popover>
-        <PopoverTrigger className={iconTriggerClass} aria-label={t('menu.notifications')} title={t('menu.notifications')} data-testid="sidebar-notifications">
-          <Bell className="h-4 w-4" aria-hidden />
-        </PopoverTrigger>
-        <PopoverContent side="top" align="end" className="w-64">
-          <p className="text-sm font-semibold text-slate-900">{t('menu.notifications')}</p>
-          <p className="mt-2 text-sm text-slate-500" data-testid="sidebar-notifications-empty">{t('menu.noNotifications')}</p>
-        </PopoverContent>
-      </Popover>
+      <AnnouncementBell className={iconTriggerClass} />
 
       <OwnProfileEditDialog open={showProfileEdit} onOpenChange={setShowProfileEdit} />
     </div>

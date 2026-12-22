@@ -62,6 +62,7 @@ Preferred communication style: Simple, everyday language.
   - `i18n.ts` — `supported_languages`, `scenario_translations`, `persona_translations`, `category_translations`, `organization_translations`, `evaluation_criteria_set_translations`, `evaluation_dimension_translations`
   - `settings.ts` — `system_settings`
   - `sessions.ts` — `sessions` (JWT session store)
+  - `announcements.ts` — `announcements`, `announcement_reads` (system-admin notices under the sidebar notification icon, read state per user; managed in `/system-admin`, routes at `/api/announcements`)
 - **Scenario Soft Delete**: Scenarios use soft deletion (`is_deleted` flag) to preserve historical data while blocking new interactions.
 
 ## Media Storage (Object Storage)

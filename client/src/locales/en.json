@@ -1,4 +1,27 @@
 {
+  "announcements": {
+    "loadError": "Could not load announcements.",
+    "newBadge": "New",
+    "unread": "{{count}} unread announcements",
+    "admin": {
+      "tab": "Announcements",
+      "description": "Post and manage notices shown under the notification icon.",
+      "create": "New announcement",
+      "editTitle": "Edit announcement",
+      "title": "Title",
+      "content": "Content",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmTitle": "Delete this announcement?",
+      "confirmBody": "It will be removed from every user's list.",
+      "empty": "No announcements yet.",
+      "saved": "Announcement saved.",
+      "deleted": "Announcement deleted.",
+      "failed": "The request could not be completed."
+    }
+  },
   "liveAvatar": {
     "blockers": {
       "avatar_persona_mismatch": "The selected partner is not the partner assigned to this conversation. Return to the scenario details and select the assigned partner.",

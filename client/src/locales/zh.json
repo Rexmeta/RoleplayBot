@@ -1,4 +1,27 @@
 {
+  "announcements": {
+    "loadError": "无法加载公告。",
+    "newBadge": "新",
+    "unread": "{{count}} 条未读公告",
+    "admin": {
+      "tab": "公告",
+      "description": "发布和管理通知图标中显示的公告。",
+      "create": "新建公告",
+      "editTitle": "编辑公告",
+      "title": "标题",
+      "content": "内容",
+      "save": "保存",
+      "cancel": "取消",
+      "edit": "编辑",
+      "delete": "删除",
+      "confirmTitle": "要删除此公告吗？",
+      "confirmBody": "该公告将从所有用户的列表中移除。",
+      "empty": "暂无公告。",
+      "saved": "公告已保存。",
+      "deleted": "公告已删除。",
+      "failed": "无法完成请求。"
+    }
+  },
   "microphone": {
     "requesting": "正在检查麦克风权限...",
     "allowPrompt": "请在浏览器的麦克风提示中选择“允许”。录音仍然仅在按下录音按钮时开始。",

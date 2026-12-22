@@ -1,4 +1,27 @@
 {
+  "announcements": {
+    "loadError": "お知らせを読み込めませんでした。",
+    "newBadge": "新着",
+    "unread": "未読のお知らせ {{count}}件",
+    "admin": {
+      "tab": "お知らせ",
+      "description": "通知アイコンに表示するお知らせを登録・管理します。",
+      "create": "新しいお知らせ",
+      "editTitle": "お知らせを編集",
+      "title": "タイトル",
+      "content": "内容",
+      "save": "保存",
+      "cancel": "キャンセル",
+      "edit": "編集",
+      "delete": "削除",
+      "confirmTitle": "このお知らせを削除しますか？",
+      "confirmBody": "すべてのユーザーの一覧から削除されます。",
+      "empty": "お知らせはまだありません。",
+      "saved": "お知らせを保存しました。",
+      "deleted": "お知らせを削除しました。",
+      "failed": "リクエストを処理できませんでした。"
+    }
+  },
   "microphone": {
     "requesting": "マイクの権限を確認中...",
     "allowPrompt": "ブラウザのマイク使用要求で「許可」を選んでください。録音は録音開始ボタンを押したときに始まります。",

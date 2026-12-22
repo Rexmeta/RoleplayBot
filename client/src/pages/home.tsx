@@ -767,7 +767,7 @@ export default function Home() {
           <div>
             <ScenarioSelector
             sidebarHeader={(collapsed) => <CreateMenu compact={collapsed} />}
-            sidebarFooter={<PersonalSettingsPanel />}
+            sidebarFooter={(state) => <PersonalSettingsPanel {...state} />}
               onScenarioSelect={handleScenarioSelect}
               detailScenario={scenarioDetail}
               onDetailScenarioChange={setScenarioDetail}

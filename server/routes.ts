@@ -24,6 +24,7 @@ import createGuestDemoRouter from "./routes/guestDemo";
 import createScenarioRunsRouter from "./routes/scenarioRuns";
 import createAnalyticsRouter from "./routes/analytics";
 import createBookmarksRouter from "./routes/bookmarks";
+import createAnnouncementsRouter from "./routes/announcements";
 import createScenariosRouter from "./routes/scenarios";
 import createAdminScenariosRouter from "./routes/adminScenarios";
 import createAdminPersonasRouter from "./routes/adminPersonas";
@@ -252,6 +253,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
 
   // Routers that use relative paths — mount at their domain prefix
   app.use('/api/bookmarks', createBookmarksRouter(isAuthenticated));
+  app.use('/api/announcements', createAnnouncementsRouter(isAuthenticated));
   app.use('/api/scenarios', createScenariosRouter(isAuthenticated));
   app.use('/api/conversations', createConversationsRouter(isAuthenticated));
   app.use('/api/simulation', createSimulationRouter(isAuthenticated));

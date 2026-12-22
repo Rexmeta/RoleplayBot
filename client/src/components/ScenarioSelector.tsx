@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ComplexScenario } from "@/lib/scenario-system";
-import { Search, SlidersHorizontal, Folder, X, PanelLeftClose, PanelLeftOpen, Settings, Users, Clock, Play, SearchX } from "lucide-react";
+import { Search, SlidersHorizontal, Folder, X, PanelLeftClose, PanelLeftOpen, Users, Clock, Play, SearchX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { toMediaUrl } from "@/lib/mediaUrl";
@@ -40,7 +40,7 @@ interface ScenarioSelectorProps {
   /** Pinned to the top of the desktop sidebar; `collapsed` asks for an icon-sized version. */
   sidebarHeader?: (collapsed: boolean) => ReactNode;
   /** Pinned to the bottom of the desktop sidebar. */
-  sidebarFooter?: ReactNode;
+  sidebarFooter?: (state: { collapsed: boolean; expand: () => void }) => ReactNode;
 }
 
 const EMPTY_FILTERS: ScenarioFilters = {
@@ -292,20 +292,7 @@ export default function ScenarioSelector({
                 </div>
               )}
               </div>
-              {sidebarFooter && (sidebarCollapsed ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setSidebarCollapsed(false)}
-                  aria-label={t('menu.personalSettings')}
-                  title={t('menu.personalSettings')}
-                  className="h-11 w-11 flex-shrink-0 rounded-xl border-slate-200 bg-white text-indigo-800"
-                  data-testid="sidebar-personal-settings-toggle"
-                >
-                  <Settings className="h-4 w-4" />
-                </Button>
-              ) : sidebarFooter)}
+              {sidebarFooter?.({ collapsed: sidebarCollapsed, expand: () => setSidebarCollapsed(false) })}
             </div>
           </aside>}
 

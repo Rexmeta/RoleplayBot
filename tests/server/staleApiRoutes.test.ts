@@ -81,6 +81,7 @@ const SERVER_FILES_ABSOLUTE: string[] = [
 const SERVER_FILES_RELATIVE: Array<{ file: string; prefix: string }> = [
   { file: "server/routes/tavus.ts",           prefix: "/api/tavus" },
   { file: "server/routes/bookmarks.ts",       prefix: "/api/bookmarks" },
+  { file: "server/routes/announcements.ts",   prefix: "/api/announcements" },
   { file: "server/routes/scenarios.ts",        prefix: "/api/scenarios" },
   { file: "server/routes/conversations.ts",    prefix: "/api/conversations" },
   { file: "server/routes/conversationLedger.ts", prefix: "/api/conversations/:id/ledger" },

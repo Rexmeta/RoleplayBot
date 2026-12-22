@@ -1,4 +1,27 @@
 {
+  "announcements": {
+    "loadError": "공지를 불러오지 못했습니다.",
+    "newBadge": "새 글",
+    "unread": "읽지 않은 공지 {{count}}개",
+    "admin": {
+      "tab": "공지사항",
+      "description": "알림 아이콘에 표시할 공지를 등록하고 관리합니다.",
+      "create": "새 공지",
+      "editTitle": "공지 수정",
+      "title": "제목",
+      "content": "내용",
+      "save": "저장",
+      "cancel": "취소",
+      "edit": "수정",
+      "delete": "삭제",
+      "confirmTitle": "이 공지를 삭제할까요?",
+      "confirmBody": "삭제하면 모든 사용자의 목록에서 사라집니다.",
+      "empty": "등록된 공지가 없습니다.",
+      "saved": "공지를 저장했습니다.",
+      "deleted": "공지를 삭제했습니다.",
+      "failed": "요청을 처리하지 못했습니다."
+    }
+  },
   "liveAvatar": {
     "blockers": {
       "avatar_persona_mismatch": "선택한 상대가 현재 대화에 배정된 상대와 다릅니다. 시나리오 상세로 돌아가 배정된 상대를 선택해 주세요.",

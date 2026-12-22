@@ -11,6 +11,11 @@ vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "u1", name: "Tester", email: "tester@example.com", role: "admin" }, logout: vi.fn() }),
 }));
 
+vi.mock("@/components/announcements/useAnnouncements", () => ({
+  ANNOUNCEMENTS_KEY: "/api/announcements",
+  useAnnouncements: () => ({ data: [], isError: false, refetch: vi.fn() }),
+}));
+
 const wrap = (node: React.ReactNode) =>
   render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 const openMenu = () => fireEvent.keyDown(screen.getByTestId("mypage-button"), { key: "Enter" });

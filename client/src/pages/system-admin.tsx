@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { AnnouncementManager } from "@/components/announcements/AnnouncementManager";
 import { AdminWorkspace, WorkspacePanel, type WorkspaceSectionDef } from "@/components/admin/contentEditor";
 import { UserEditor } from "@/components/admin/userEditor/UserEditor";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,7 +39,7 @@ import DuplexSettingsPanel from "@/components/admin/DuplexSettingsPanel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Search, Users, Shield, UserCog, Loader2, User, KeyRound, Eye, EyeOff, FolderTree, Plus, Pencil, Trash2, GripVertical, Settings, Save, CheckCircle, XCircle, ExternalLink, Activity, DollarSign, Zap, TrendingUp, Calendar, RefreshCw, Languages, Building2, AlertCircle, Key, CreditCard, ShoppingBag, UserX, MoreHorizontal, Database, Clock3, Download } from "lucide-react";
+import { Bell, Search, Users, Shield, UserCog, Loader2, User, KeyRound, Eye, EyeOff, FolderTree, Plus, Pencil, Trash2, GripVertical, Settings, Save, CheckCircle, XCircle, ExternalLink, Activity, DollarSign, Zap, TrendingUp, Calendar, RefreshCw, Languages, Building2, AlertCircle, Key, CreditCard, ShoppingBag, UserX, MoreHorizontal, Database, Clock3, Download } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1161,6 +1162,7 @@ export default function SystemAdminPage() {
     { id: "companies", label: t('systemAdmin.tabs.hierarchy', '조직/카테고리'), description: t("adminConsole.systemAdmin.hierarchyDesc"), group: t("adminConsole.systemAdmin.groupUsers"), icon: FolderTree },
     { id: "languages", label: t('systemAdmin.tabs.languages'), description: t("adminConsole.systemAdmin.languagesDesc"), group: t("adminConsole.systemAdmin.groupUsers"), icon: Languages },
     { id: "settings", label: t('systemAdmin.tabs.settings'), description: t("adminConsole.systemAdmin.settingsDesc"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Settings, kind: "form" },
+    { id: "announcements", label: t('announcements.admin.tab'), description: t("announcements.admin.description"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Bell },
     { id: "ai-usage", label: t('systemAdmin.tabs.aiUsage'), description: t("adminConsole.systemAdmin.aiUsageDesc"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Activity },
     { id: "database-backup", label: t("adminConsole.backup.tab"), description: t("adminConsole.backup.tabDesc"), group: t("adminConsole.systemAdmin.groupPlatform"), icon: Database },
     { id: "agent-keys", label: t('systemAdmin.tabs.agentKeys', 'API키'), description: t("adminConsole.systemAdmin.agentKeysDesc"), group: t("adminConsole.systemAdmin.groupIntegration"), icon: KeyRound },
@@ -2081,6 +2083,10 @@ export default function SystemAdminPage() {
             <DefaultIntroVideoManager />
 
             <RetentionSettingCard systemSettings={systemSettings} />
+          </WorkspacePanel>
+
+          <WorkspacePanel id="announcements">
+            <AnnouncementManager />
           </WorkspacePanel>
 
           <WorkspacePanel id="ai-usage">
