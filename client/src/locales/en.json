@@ -334,6 +334,15 @@
     "user": "User"
   },
   "menu": {
+    "create": {
+      "button": "New",
+      "scenario": "Scenario (manual)",
+      "aiScenario": "Scenario with AI",
+      "culture": "Culture Map profile",
+      "persona": "Persona",
+      "criteria": "Evaluation criteria set",
+      "organization": "Organization"
+    },
     "settings": "Settings",
     "notifications": "Notifications",
     "noNotifications": "No new notifications",

@@ -1,3 +1,4 @@
+import { useCreateRequest } from "@/hooks/useCreateRequest";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
@@ -22,6 +23,7 @@ export function CultureMapWorkspace() {
   const [createOpen, setCreateOpen] = useState(false);
   const createButtonRef = useRef<HTMLButtonElement>(null);
   const createdRef = useRef(false);
+  useCreateRequest("culture", () => setCreateOpen(true));
   const closeCreate = () => { createdRef.current = false; setCreateOpen(false); };
   const onCreated = () => {
     createdRef.current = true;

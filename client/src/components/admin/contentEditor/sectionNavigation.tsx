@@ -64,11 +64,13 @@ function useRovingKeys(sections: readonly SectionDef[], active: string, onSelect
 }
 
 /** Grouped desktop sidebar. */
-export function SectionSidebar({ sections, active, onSelect, label, tabs, disabled }: NavProps) {
+export function SectionSidebar({ sections, active, onSelect, label, tabs, disabled, header }: NavProps & { header?: React.ReactNode }) {
   const groups = Array.from(new Set(sections.map(s => s.group)));
   const onKeyDown = useRovingKeys(sections, active, onSelect);
   return <nav className="scenario-editor-nav" aria-label={label} role={tabs ? 'tablist' : undefined}
     aria-orientation={tabs ? 'vertical' : undefined} onKeyDown={onKeyDown}>
+    {/* Menu keys (also from portals) must not move between sections. */}
+    {header && <div role="presentation" onKeyDown={e => e.stopPropagation()}>{header}</div>}
     {groups.map(group => <div key={group} role={tabs ? 'presentation' : undefined}>
       <p aria-hidden={tabs ? true : undefined}>{group}</p>
       {sections.filter(s => s.group === group).map(s =>

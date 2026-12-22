@@ -177,6 +177,15 @@
     "user": "一般ユーザー"
   },
   "menu": {
+    "create": {
+      "button": "新規作成",
+      "scenario": "シナリオを手動作成",
+      "aiScenario": "AIでシナリオ作成",
+      "culture": "Culture Mapプロフィール",
+      "persona": "ペルソナ",
+      "criteria": "評価基準セット",
+      "organization": "組織"
+    },
     "settings": "設定",
     "notifications": "通知",
     "noNotifications": "新しい通知はありません",

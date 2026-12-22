@@ -177,6 +177,15 @@
     "user": "普通用户"
   },
   "menu": {
+    "create": {
+      "button": "新建",
+      "scenario": "手动创建场景",
+      "aiScenario": "用 AI 创建场景",
+      "culture": "Culture Map 档案",
+      "persona": "角色",
+      "criteria": "评估标准集",
+      "organization": "组织"
+    },
     "settings": "设置",
     "notifications": "通知",
     "noNotifications": "没有新通知",

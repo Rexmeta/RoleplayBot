@@ -1,3 +1,4 @@
+import { useCreateRequest } from "@/hooks/useCreateRequest";
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -1353,6 +1354,8 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
       createMutation.mutate(payload);
     }
   };
+
+  useCreateRequest("persona", openCreate, !isLoading && !error);
 
   if (isLoading) {
     return <div className="text-center py-8">{t('admin.personaManager.loading')}</div>;

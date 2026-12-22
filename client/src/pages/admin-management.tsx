@@ -12,6 +12,7 @@ import { EvaluationCriteriaManager } from "@/components/admin/EvaluationCriteria
 import { ScenarioOverrideManager } from "@/components/admin/ScenarioOverrideManager";
 import { OrganizationPersonaImageManager } from "@/components/admin/OrganizationPersonaImageManager";
 import { AppHeader } from "@/components/AppHeader";
+import { CreateMenu } from "@/components/CreateMenu";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
 import { CultureMapWorkspace } from "@/components/admin/cultureMap/CultureMapWorkspace";
@@ -87,7 +88,8 @@ export default function AdminManagement() {
 
   useEffect(() => {
     if (urlTab) setActiveTab(urlTab);
-  }, [urlTab]);
+    // `search` too: the sidebar "new" menu can target the same tab again after the user moved away.
+  }, [urlTab, search]);
 
   useEffect(() => {
     const onDirty = (event: Event) => setOverrideDirty(Boolean((event as CustomEvent<boolean>).detail));
@@ -116,6 +118,7 @@ export default function AdminManagement() {
       <AdminWorkspace
         testId="admin-management"
         idPrefix="admin-management"
+        navHeader={<CreateMenu />}
         title={t('admin.contentManagement.title')}
         breadcrumb={t("admin.contentManagement.workspace.breadcrumb")}
         sections={sections}

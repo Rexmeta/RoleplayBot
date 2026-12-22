@@ -1,3 +1,4 @@
+import { useCreateRequest } from "@/hooks/useCreateRequest";
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import React, { useState, useMemo, useRef } from 'react';
 import { useDefaultSourceLocale } from '@/lib/localeUtils';
@@ -2058,6 +2059,12 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
       variant: failCount > 0 ? 'destructive' : 'default',
     });
   };
+
+  useCreateRequest("scenario", () => {
+    resetForm();
+    setEditingScenario(null);
+    setIsCreateOpen(true);
+  }, !isLoading);
 
   if (isLoading) {
     return (

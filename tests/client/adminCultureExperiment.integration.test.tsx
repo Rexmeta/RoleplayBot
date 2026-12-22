@@ -9,7 +9,7 @@ import { newCultureValues } from "@shared/cultureMap";
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "admin", role: "admin" } }) }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest }));
-vi.mock("wouter", () => ({ useSearch: () => "" }));
+vi.mock("wouter", () => ({ useSearch: () => "", useLocation: () => ["/admin-management", vi.fn()] }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: () => <header>콘텐츠 관리</header> }));
 vi.mock("@/components/admin/OrganizationCategoryTree", () => ({ OrganizationCategoryTree: () => null }));
 vi.mock("@/components/admin/ScenarioManager", () => ({ ScenarioManager: () => null }));

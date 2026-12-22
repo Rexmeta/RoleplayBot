@@ -45,6 +45,8 @@ export type AdminWorkspaceProps = {
   /** Keep visited sections mounted (hidden) instead of unmounting them. */
   keepVisited?: boolean;
   headerActions?: React.ReactNode; sectionActions?: React.ReactNode;
+  /** Rendered above the desktop section list. */
+  navHeader?: React.ReactNode;
   /** Rendered between the section heading and its content (filters, notices). */
   toolbar?: React.ReactNode;
   /** Overrides the footer explanation for the active section. */
@@ -61,7 +63,7 @@ const defaultClose = () => {
 
 export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveChange, onClose = defaultClose, closeLabel,
   dirty = false, dirtyLabel, pending = false, onDiscard, keepVisited = false,
-  headerActions, sectionActions, toolbar, footerNote, hideSectionHeading = false,
+  headerActions, sectionActions, navHeader, toolbar, footerNote, hideSectionHeading = false,
   idPrefix = 'workspace', testId, children }: AdminWorkspaceProps) {
   const root = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
@@ -144,7 +146,7 @@ export function AdminWorkspace({ title, breadcrumb, sections, active, onActiveCh
     </header>
     <div className="admin-workspace-body">
       <div className="scenario-editor-layout">
-         <SectionSidebar sections={sections} active={section.id} onSelect={select} label={t('admin.contentManagement.workspace.navigationLabel', { title })} tabs={tabs} disabled={pending} />
+         <SectionSidebar header={navHeader} sections={sections} active={section.id} onSelect={select} label={t('admin.contentManagement.workspace.navigationLabel', { title })} tabs={tabs} disabled={pending} />
         <main className="scenario-editor-main">
           {(!hideSectionHeading || sectionActions) && <div className="scenario-editor-heading">
             {!hideSectionHeading && <div className="min-w-0">

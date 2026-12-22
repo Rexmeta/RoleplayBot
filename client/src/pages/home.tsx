@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/components/AppHeader";
+import { CreateMenu } from "@/components/CreateMenu";
 import { PersonalSettingsPanel } from "@/components/PersonalSettingsPanel";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { GuestDemoBanner } from "@/components/GuestDemoBanner";
@@ -765,6 +766,7 @@ export default function Home() {
         {currentView === "scenarios" && (
           <div>
             <ScenarioSelector
+            sidebarHeader={(collapsed) => <CreateMenu compact={collapsed} />}
             sidebarFooter={<PersonalSettingsPanel />}
               onScenarioSelect={handleScenarioSelect}
               detailScenario={scenarioDetail}

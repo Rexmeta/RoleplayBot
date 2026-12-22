@@ -1,3 +1,4 @@
+import { useCreateRequest } from "@/hooks/useCreateRequest";
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { NameTranslationFields, saveNameTranslations, useNameTranslations, type TranslationChange } from "@/components/admin/NameTranslationFields";
 import { useState, useMemo } from 'react';
@@ -354,6 +355,9 @@ export function OrganizationCategoryTree() {
   }, [organizations, categories, treeSearch, companyFilter, activeFilter]);
 
   const isLoading = orgsLoading || categoriesLoading;
+
+  useCreateRequest("organization", openCreateOrgDialog,
+    !isLoading && Boolean(canManageOrgs) && !(isAdmin && companies.length === 0));
 
   if (isLoading) {
     return (

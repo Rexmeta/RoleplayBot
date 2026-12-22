@@ -1,3 +1,4 @@
+import { useCreateRequest } from "@/hooks/useCreateRequest";
 import { useState, useEffect, Fragment } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ export function AIScenarioGenerator({ onGenerated }: AIGeneratorProps) {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  useCreateRequest("ai-scenario", () => setIsOpen(true));
   const [aiFilledFields, setAiFilledFields] = useState<Set<string>>(new Set());
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showResetAutoFilledConfirm, setShowResetAutoFilledConfirm] = useState(false);

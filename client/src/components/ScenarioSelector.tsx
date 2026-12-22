@@ -37,6 +37,8 @@ interface ScenarioSelectorProps {
   };
   /** Optional content rendered below exploration filters (e.g. compact dashboard) */
   sidebarContent?: ReactNode;
+  /** Pinned to the top of the desktop sidebar; `collapsed` asks for an icon-sized version. */
+  sidebarHeader?: (collapsed: boolean) => ReactNode;
   /** Pinned to the bottom of the desktop sidebar. */
   sidebarFooter?: ReactNode;
 }
@@ -74,6 +76,7 @@ export default function ScenarioSelector({
   detailScenario: controlledDetailScenario,
   onDetailScenarioChange,
   sidebarContent,
+  sidebarHeader,
   sidebarFooter,
 }: ScenarioSelectorProps) {
   const { t } = useTranslation();
@@ -249,6 +252,7 @@ export default function ScenarioSelector({
           {isDesktop && <aside className="hidden lg:block" aria-label={t('scenario.exploreSidebar', '시나리오 탐색')} data-testid="scenario-sidebar">
             {/* top offset clears the sticky page header so the footer stays on screen */}
             <div className="sticky top-[5.75rem] flex h-[calc(100dvh-6.5rem)] flex-col">
+              {sidebarHeader?.(sidebarCollapsed)}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:thin]">
               {sidebarCollapsed ? (
                 <Button

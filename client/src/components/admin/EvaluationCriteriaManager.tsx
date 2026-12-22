@@ -1,3 +1,4 @@
+import { useCreateRequest } from "@/hooks/useCreateRequest";
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useState, useMemo, Fragment } from "react";
 import { useDefaultSourceLocale } from "@/lib/localeUtils";
@@ -606,6 +607,11 @@ export function EvaluationCriteriaManager() {
     setTransferTargetOperatorId(set.ownerOperatorId || '');
     setIsTransferDialogOpen(true);
   };
+
+  useCreateRequest("criteria", () => {
+    resetFormData();
+    setIsCreateDialogOpen(true);
+  }, !isLoading);
 
   if (isLoading) {
     return (

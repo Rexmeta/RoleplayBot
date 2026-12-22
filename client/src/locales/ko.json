@@ -334,6 +334,15 @@
     "user": "일반유저"
   },
   "menu": {
+    "create": {
+      "button": "새로 만들기",
+      "scenario": "시나리오 직접 만들기",
+      "aiScenario": "AI로 시나리오 만들기",
+      "culture": "Culture Map 프로필",
+      "persona": "페르소나",
+      "criteria": "평가기준 세트",
+      "organization": "조직"
+    },
     "settings": "설정",
     "notifications": "알림",
     "noNotifications": "새 알림이 없습니다",
