@@ -853,6 +853,7 @@ export default function Home() {
                 tradeoff: translated.tradeoff,
                 mbti: p.mbti || p.id?.toUpperCase(),
                 videos: p.videos,
+                portraitImage: p.image || p.expressions?.neutral,
                 liveAvatarConfigured: p.liveAvatarConfigured,
               };
             })}

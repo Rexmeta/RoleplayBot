@@ -94,7 +94,7 @@ export function SimplePersonaSelector({
       const genderFolder = persona.gender || 'male';
       const mbtiId = persona.mbti?.toLowerCase() || 'default';
       // 서버가 사용자 언어에 맞춰 확정한 이미지를 우선 사용한다.
-      const resolved = persona.image || (persona.expressions as any)?.neutral;
+      const resolved = (persona as any).portraitImage;
       map[persona.id] = toMediaUrl(resolved || `personas/${mbtiId}/${genderFolder}/neutral.webp`);
     }
     return map;
