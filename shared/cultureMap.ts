@@ -60,6 +60,16 @@ export const cultureOriginSchema = z.object({
   originalProfile: cultureDatasetProfileSchema,
   axisTransforms: z.tuple([z.literal("persuading:100-x")]),
 }).strict();
+/** Optional per-language display text for user-defined profiles. Empty fields fall back to the base value. */
+const cultureTranslationSchema = z.object({
+  name: z.string().trim().max(150),
+  country: z.string().trim().max(100),
+  region: z.string().trim().max(100),
+  description: z.string().trim().max(2000),
+}).partial().strict();
+export const cultureTranslationsSchema = z.object({ ko: cultureTranslationSchema, en: cultureTranslationSchema }).partial().strict();
+export type CultureTranslations = z.infer<typeof cultureTranslationsSchema>;
+export type CultureTranslatedField = keyof z.infer<typeof cultureTranslationSchema>;
 export const cultureProfileInputSchema = z.object({
   name: z.string().trim().min(1).max(150),
   country: z.string().trim().min(1).max(100),
@@ -70,6 +80,7 @@ export const cultureProfileInputSchema = z.object({
   visibility: z.enum(["private", "shared"]).default("private"),
   origin: cultureOriginSchema.optional(),
   assessment: cultureAssessmentSchema.optional(),
+  translations: cultureTranslationsSchema.optional(),
 }).strict();
 export type CultureValues = z.infer<typeof cultureValuesSchema>;
 export type CultureSource = z.infer<typeof cultureSourceSchema>;

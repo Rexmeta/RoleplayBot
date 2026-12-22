@@ -11,9 +11,10 @@ import {
   Legend,
 } from "recharts";
 import { Button } from "@/components/ui/button";
-import { CULTURE_DIMENSIONS, EDITORIAL_CULTURE_NOTICE } from "@shared/cultureMap";
+import { CULTURE_DIMENSIONS } from "@shared/cultureMap";
 import type { CultureProfile } from "@shared/cultureMap";
 import { compareCultureProfiles, cultureProfileConfidence, CULTURE_SIMILARITY_THRESHOLD } from "@shared/cultureComparison";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 import { Copy, Eye, X } from "lucide-react";
 import { CultureProfileTypeBadge, getCultureProfileTypeKey } from "./CultureProfileTypeBadge";
 
@@ -28,7 +29,7 @@ type CultureProfileComparisonProps = {
 
 const SERIES_COLORS = ["#61A9BD", "#CED14E", "#DD83C9", "#1F74AD", "#E98E2E"];
 export function CultureProfileComparison({
-  profiles,
+  profiles: storedProfiles,
   onRemove,
   onClear,
   onInspect,
@@ -36,6 +37,9 @@ export function CultureProfileComparison({
   duplicatePending,
 }: CultureProfileComparisonProps) {
   const { t, i18n } = useTranslation();
+  const localize = useLocalizedCulture();
+  const profiles = useMemo(() => storedProfiles.map(localize), [storedProfiles, localize]);
+  const stored = (profile: CultureProfile) => storedProfiles.find((item) => item.id === profile.id) ?? profile;
   const [referenceId, setReferenceId] = useState(profiles[0]?.id ?? "");
   const validReferenceId = profiles.some((profile) => profile.id === referenceId) ? referenceId : profiles[0]?.id ?? "";
   const reference = profiles.find((profile) => profile.id === validReferenceId) ?? profiles[0];
@@ -153,8 +157,8 @@ export function CultureProfileComparison({
                       </label>
                       {reference && <div className="mt-1 flex flex-wrap items-center gap-2"><CultureProfileTypeBadge profile={reference} /><p className="text-xs text-slate-500">{t("admin.contentManagement.cultureManager.comparison.referenceConfidence", { confidence: t(`admin.contentManagement.cultureManager.origin.confidence.${cultureProfileConfidence(reference)}`) })}</p></div>}
                       {reference && <div className="mt-1.5 flex justify-end gap-1">
-                        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onInspect(reference)}><Eye className="h-3 w-3" />{t("admin.contentManagement.cultureManager.comparison.ui.inspect")}</Button>
-                        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={duplicatePending} onClick={() => onDuplicate(reference)}><Copy className="h-3 w-3" />{t("admin.contentManagement.cultureManager.comparison.ui.duplicate")}</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onInspect(stored(reference))}><Eye className="h-3 w-3" />{t("admin.contentManagement.cultureManager.comparison.ui.inspect")}</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={duplicatePending} onClick={() => onDuplicate(stored(reference))}><Copy className="h-3 w-3" />{t("admin.contentManagement.cultureManager.comparison.ui.duplicate")}</Button>
                       </div>}
                     </div>
                   </div>
@@ -169,8 +173,8 @@ export function CultureProfileComparison({
                           <p className="mt-0.5 text-xs text-slate-500">{t("admin.contentManagement.cultureManager.comparison.ui.sourceConfidence", { confidence: t(`admin.contentManagement.cultureManager.origin.confidence.${cultureProfileConfidence(profile)}`) })}</p>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <Button type="button" variant="outline" size="sm" className="h-8 gap-1 px-2" onClick={() => onInspect(profile)}><Eye className="h-3.5 w-3.5" />{t("admin.contentManagement.cultureManager.comparison.ui.inspect")}</Button>
-                          <Button type="button" variant="outline" size="sm" className="h-8 gap-1 px-2" disabled={duplicatePending} onClick={() => onDuplicate(profile)}><Copy className="h-3.5 w-3.5" />{t("admin.contentManagement.cultureManager.comparison.ui.duplicate")}</Button>
+                          <Button type="button" variant="outline" size="sm" className="h-8 gap-1 px-2" onClick={() => onInspect(stored(profile))}><Eye className="h-3.5 w-3.5" />{t("admin.contentManagement.cultureManager.comparison.ui.inspect")}</Button>
+                          <Button type="button" variant="outline" size="sm" className="h-8 gap-1 px-2" disabled={duplicatePending} onClick={() => onDuplicate(stored(profile))}><Copy className="h-3.5 w-3.5" />{t("admin.contentManagement.cultureManager.comparison.ui.duplicate")}</Button>
                           <Button type="button" variant="ghost" size="sm" aria-label={t("admin.contentManagement.cultureManager.comparison.remove", { name: profile.name })} className="h-8 w-8 p-0" onClick={() => onRemove(profile.id)}><X className="h-4 w-4" /></Button>
                         </div>
                       </div>

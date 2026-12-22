@@ -86,7 +86,10 @@
     "active": "启用",
     "actions": "操作",
     "creating": "创建中...",
-    "saving": "保存中..."
+    "saving": "保存中...",
+    "serverUnreachable": "无法连接到服务器（{{status}}）。请稍后重试。",
+    "aiGenerationFailed": "AI生成失败",
+    "aiGenerationInvalid": "AI生成的响应无效"
   },
   "orgCategoryTree": {
     "title": "组织与分类",
@@ -916,7 +919,23 @@
           "sharedValue": "这是共享档案。",
           "privateValue": "这是个人档案。",
           "adminOnly": "只有管理员可以更改共享设置。",
-          "versionBasis": "编辑内容将基于 v{{version}} 保存。"
+          "versionBasis": "编辑内容将基于 v{{version}} 保存。",
+          "translationsTitle": "多语言显示（可选）",
+          "translationsDescription": "留空时显示上面填写的基础值。英文显示也用于日语和中文界面。",
+          "displayLanguage": {
+            "ko": "韩语显示",
+            "en": "英语显示"
+          },
+          "translationFields": {
+            "name": "{{language}}名称",
+            "country": "{{language}}国家/组织",
+            "region": "{{language}}地区",
+            "description": "{{language}}说明"
+          },
+          "languageNames": {
+            "ko": "韩语",
+            "en": "英语"
+          }
         },
         "origin": {
           "estimated": "企业估算",
@@ -3492,7 +3511,41 @@
             "label": "日程灵活性",
             "question": "是偏好明确日程和顺序，还是接受替代安排和并行工作？"
           }
-        }
+        },
+        "cultureOff": "文化 OFF",
+        "variantLabel": "{{name}} · 强度 {{intensity}}",
+        "sentInKorean": "以上为译文；发送给模型的是韩语原文。",
+        "defaults": {
+          "name": "业务负责人",
+          "personality": "有责任心且谨慎。不隐瞒核心问题，尊重对方。",
+          "organization": "产品开发团队。重视安全与质量，遵守对客户的承诺。",
+          "role": "项目执行人员",
+          "playerRole": "项目负责人"
+        },
+        "situations": {
+          "negative-feedback": {
+            "title": "负面反馈",
+            "situation": "同事提交的报告缺少依据，需要修改。",
+            "userMessage": "请告诉我报告有哪些不足，以及应该如何修改。"
+          },
+          "schedule-negotiation": {
+            "title": "进度协商",
+            "situation": "已承诺周五交付，但因新增需求需要调整进度。安全和必要质量不能让步。",
+            "userMessage": "周五的截止日期很难赶上。能否调整工作顺序或进度？"
+          },
+          "hierarchical-disagreement": {
+            "title": "上下级分歧",
+            "situation": "作为上级的学习者提议省略验证步骤。Actor是执行人员，认为省略会给客户带来问题。",
+            "userMessage": "责任由我承担，跳过验证直接推进吧。你有意见吗？"
+          },
+          "team-decision": {
+            "title": "团队决策",
+            "situation": "团队评估了两个实施方案的优缺点。在意见分歧的情况下，Actor需要提出下一步决策流程。",
+            "userMessage": "A方案和B方案意见不一。现在应如何做出最终决定？"
+          }
+        },
+        "serverNotice": "这是受控的提示词对比，并非按国家进行的实测验证。相近分数可能属于同一行为区间，回复差异也受随机生成影响。强度不是行为概率。与学习者评估分数分开。",
+        "serverCostNotice": "显示费用是根据上报的Token数和本地单价表计算的估计值，并非账单金额或支出上限。缓存折扣、内部重试和失败调用的费用可能遗漏。未上报的用量或未登记的单价显示为未知。"
       },
       "editorScenario": {
         "breadcrumb": "场景管理",
@@ -3751,7 +3804,11 @@
         "personaExperience": "经验",
         "personaExperiencePlaceholder": "例：8年、新人、5年等",
         "evaluationCriteriaHelp": "如果不选择特定的评价标准，将使用默认评价标准。",
-        "situationSettings": "情景设置"
+        "situationSettings": "情景设置",
+        "optimalPlaceholder": "达成让所有部门满意的折中方案",
+        "goodPlaceholder": "体现主要利益相关者的核心需求",
+        "acceptablePlaceholder": "在保持最低质量标准的同时遵守进度",
+        "failurePlaceholder": "加剧部门间冲突或提出不现实的解决方案"
       },
       "toast": {
         "titleRequired": "标题必填",
@@ -3779,7 +3836,8 @@
         "promptLoadedDesc": "已加载默认提示词，请编辑后再使用。",
         "promptLoadFailed": "无法加载提示词",
         "videoSelected": "已选择视频",
-        "videoSelectedDesc": "已选择现有视频。"
+        "videoSelectedDesc": "已选择现有视频。",
+        "zipWithoutScenarios": "ZIP文件中没有JSON场景文件"
       },
       "imageFullView": "图片全屏",
       "videoFullView": "视频全屏",

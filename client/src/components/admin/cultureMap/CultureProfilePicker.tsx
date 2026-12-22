@@ -14,6 +14,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { CultureProfileTypeBadge } from "./CultureProfileTypeBadge";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 
 type Props = {
   profiles: CultureProfile[];
@@ -38,14 +39,16 @@ function profileSecondary(profile: CultureProfile) {
 
 export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled, id }: Props) {
   const { t } = useTranslation();
+  const localize = useLocalizedCulture();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [sourceType, setSourceType] = useState<ProfileSourceType>("all");
   const [region, setRegion] = useState("all");
   const [confidence, setConfidence] = useState("all");
   const regions = useMemo(
-    () => Array.from(new Set(profiles.map((profile) => profile.region).filter(Boolean))).sort(),
-    [profiles],
+    () => Array.from(new Map(profiles.filter((profile) => profile.region).map((profile) => [profile.region, localize(profile).region])))
+      .sort(([, a], [, b]) => a.localeCompare(b)),
+    [profiles, localize],
   );
   const filtered = useMemo(
     () => profiles.filter((profile) => (
@@ -54,7 +57,8 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
     )),
     [profiles, sourceType, search, region, confidence],
   );
-  const selected = profiles.find((profile) => profile.id === selectedId);
+  const selectedStored = profiles.find((profile) => profile.id === selectedId);
+  const selected = selectedStored && localize(selectedStored);
   const hasFilters = Boolean(search.trim()) || sourceType !== "all" || region !== "all" || confidence !== "all";
 
   const resetFilters = () => {
@@ -133,7 +137,7 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
                 aria-label={t("admin.contentManagement.cultureManager.picker.regionFilter")}
               >
                 <option value="all">{t("admin.contentManagement.cultureManager.picker.allRegions")}</option>
-                {regions.map((value) => <option key={value} value={value}>{value}</option>)}
+                {regions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 <option value="__unspecified__">{t("admin.contentManagement.cultureManager.picker.unspecifiedRegion")}</option>
               </select>
             </label>
@@ -173,7 +177,7 @@ export function CultureProfilePicker({ profiles, selectedId, onSelect, disabled,
             <CommandEmpty className="px-4 py-6 text-xs text-slate-500">
               {t(profiles.length ? "admin.contentManagement.cultureManager.picker.noMatch" : "admin.contentManagement.cultureManager.picker.noProfiles")}
             </CommandEmpty>
-            {filtered.map((profile) => (
+            {filtered.map(localize).map((profile) => (
               <CommandItem
                 key={profile.id}
                 value={profile.id}

@@ -388,7 +388,8 @@ interface PersonaManagerProps {
 }
 
 export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = {}) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const korean = i18n.language.startsWith('ko');
   const { toast } = useToast();
   const { user } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -1104,7 +1105,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
         extraPrompt: extraPrompt?.trim() || undefined,
       });
       const { jobId } = await startResponse.json();
-      if (!jobId) throw new Error('서버에서 작업 ID를 받지 못했습니다.');
+      if (!jobId) throw new Error(t('admin.contentManagement.persona.videoClips.requestFailed'));
 
       // Step 2: persist job reference so it survives page navigations
       const POLL_TIMEOUT_MS = 6 * 60 * 1_000;
@@ -1126,7 +1127,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
   const handleDownloadVideoClip = async (url: string, filename: string) => {
     try {
       const response = await fetch(url);
-      if (!response.ok) throw new Error('다운로드 실패');
+      if (!response.ok) throw new Error(t('admin.contentManagement.persona.videoClips.downloadFailed'));
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1645,7 +1646,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                     { key: 'default', label: t('admin.contentManagement.persona.defaultTemplateLabel') },
                     ...BUILTIN_PERSONA_IMAGE_TEMPLATES.map((tpl) => ({
                       key: tpl.key,
-                      label: tpl.labelKo,
+                      label: korean ? tpl.labelKo : tpl.labelEn,
                     })),
                   ];
 
@@ -1693,10 +1694,10 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
 
                         {activeMeta && (
                           <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-2">
-                            <p className="font-medium text-slate-800">{activeMeta.descriptionKo}</p>
+                            <p className="font-medium text-slate-800">{korean ? activeMeta.descriptionKo : activeMeta.descriptionEn}</p>
                             {autoDiversityPreset && (
                               <p>
-                                {t('admin.contentManagement.persona.autoDiversityPresetLabel')} <span className="font-semibold text-slate-800">{autoDiversityPreset.labelKo}</span> ({autoDiversityPreset.labelEn})
+                                {t('admin.contentManagement.persona.autoDiversityPresetLabel')} <span className="font-semibold text-slate-800">{korean ? autoDiversityPreset.labelKo : autoDiversityPreset.labelEn}</span>{korean && <> ({autoDiversityPreset.labelEn})</>}
                               </p>
                             )}
                             <Field label={t('admin.contentManagement.persona.appearanceHint')} htmlFor="images_appearance_hint">
@@ -1727,7 +1728,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                                     )}
                                     className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:border-blue-400 hover:text-blue-700"
                                   >
-                                    {preset.labelKo}
+                                    {korean ? preset.labelKo : preset.labelEn}
                                   </button>
                                 ))}
                               </div>
@@ -1774,7 +1775,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                           <>
                             {t('admin.personaManager.image.currentSelection')}:{' '}
                             <span className="font-semibold">
-                              {activeImageTemplate === 'default' ? t('admin.contentManagement.persona.defaultTemplateLabel') : activeMeta?.labelKo || activeImageTemplate}
+                              {activeImageTemplate === 'default' ? t('admin.contentManagement.persona.defaultTemplateLabel') : (korean ? activeMeta?.labelKo : activeMeta?.labelEn) || activeImageTemplate}
                               {' · '}
                               {formData.gender === 'male' ? t('admin.personaManager.image.maleExpressions') : t('admin.personaManager.image.femaleExpressions')}
                             </span>
@@ -1830,7 +1831,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                                     const mediaSrc = toMediaUrl(imageUrl);
                                     return <img 
                                       src={`${mediaSrc}${mediaSrc.includes('?') ? '&' : '?'}v=${imageCacheBuster}`} 
-                                      alt={emotion} 
+                                      alt={t(`admin.personaManager.emotions.${emotionKeyMap[emotion]}`)}
                                       className="w-full h-full object-cover"
                                       onError={() => {
                                         setFailedImages(prev => new Set(prev).add(failKey));
@@ -2248,7 +2249,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
             widthClassName: 'w-[165px]',
             options: [
               { value: 'default', label: t('admin.contentManagement.persona.videoClips.defaultKoreanImage') },
-              ...BUILTIN_PERSONA_IMAGE_TEMPLATES.filter((tpl) => tpl.key !== 'ko').map((tpl) => ({ value: tpl.key, label: t('admin.contentManagement.persona.videoClips.languageImage', { language: tpl.labelEn }) })),
+              ...BUILTIN_PERSONA_IMAGE_TEMPLATES.filter((tpl) => tpl.key !== 'ko').map((tpl) => ({ value: tpl.key, label: t('admin.contentManagement.persona.videoClips.languageImage', { language: korean ? tpl.labelKo : tpl.labelEn }) })),
             ],
           },
           {
@@ -2610,7 +2611,7 @@ export function PersonaManager({ openCreateTrigger = 0 }: PersonaManagerProps = 
                 const mediaSrc = toMediaUrl(viewingImage.url);
                 return <img 
                   src={`${mediaSrc}${mediaSrc.includes('?') ? '&' : '?'}v=${imageCacheBuster}`} 
-                  alt={viewingImage.emotion}
+                  alt={t(`admin.personaManager.emotions.${emotionKeyMap[viewingImage.emotion] || viewingImage.emotion}`)}
                   className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
                 />;
               })()}

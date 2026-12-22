@@ -13,6 +13,7 @@ type CultureProfileFiltersProps = {
   region: string;
   onRegionChange: (value: string) => void;
   regions: string[];
+  regionLabel?: (region: string) => string;
   confidence: string;
   onConfidenceChange: (value: string) => void;
 };
@@ -26,6 +27,7 @@ export function CultureProfileFilters({
   region,
   onRegionChange,
   regions,
+  regionLabel = (value) => value,
   confidence,
   onConfidenceChange,
 }: CultureProfileFiltersProps) {
@@ -72,7 +74,7 @@ export function CultureProfileFilters({
             <option value="all">{t("admin.contentManagement.cultureManager.filters.allRegions")}</option>
             {regions.map((item) => item === "__unspecified__"
               ? <option key={item} value={item}>{t("admin.contentManagement.cultureManager.filters.unspecifiedRegion")}</option>
-              : <option key={item} value={item}>{item}</option>)}
+              : <option key={item} value={item}>{regionLabel(item)}</option>)}
           </select>
         </div>
         <div>

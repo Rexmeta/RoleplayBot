@@ -1,16 +1,19 @@
 import { useTranslation } from "react-i18next";
-import { EDITORIAL_CULTURE_NOTICE, type CultureProfileInput } from "@shared/cultureMap";
+import type { CultureProfileInput } from "@shared/cultureMap";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 
 export function CultureOriginNotice({
   origin,
-  assessment,
-  sources = [],
+  assessment: storedAssessment,
+  sources: storedSources = [],
 }: {
   origin?: CultureProfileInput["origin"];
   assessment?: CultureProfileInput["assessment"];
   sources?: CultureProfileInput["sources"];
 }) {
   const { t } = useTranslation();
+  const localize = useLocalizedCulture();
+  const { assessment, sources = [] } = localize({ assessment: storedAssessment, sources: storedSources, origin });
   if (!origin && !assessment) return null;
   const original = origin?.originalProfile;
   return <>

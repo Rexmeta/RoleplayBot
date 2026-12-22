@@ -1,4 +1,5 @@
 import { CULTURE_DIMENSIONS, type CultureProfile } from "./cultureMap";
+import { localizeCultureProfile } from "./cultureMapLocalization";
 
 /** A display heuristic, NOT a validated statistical or cultural threshold. */
 export const CULTURE_SIMILARITY_THRESHOLD = 10;
@@ -13,7 +14,9 @@ export function matchesCultureProfile(
 ) {
   const search = filters.search?.trim().toLocaleLowerCase() ?? "";
   const region = profile.region || "__unspecified__";
-  return (!search || [profile.name, profile.country, profile.region].some(part => part.toLocaleLowerCase().includes(search)))
+  return (!search || [profile, localizeCultureProfile(profile, "ko"), localizeCultureProfile(profile, "en")]
+      .flatMap(item => [item.name, item.country, item.region])
+      .some(part => part.toLocaleLowerCase().includes(search)))
     && (!filters.region || filters.region === "all" || region === filters.region)
     && (!filters.confidence || filters.confidence === "all" || cultureProfileConfidence(profile) === filters.confidence);
 }

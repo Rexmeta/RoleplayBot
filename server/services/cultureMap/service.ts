@@ -73,7 +73,13 @@ export async function listCultureVersions(id: string, user: CultureUser) {
 }
 export async function duplicateCultureProfile(id: string, user: CultureUser) {
   const original = await accessible(id, user);
-  return createCultureProfile({ ...original.content, name: `${original.content.name.slice(0, 140)} (복제)`, visibility: "private" }, user);
+  const { ko, en } = original.content.translations ?? {};
+  const copyName = (name: string, suffix: string) => `${name.slice(0, 140)}${suffix}`;
+  const translations = original.content.translations && {
+    ...(ko ? { ko: { ...ko, ...(ko.name ? { name: copyName(ko.name, " (복제)") } : {}) } } : {}),
+    ...(en ? { en: { ...en, ...(en.name ? { name: copyName(en.name, " (copy)") } : {}) } } : {}),
+  };
+  return createCultureProfile({ ...original.content, name: copyName(original.content.name, " (복제)"), ...(translations ? { translations } : {}), visibility: "private" }, user);
 }
 
 /** Bind only versioned server content; never accept client-authored snapshots as authority. */

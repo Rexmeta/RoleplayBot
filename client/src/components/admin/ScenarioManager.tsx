@@ -2796,10 +2796,10 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                 <EditorGroup title={t("admin.contentManagement.scenario.managementUi.successCriteria")} description={t("admin.contentManagement.scenario.managementUi.successCriteriaDescription")}>
                   <ol className="se-tiers">
                     {([
-                      { key: 'optimal', label: t('admin.scenarioManager.form.optimal'), placeholder: '모든 부서가 만족하는 타협안 도출' },
-                      { key: 'good', label: t('admin.scenarioManager.form.good'), placeholder: '주요 이해관계자들의 핵심 요구사항 반영' },
-                      { key: 'acceptable', label: t('admin.scenarioManager.form.acceptable'), placeholder: '최소한의 품질 기준을 유지하면서 일정 준수' },
-                      { key: 'failure', label: t('admin.scenarioManager.form.failure'), placeholder: '부서 간 갈등 심화 또는 비현실적 해결책 제시' },
+                      { key: 'optimal', label: t('admin.scenarioManager.form.optimal'), placeholder: t('admin.scenarioManager.form.optimalPlaceholder') },
+                      { key: 'good', label: t('admin.scenarioManager.form.good'), placeholder: t('admin.scenarioManager.form.goodPlaceholder') },
+                      { key: 'acceptable', label: t('admin.scenarioManager.form.acceptable'), placeholder: t('admin.scenarioManager.form.acceptablePlaceholder') },
+                      { key: 'failure', label: t('admin.scenarioManager.form.failure'), placeholder: t('admin.scenarioManager.form.failurePlaceholder') },
                     ] as const).map(tier => (
                       <li key={tier.key} className="se-tier" data-tier={tier.key}>
                         <Field label={tier.label} htmlFor={tier.key}>

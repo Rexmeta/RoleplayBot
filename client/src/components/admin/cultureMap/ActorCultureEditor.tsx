@@ -11,6 +11,7 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { CultureProfilePicker } from "./CultureProfilePicker";
 import { CultureProfileTypeBadge } from "./CultureProfileTypeBadge";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 
 type VersionEntry = { version: number; content: CultureProfileInput; createdAt: string };
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 
 export function ActorCultureEditor({ value, onChange, onValidityChange, actorKey }: Props) {
   const { t } = useTranslation();
+  const localize = useLocalizedCulture();
   const existingEnabled = value && "enabled" in value && value.enabled === true ? value : undefined;
   const [enabled, setEnabled] = useState(Boolean(existingEnabled));
   const [profileId, setProfileId] = useState(existingEnabled ? existingEnabled.profileId : "");
@@ -47,6 +49,12 @@ export function ActorCultureEditor({ value, onChange, onValidityChange, actorKey
   const selectedContent = versions.find((entry) => entry.version === selectedVersion)?.content
     ?? (profile?.version === selectedVersion ? profile : undefined);
   const snapshot = value && "snapshotVersion" in value ? value : undefined;
+  // Snapshots store base text only; borrow that exact version's translations for display.
+  const shownSnapshot = snapshot && localize({
+    ...snapshot,
+    translations: versions.find((entry) => entry.version === snapshot.profileVersion)?.content.translations,
+  });
+  const shownContent = selectedContent && localize(selectedContent);
   const displayedSnapshotDimensions = snapshot
     ? { ...snapshot.dimensions, ...snapshot.overrides }
     : undefined;
@@ -120,8 +128,8 @@ export function ActorCultureEditor({ value, onChange, onValidityChange, actorKey
     </div>
 
     {snapshot && <section aria-label={t("admin.contentManagement.cultureManager.actorEditor.snapshotAria")} className="mt-3 rounded border border-teal-200 bg-white p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h4 className="font-medium text-slate-800">{snapshot.name}</h4><div className="flex items-center gap-2"><span className="text-xs text-slate-500">{t("admin.contentManagement.cultureManager.actorEditor.savedSnapshot", { version: snapshot.profileVersion })}</span>{profile && profile.version !== snapshot.profileVersion && <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={refreshSnapshotToLatest}>{t("admin.contentManagement.cultureManager.actorEditor.refreshLatest")}</Button>}</div></div>
-      <p className="mt-1 text-sm text-slate-600">{snapshot.country}{snapshot.region ? ` · ${snapshot.region}` : ""}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h4 className="font-medium text-slate-800">{shownSnapshot?.name}</h4><div className="flex items-center gap-2"><span className="text-xs text-slate-500">{t("admin.contentManagement.cultureManager.actorEditor.savedSnapshot", { version: snapshot.profileVersion })}</span>{profile && profile.version !== snapshot.profileVersion && <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={refreshSnapshotToLatest}>{t("admin.contentManagement.cultureManager.actorEditor.refreshLatest")}</Button>}</div></div>
+      <p className="mt-1 text-sm text-slate-600">{shownSnapshot?.country}{snapshot.region ? ` · ${shownSnapshot?.region}` : ""}</p>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">{CULTURE_DIMENSIONS.map((dimension) => <div key={dimension.key} className="flex justify-between gap-2 text-xs"><dt className="text-slate-500">{t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.label`)}</dt><dd className="font-mono text-slate-800">{displayedSnapshotDimensions?.[dimension.key]}</dd></div>)}</dl>
       <p className="mt-2 text-xs text-slate-500">{t("admin.contentManagement.cultureManager.actorEditor.snapshotPersisted")}</p>
     </section>}
@@ -158,8 +166,8 @@ export function ActorCultureEditor({ value, onChange, onValidityChange, actorKey
         sources={selectedContent?.sources ?? snapshot?.sources}
       />
       {selectedContent && <div className="rounded border border-slate-200 bg-white p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2"><h4 className="truncate text-sm font-semibold">{selectedContent.name}</h4><CultureProfileTypeBadge profile={selectedContent} /></div><span className="text-xs text-slate-500">{t("admin.contentManagement.cultureManager.actorEditor.versionDimensions", { version: selectedVersion })}</span></div>
-        <p className="text-xs text-slate-500">{selectedContent.country}{selectedContent.region ? ` · ${selectedContent.region}` : ""}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2"><h4 className="truncate text-sm font-semibold">{shownContent?.name}</h4><CultureProfileTypeBadge profile={selectedContent} /></div><span className="text-xs text-slate-500">{t("admin.contentManagement.cultureManager.actorEditor.versionDimensions", { version: selectedVersion })}</span></div>
+        <p className="text-xs text-slate-500">{shownContent?.country}{selectedContent.region ? ` · ${shownContent?.region}` : ""}</p>
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">{CULTURE_DIMENSIONS.map((dimension) => <div key={dimension.key} className="flex justify-between gap-2 text-xs"><dt className="text-slate-500">{t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.label`)}</dt><dd className="font-mono">{selectedContent.dimensions[dimension.key]}</dd></div>)}</dl>
       </div>}
       <div>
@@ -175,7 +183,7 @@ export function ActorCultureEditor({ value, onChange, onValidityChange, actorKey
           return <div key={dimension.key}>
             <div className="mb-1 flex items-center justify-between gap-2"><Label htmlFor={`override-${actorKey}-${dimension.key}`}>{t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.label`)}</Label><output className="font-mono text-xs">{overrides[dimension.key] === undefined ? t("admin.contentManagement.cultureManager.actorEditor.profileValue") : overrides[dimension.key]}</output></div>
             <Slider id={`override-slider-${actorKey}-${dimension.key}`} min={0} max={100} step={1} value={[valueForDimension]} onValueChange={(values) => setOverride(dimension.key, String(values[0] ?? valueForDimension))} aria-label={t("admin.contentManagement.cultureManager.actorEditor.overrideSlider", { dimension: t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.label`) })} />
-            <div className="flex justify-between text-[11px] text-slate-500"><span>{dimension.low}</span><span>{dimension.high}</span></div>
+            <div className="flex justify-between text-[11px] text-slate-500"><span>{t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.low`)}</span><span>{t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.high`)}</span></div>
             <div className="mt-2 flex items-center gap-2">
               <input id={`override-${actorKey}-${dimension.key}`} type="number" min={0} max={100} step={1} value={valueForDimension} aria-label={t("admin.contentManagement.cultureManager.actorEditor.overrideValue", { dimension: t(`admin.contentManagement.cultureManager.comparison.dimensions.${dimension.key}.label`) })} onChange={(event) => setOverride(dimension.key, event.target.value)} className="h-8 w-20 rounded border border-slate-300 px-2 text-sm" />
               <span className="text-xs text-slate-500">0–100</span>

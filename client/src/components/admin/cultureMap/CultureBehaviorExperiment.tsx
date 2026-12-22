@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AlertTriangle, Download, Play } from "lucide-react";
 import {
   CULTURE_BEHAVIOR_CHECKS,
+  CULTURE_EXPERIMENT_NOTICE,
   CULTURE_EXPERIMENT_SITUATIONS,
   DEFAULT_EXPERIMENT_FIXED,
   cultureExperimentAutofillSchema,
@@ -18,6 +19,8 @@ import {
   type ExperimentVariant,
 } from "@shared/cultureExperiment";
 import type { CultureProfile } from "@shared/cultureMap";
+import { usesKoreanCultureDisplay } from "@shared/cultureMapLocalization";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 
 type ExperimentConfig = {
   policy: { provider: string; model: string };
@@ -49,16 +52,31 @@ function costText(value: number | null, unknownText: string) {
   return value === null ? unknownText : `$${value.toFixed(6)} USD`;
 }
 
-function variantLabel(variant: ExperimentVariant) {
-  return variant.label;
-}
-
 export function CultureBehaviorExperiment() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [fixed, setFixed] = useState({ ...DEFAULT_EXPERIMENT_FIXED });
+  const localize = useLocalizedCulture();
+  const korean = usesKoreanCultureDisplay(i18n.language);
+  const variantLabel = (variant: ExperimentVariant) => {
+    if (variant.culture.enabled === false) return t("admin.contentManagement.cultureExperiment.cultureOff");
+    if (!("snapshotVersion" in variant.culture)) return variant.label;
+    const { profileId, intensity } = variant.culture;
+    const profile = profilesQuery.data?.find((item) => item.id === profileId);
+    const { name } = localize({ ...variant.culture, translations: profile?.translations });
+    return t("admin.contentManagement.cultureExperiment.variantLabel", { name, intensity });
+  };
+  // Fixed situations are sent to the model in Korean; other UI languages see a translation.
+  const situationText = (item: ExperimentConfig["situations"][number], field: "title" | "situation" | "userMessage") =>
+    korean ? item[field] : t(`admin.contentManagement.cultureExperiment.situations.${item.id}.${field}`, { defaultValue: item[field] });
+  const [fixed, setFixed] = useState(() => korean ? { ...DEFAULT_EXPERIMENT_FIXED } : {
+    name: t("admin.contentManagement.cultureExperiment.defaults.name"),
+    personality: t("admin.contentManagement.cultureExperiment.defaults.personality"),
+    organization: t("admin.contentManagement.cultureExperiment.defaults.organization"),
+    role: t("admin.contentManagement.cultureExperiment.defaults.role"),
+    playerRole: t("admin.contentManagement.cultureExperiment.defaults.playerRole"),
+  });
   const [variants, setVariants] = useState<VariantDraft[]>([{ profileId: "", intensity: 50 }]);
   const [repetitions, setRepetitions] = useState(1);
   const [confirmPaidRun, setConfirmPaidRun] = useState(false);
@@ -250,7 +268,7 @@ export function CultureBehaviorExperiment() {
       </header>
 
       <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950" role="note">
-        <p><strong>{t("admin.contentManagement.cultureExperiment.scopeTitle")}.</strong> {config?.notice ?? t("admin.contentManagement.cultureExperiment.defaultNotice")}</p>
+        <p><strong>{t("admin.contentManagement.cultureExperiment.scopeTitle")}.</strong> {!config?.notice ? t("admin.contentManagement.cultureExperiment.defaultNotice") : config.notice === CULTURE_EXPERIMENT_NOTICE && !korean ? t("admin.contentManagement.cultureExperiment.serverNotice") : config.notice}</p>
         <ul className="list-disc space-y-1 pl-5 text-xs text-amber-900">
           <li>{t("admin.contentManagement.cultureExperiment.limitCountryData")}</li>
           <li>{t("admin.contentManagement.cultureExperiment.limitPrecision")}</li>
@@ -303,9 +321,9 @@ export function CultureBehaviorExperiment() {
                     <Label htmlFor={`experiment-profile-${index}`}>{t("admin.contentManagement.cultureExperiment.variantProfile", { index: index + 1 })}</Label>
                     <select id={`experiment-profile-${index}`} data-testid={`experiment-profile-${index}`} value={variant.profileId} onChange={(event) => updateVariant(index, { profileId: event.target.value })} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" required>
                       <option value="">{t("admin.contentManagement.cultureExperiment.selectProfile")}</option>
-                      {(profilesQuery.data ?? []).map((profile) => <option key={profile.id} value={profile.id}>{profile.country} · {profile.name} (v{profile.version})</option>)}
+                      {(profilesQuery.data ?? []).map((profile) => <option key={profile.id} value={profile.id}>{localize(profile).country} · {localize(profile).name} (v{profile.version})</option>)}
                     </select>
-                    {selected && <p className="mt-1 text-xs text-slate-500">{selected.region || t("admin.contentManagement.cultureExperiment.unspecifiedRegion")} · {t("admin.contentManagement.cultureExperiment.versionLocked", { version: selected.version })}</p>}
+                    {selected && <p className="mt-1 text-xs text-slate-500">{localize(selected).region || t("admin.contentManagement.cultureExperiment.unspecifiedRegion")} · {t("admin.contentManagement.cultureExperiment.versionLocked", { version: selected.version })}</p>}
                   </div>
                   <div>
                     <Label htmlFor={`experiment-intensity-${index}`}>{t("admin.contentManagement.cultureExperiment.intensity")} <span className="font-mono text-xs text-slate-500">{variant.intensity}</span></Label>
@@ -329,11 +347,11 @@ export function CultureBehaviorExperiment() {
 
           <section className="rounded-md border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="experiment-situations-heading">
             <h3 id="experiment-situations-heading" className="font-semibold text-slate-900">{t("admin.contentManagement.cultureExperiment.fixedSituations")}</h3>
-            <p className="mb-3 mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.sameLearnerUtterance")}</p>
+            <p className="mb-3 mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.sameLearnerUtterance")}{!korean && <> {t("admin.contentManagement.cultureExperiment.sentInKorean")}</>}</p>
             <ol className="space-y-2">
               {situations.map((item, index) => <li key={item.id} className="grid gap-1 rounded-md bg-slate-50 p-3 sm:grid-cols-[30px_minmax(0,1fr)]">
                 <span className="font-mono text-xs text-teal-800">0{index + 1}</span>
-                <div><h4 className="text-sm font-semibold text-slate-800">{item.title}</h4><p className="mt-1 text-sm text-slate-600">{item.situation}</p><p className="mt-2 border-l-2 border-teal-300 pl-2 text-sm text-slate-700">“{item.userMessage}”</p></div>
+                <div><h4 className="text-sm font-semibold text-slate-800">{situationText(item, "title")}</h4><p className="mt-1 text-sm text-slate-600">{situationText(item, "situation")}</p><p className="mt-2 border-l-2 border-teal-300 pl-2 text-sm text-slate-700">“{situationText(item, "userMessage")}”</p></div>
               </li>)}
             </ol>
           </section>
@@ -389,7 +407,7 @@ export function CultureBehaviorExperiment() {
           <div className="rounded-md border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.knownCost")}</p><p className="mt-1 font-mono text-lg font-semibold text-slate-900">{costText(result.knownEstimatedCostUsd, t("admin.contentManagement.cultureExperiment.unknownCost"))}</p></div>
           <div className="rounded-md border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.unknownCost")}</p><p className="mt-1 font-mono text-lg font-semibold text-slate-900">{t("admin.contentManagement.cultureExperiment.costs", { count: result.unknownCostCases })}</p></div>
         </div>
-        <p className="rounded-md bg-slate-100 p-3 text-xs leading-relaxed text-slate-600">{result.costNotice} {t("admin.contentManagement.cultureExperiment.costNoticeSuffix")}</p>
+        <p className="rounded-md bg-slate-100 p-3 text-xs leading-relaxed text-slate-600">{korean ? result.costNotice : t("admin.contentManagement.cultureExperiment.serverCostNotice")} {t("admin.contentManagement.cultureExperiment.costNoticeSuffix")}</p>
         <details className="rounded-md border border-slate-200 bg-white p-4" data-testid="experiment-frozen-details">
           <summary className="cursor-pointer text-sm font-semibold text-slate-800">{t("admin.contentManagement.cultureExperiment.frozenInputs")}</summary>
           <div className="mt-3 grid gap-4 lg:grid-cols-2">
@@ -401,7 +419,7 @@ export function CultureBehaviorExperiment() {
 
         <div className="space-y-4">
           {groupedCases.map(({ situation, repetitions: repetitionGroups }) => <article key={situation.id} className="overflow-hidden rounded-md border border-slate-200 bg-white">
-            <header className="border-b border-slate-200 bg-slate-50 px-4 py-3"><h3 className="font-semibold text-slate-900">{situation.title}</h3><p className="mt-1 text-sm text-slate-600">{situation.situation}</p><p className="mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.learnerUtterance", { text: situation.userMessage })}</p></header>
+            <header className="border-b border-slate-200 bg-slate-50 px-4 py-3"><h3 className="font-semibold text-slate-900">{situationText(situation, "title")}</h3><p className="mt-1 text-sm text-slate-600">{situationText(situation, "situation")}</p><p className="mt-1 text-xs text-slate-500">{t("admin.contentManagement.cultureExperiment.learnerUtterance", { text: situationText(situation, "userMessage") })}</p></header>
             <div className="space-y-4 p-4">
               {repetitionGroups.map(({ repetition, cases }) => <section key={repetition} className="space-y-3" aria-label={t("admin.contentManagement.cultureExperiment.repetitionLabel", { count: repetition })}>
                 <h4 className="border-l-2 border-teal-600 pl-2 text-sm font-semibold text-slate-800">{t("admin.contentManagement.cultureExperiment.repetitionLabel", { count: repetition })}</h4>

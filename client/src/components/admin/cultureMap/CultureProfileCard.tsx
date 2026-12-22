@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Copy, Ellipsis, History, Trash2 } from "lucide-react";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 import { getCultureProfileTypeKey } from "./CultureProfileTypeBadge";
 
 type CultureProfileCardProps = {
@@ -29,7 +30,7 @@ type CultureProfileCardProps = {
 };
 
 export function CultureProfileCard({
-  profile,
+  profile: storedProfile,
   selected,
   comparisonIndex,
   comparisonLimitReached,
@@ -44,6 +45,8 @@ export function CultureProfileCard({
   onDelete,
 }: CultureProfileCardProps) {
   const { t } = useTranslation();
+  const localize = useLocalizedCulture();
+  const profile = localize(storedProfile);
   const canDelete = !isSystemCultureProfile(profile) && (isAdmin || isOwner);
   const deleteLabel = t(canDelete ? "admin.contentManagement.cultureManager.card.delete" : "admin.contentManagement.cultureManager.card.cannotDelete");
 

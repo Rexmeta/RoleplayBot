@@ -1,4 +1,5 @@
 import { QueryClient, QueryCache, MutationCache, QueryFunction } from "@tanstack/react-query";
+import i18n from "./i18n";
 
 // Central 401 handler — clears auth state and redirects to login
 function handle401(): void {
@@ -13,7 +14,7 @@ async function throwIfResNotOk(res: Response) {
     const text = (await res.text()) || res.statusText;
     const isHtml = text.trim().startsWith('<');
     if (isHtml) {
-      throw new Error(`서버에 연결할 수 없습니다 (${res.status}). 잠시 후 다시 시도해주세요.`);
+      throw new Error(i18n.t("common.serverUnreachable", { status: res.status }));
     }
     throw new Error(`${res.status}: ${text}`);
   }
@@ -43,7 +44,7 @@ export async function streamApiRequest(
     const isHtml = text.trim().startsWith("<");
     throw new Error(
       isHtml
-        ? `서버에 연결할 수 없습니다 (${response.status}). 잠시 후 다시 시도해주세요.`
+        ? i18n.t("common.serverUnreachable", { status: response.status })
         : `${response.status}: ${text}`
     );
   }
@@ -66,11 +67,11 @@ export async function streamApiRequest(
       let payload: any;
       try { payload = JSON.parse(raw); } catch { continue; }
       if (payload.type === "heartbeat") continue;
-      if (payload.type === "error") throw new Error(payload.message || "AI 생성 실패");
+      if (payload.type === "error") throw new Error(payload.message || i18n.t("common.aiGenerationFailed"));
       if (payload.type === "result") return payload;
     }
   }
-  throw new Error("AI 생성 응답이 올바르지 않습니다");
+  throw new Error(i18n.t("common.aiGenerationInvalid"));
 }
 
 export async function apiRequest(

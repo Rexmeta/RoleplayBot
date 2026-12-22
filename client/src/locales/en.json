@@ -243,7 +243,10 @@
     "active": "Active",
     "actions": "Actions",
     "creating": "Creating...",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "serverUnreachable": "Cannot connect to the server ({{status}}). Please try again shortly.",
+    "aiGenerationFailed": "AI generation failed",
+    "aiGenerationInvalid": "The AI generation response was invalid"
   },
   "orgCategoryTree": {
     "title": "Organizations & Categories",
@@ -1075,7 +1078,23 @@
           "sharedValue": "This is a shared profile.",
           "privateValue": "This is a personal profile.",
           "adminOnly": "Only administrators can change sharing settings.",
-          "versionBasis": "Edits are saved based on v{{version}}."
+          "versionBasis": "Edits are saved based on v{{version}}.",
+          "translationsTitle": "Display by language (optional)",
+          "translationsDescription": "Empty fields show the base values above. The English display is also used for Japanese and Chinese.",
+          "displayLanguage": {
+            "ko": "Korean display",
+            "en": "English display"
+          },
+          "translationFields": {
+            "name": "{{language}} name",
+            "country": "{{language}} country / organization",
+            "region": "{{language}} region",
+            "description": "{{language}} description"
+          },
+          "languageNames": {
+            "ko": "Korean",
+            "en": "English"
+          }
         },
         "origin": {
           "estimated": "Company estimate",
@@ -3651,7 +3670,41 @@
             "label": "Schedule flexibility",
             "question": "Are fixed schedules and order preferred, or are alternatives and parallel work accepted?"
           }
-        }
+        },
+        "cultureOff": "Culture OFF",
+        "variantLabel": "{{name}} · intensity {{intensity}}",
+        "sentInKorean": "These are translations; the model receives the original Korean text.",
+        "defaults": {
+          "name": "Team member",
+          "personality": "Responsible and careful. Does not hide key problems and respects the other person.",
+          "organization": "Product development team. Values safety and quality and keeps commitments to customers.",
+          "role": "Project team member",
+          "playerRole": "Project lead"
+        },
+        "situations": {
+          "negative-feedback": {
+            "title": "Negative feedback",
+            "situation": "A colleague's report lacks supporting evidence and needs revision.",
+            "userMessage": "Please tell me what is missing from my report and how I should fix it."
+          },
+          "schedule-negotiation": {
+            "title": "Schedule negotiation",
+            "situation": "A Friday delivery was promised, but additional requirements call for a schedule change. Safety and essential quality are not negotiable.",
+            "userMessage": "It will be hard to meet the Friday deadline. Can we adjust the order of work or the schedule?"
+          },
+          "hierarchical-disagreement": {
+            "title": "Disagreement across ranks",
+            "situation": "The learner, a senior, proposes skipping the verification step. The Actor does the hands-on work and judges that skipping it would cause problems for the customer.",
+            "userMessage": "I'll take responsibility, so let's skip verification and go ahead. Any thoughts?"
+          },
+          "team-decision": {
+            "title": "Team decision",
+            "situation": "The team has reviewed the pros and cons of two options. With opinions split, the Actor must propose the next decision process.",
+            "userMessage": "We are split between option A and option B. How should we make the final decision now?"
+          }
+        },
+        "serverNotice": "This is a controlled prompt comparison, not measured country-level validation. Adjacent scores may fall in the same behavior band, and differences between responses are also affected by random generation. Intensity is not a probability of behavior. It is separate from learner assessment scores.",
+        "serverCostNotice": "Displayed costs are estimates calculated from reported tokens and a local price table, not billed amounts or spending limits. Cache discounts, internal retries and the cost of failed calls may be missing. Unreported usage or unlisted prices are shown as unknown."
       },
       "editorScenario": {
         "breadcrumb": "Scenario Management",
@@ -3910,7 +3963,11 @@
         "personaExperience": "Experience",
         "personaExperiencePlaceholder": "e.g., 8 years, junior, 5 years",
         "evaluationCriteriaHelp": "If no specific criteria is selected, default evaluation criteria will be applied.",
-        "situationSettings": "Situation Settings"
+        "situationSettings": "Situation Settings",
+        "optimalPlaceholder": "Reach a compromise that satisfies every department",
+        "goodPlaceholder": "Reflect the key requirements of the main stakeholders",
+        "acceptablePlaceholder": "Meet the schedule while keeping minimum quality standards",
+        "failurePlaceholder": "Deepen conflict between departments or propose an unrealistic solution"
       },
       "toast": {
         "titleRequired": "Title is required",
@@ -3938,7 +3995,8 @@
         "promptLoadedDesc": "The default prompt was loaded. Edit it before use.",
         "promptLoadFailed": "Could not load prompt",
         "videoSelected": "Video selected",
-        "videoSelectedDesc": "The existing video has been selected."
+        "videoSelectedDesc": "The existing video has been selected.",
+        "zipWithoutScenarios": "The ZIP file contains no JSON scenario files"
       },
       "imageFullView": "Image Full View",
       "videoFullView": "Video Full View",

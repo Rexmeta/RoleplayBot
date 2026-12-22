@@ -14,6 +14,8 @@ import { CultureProfileFilters } from "./CultureProfileFilters";
 import { matchesCultureProfile } from "@shared/cultureComparison";
 import { CultureProfileCard } from "./CultureProfileCard";
 import { CultureProfileComparisonTray } from "./CultureProfileComparisonTray";
+import { translateBuiltinCultureText } from "@shared/cultureMapLocalization";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 import { useSaveCultureProfile } from "./useSaveCultureProfile";
 
 type VersionEntry = { version: number; content: CultureProfileInput; createdAt: string };
@@ -25,7 +27,8 @@ function getCultureProfileType(profile: CultureProfile): "country" | "company" |
 }
 
 export function CultureProfilesManager({ showCreateAction = true }: { showCreateAction?: boolean } = {}) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localize = useLocalizedCulture();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [search, setSearch] = useState("");
@@ -132,9 +135,13 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
     return Array.from(new Set(values)).sort((a, b) => {
       if (a === "__unspecified__") return 1;
       if (b === "__unspecified__") return -1;
-      return a.localeCompare(b, "ko");
+      return translateBuiltinCultureText(a, i18n.language).localeCompare(translateBuiltinCultureText(b, i18n.language), i18n.language);
     });
-  }, [profiles]);
+  }, [profiles, i18n.language]);
+  const regionLabel = (region: string) => {
+    const match = profiles.find((profile) => profile.region.trim() === region);
+    return match ? localize(match).region : region;
+  };
   const comparedProfiles = useMemo(
     () => comparisonIds.map((id) => profiles.find((profile) => profile.id === id)).filter((profile): profile is CultureProfile => !!profile),
     [comparisonIds, profiles],
@@ -198,6 +205,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       region: profile.region,
       description: profile.description,
       dimensions: { ...profile.dimensions },
+      ...(profile.translations ? { translations: profile.translations } : {}),
       sources: profile.sources.map(({ title, url, locator, note }) => ({ title, url, locator, note })),
       visibility: profile.visibility,
       ...(profile.origin ? { origin: profile.origin } : {}),
@@ -261,6 +269,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
             region={regionFilter}
             onRegionChange={setRegionFilter}
             regions={regions}
+            regionLabel={regionLabel}
             confidence={confidenceFilter}
             onConfidenceChange={setConfidenceFilter}
           />
@@ -326,14 +335,14 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       </Dialog>
       {historyTarget && <div role="dialog" aria-modal="true" aria-labelledby="culture-history-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistoryTarget(null); }}>
         <div className="max-h-[80dvh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
-          <div className="flex items-center justify-between"><h3 id="culture-history-title" className="text-lg font-semibold">{historyTarget.name} · {t("admin.contentManagement.cultureManager.historyTitle")}</h3><Button variant="ghost" onClick={() => setHistoryTarget(null)}>{t("admin.contentManagement.cultureManager.close")}</Button></div>
+          <div className="flex items-center justify-between"><h3 id="culture-history-title" className="text-lg font-semibold">{localize(historyTarget).name} · {t("admin.contentManagement.cultureManager.historyTitle")}</h3><Button variant="ghost" onClick={() => setHistoryTarget(null)}>{t("admin.contentManagement.cultureManager.close")}</Button></div>
           {historyQuery.isLoading ? <p className="py-6 text-sm text-slate-500">{t("admin.contentManagement.cultureManager.historyLoading")}</p>
             : historyQuery.isError ? <div role="alert" className="py-5 text-sm text-red-700">{t("admin.contentManagement.cultureManager.historyFailed")}<Button variant="link" onClick={() => historyQuery.refetch()}>{t("admin.contentManagement.cultureManager.retry")}</Button></div>
-            : <ol className="mt-4 space-y-3">{(historyQuery.data ?? []).map((entry) => <li key={entry.version} className="rounded border border-slate-200 p-3"><div className="flex justify-between font-medium"><span>{t("admin.contentManagement.cultureManager.version", { version: entry.version })} · {entry.content.name}</span><time className="text-xs font-normal text-slate-500">{new Date(entry.createdAt).toLocaleString()}</time></div><p className="mt-1 text-sm text-slate-600">{entry.content.country}{entry.content.region ? ` · ${entry.content.region}` : ""} — {entry.content.description}</p></li>)}</ol>}
+            : <ol className="mt-4 space-y-3">{(historyQuery.data ?? []).map((entry) => <li key={entry.version} className="rounded border border-slate-200 p-3"><div className="flex justify-between font-medium"><span>{t("admin.contentManagement.cultureManager.version", { version: entry.version })} · {localize(entry.content).name}</span><time className="text-xs font-normal text-slate-500">{new Date(entry.createdAt).toLocaleString(i18n.language)}</time></div><p className="mt-1 text-sm text-slate-600">{localize(entry.content).country}{entry.content.region ? ` · ${localize(entry.content).region}` : ""} — {localize(entry.content).description}</p></li>)}</ol>}
         </div>
       </div>}
       {deleteTarget && <div role="alertdialog" aria-modal="true" aria-labelledby="culture-delete-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-        <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h3 id="culture-delete-title" className="text-lg font-semibold">{t("admin.contentManagement.cultureManager.deleteTitle")}</h3><p className="mt-2 text-sm text-slate-600">{t("admin.contentManagement.cultureManager.deleteDescription", { name: deleteTarget.name })}</p>{errorText && <p role="alert" className="mt-2 text-sm text-red-700">{errorText}</p>}<div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setDeleteTarget(null); setErrorText(""); }}>{t("admin.contentManagement.cultureManager.cancel")}</Button><Button variant="destructive" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(deleteTarget)}>{deleteMutation.isPending ? t("admin.contentManagement.cultureManager.deleting") : t("admin.contentManagement.cultureManager.delete")}</Button></div></div>
+        <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h3 id="culture-delete-title" className="text-lg font-semibold">{t("admin.contentManagement.cultureManager.deleteTitle")}</h3><p className="mt-2 text-sm text-slate-600">{t("admin.contentManagement.cultureManager.deleteDescription", { name: localize(deleteTarget).name })}</p>{errorText && <p role="alert" className="mt-2 text-sm text-red-700">{errorText}</p>}<div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => { setDeleteTarget(null); setErrorText(""); }}>{t("admin.contentManagement.cultureManager.cancel")}</Button><Button variant="destructive" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(deleteTarget)}>{deleteMutation.isPending ? t("admin.contentManagement.cultureManager.deleting") : t("admin.contentManagement.cultureManager.delete")}</Button></div></div>
       </div>}
     </section>
   );

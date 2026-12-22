@@ -1,4 +1,5 @@
 import { unzipSync, zipSync } from 'fflate';
+import i18n from "./i18n";
 import { cultureSelectionSchema, cultureSnapshotSchema, type ActorCulture } from "@shared/cultureMap";
 
 /**
@@ -324,7 +325,7 @@ export async function parseScenarioImportFile(file: File): Promise<ParsedScenari
   const archive = unzipSync(new Uint8Array(await file.arrayBuffer()));
   const jsonEntries = Object.entries(archive).filter(([name]) => name.toLowerCase().endsWith('.json'));
   if (jsonEntries.length === 0) {
-    throw new Error('ZIP 파일 안에 JSON 시나리오 파일이 없습니다');
+    throw new Error(i18n.t('admin.scenarioManager.toast.zipWithoutScenarios'));
   }
 
   const result: ParsedScenarioImport = { items: [], invalidEntries: 0 };

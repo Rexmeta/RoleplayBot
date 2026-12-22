@@ -4,6 +4,7 @@ import type { CultureProfile } from "@shared/cultureMap";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, X } from "lucide-react";
 import { CultureProfileTypeBadge } from "./CultureProfileTypeBadge";
+import { useLocalizedCulture } from "./useLocalizedCulture";
 
 type CultureProfileComparisonTrayProps = {
   profiles: CultureProfile[];
@@ -14,13 +15,15 @@ type CultureProfileComparisonTrayProps = {
 };
 
 export function CultureProfileComparisonTray({
-  profiles,
+  profiles: storedProfiles,
   onRemove,
   onClear,
   onCompare,
   onHeightChange,
 }: CultureProfileComparisonTrayProps) {
   const { t } = useTranslation();
+  const localize = useLocalizedCulture();
+  const profiles = storedProfiles.map(localize);
   const trayRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -40,7 +43,7 @@ export function CultureProfileComparisonTray({
 
     window.addEventListener("resize", reportHeight);
     return () => window.removeEventListener("resize", reportHeight);
-  }, [onHeightChange, profiles]);
+  }, [onHeightChange, storedProfiles]);
 
   const canCompare = profiles.length >= 2;
 
