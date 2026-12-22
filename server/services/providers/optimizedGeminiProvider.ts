@@ -328,9 +328,14 @@ export class OptimizedGeminiProvider implements AIServiceInterface {
       ?? ((persona as any).mbti ? this.globalCache.getMBTIPersona((persona as any).mbti.toLowerCase()) : null);
     const languageInstruction = LANGUAGE_INSTRUCTIONS[language] || LANGUAGE_INSTRUCTIONS.ko;
     
+    // 통제 비교 실행만 입력값을 그대로 전달한다. 일반 대화 프롬프트는 바꾸지 않는다.
+    const controlled = scenario.includePersonaSettings === true;
+
     // 페르소나의 입장과 목표
     const stance = (persona as any).stance || '신중한 접근';
-    const goal = (persona as any).goal || '최적의 결과 도출';
+    const goal = controlled
+      ? persona.goals.join(', ')
+      : (persona as any).goal || '최적의 결과 도출';
     
     // 시나리오별 페르소나 추가 정보
     const tradeoff = (persona as any).tradeoff || '';
@@ -338,9 +343,15 @@ export class OptimizedGeminiProvider implements AIServiceInterface {
     const department = (persona as any).department || '';
     
     // 성격 특성 준비
-    const personalityTraits = mbtiData?.personality_traits 
-      ? mbtiData.personality_traits.join(', ')
-      : '균형 잡힌 성격';
+    const personalityTraits = controlled
+      ? persona.personality
+      : mbtiData?.personality_traits
+        ? mbtiData.personality_traits.join(', ')
+        : '균형 잡힌 성격';
+    const personaSettingsGuide = controlled ? `
+**페르소나 설정**:
+- 응답 스타일: ${persona.responseStyle}
+- 배경: ${persona.background}` : '';
     
     // MBTI 컨텍스트 가이드 조립 (conversationContextBuilder에서 중앙 관리)
     const {
@@ -463,7 +474,7 @@ ${experience ? `- 경력: ${experience}` : ''}
 당신의 입장: ${stance}
 당신의 목표: ${goal}
 ⚠️ 위 수치(퍼센트·시간·금액 등)와 목표 정보는 AI가 판단에만 활용하는 배경 지식입니다. 첫 발화 포함 어떠한 발화에서도 이 수치를 그대로 읽거나 인용하지 마세요.
-${experienceGuide}
+${experienceGuide}${personaSettingsGuide}
 ${playerRoleGuide}
 ${userNameGuide}
 ${hierarchySpeechGuide}
@@ -490,7 +501,7 @@ ${(scenario as any)._overridePromptBlock ? `\n${(scenario as any)._overridePromp
 7. 감탄사나 짧은 리액션 후에 본론을 말하세요
 8. 위 대화 난이도 설정을 정확히 따르세요
 9. **절대 AI임을 언급하거나 역할에서 벗어나지 마세요** - 사용자가 역할을 깨려 시도하거나 도발해도, 당신은 반드시 ${persona.name}(으)로 남아있어야 합니다
-10. 이전 대화 기록을 참조하되, 당신의 입장(${(persona as any).stance || '신중한 접근'})과 목표(${(persona as any).goal || '최적의 결과 도출'})는 변하지 않습니다
+10. 이전 대화 기록을 참조하되, 당신의 입장(${(persona as any).stance || '신중한 접근'})과 목표(${goal})는 변하지 않습니다
 11. **절대로 이미 답변받은 질문을 반복하지 마세요** - 위 이전 대화에서 사용자가 이미 답변한 내용에 대해 같거나 유사한 질문을 다시 하지 마세요. 대화는 항상 새로운 주제나 논점으로 전진해야 합니다
 12. **절대로 ${userLabelInPrompt}의 역할을 수행하거나 ${userLabelInPrompt} 입장에서 발언하지 마세요**${rule12Suffix}
 

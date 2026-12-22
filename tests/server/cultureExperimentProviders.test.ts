@@ -27,6 +27,7 @@ import { OptimizedGeminiProvider } from "../../server/services/providers/optimiz
 import { OpenAIProvider } from "../../server/services/providers/openaiProvider";
 import { OpenRouterProvider } from "../../server/services/providers/openrouterProvider";
 import { AIServiceFactory } from "../../server/services/aiServiceFactory";
+import { runCultureExperiment } from "../../server/services/cultureMap/experiment";
 
 const persona: ScenarioPersona = {
   id: "controlled-actor", name: "Actor", role: "담당자", personality: "신중함",
@@ -75,6 +76,37 @@ describe("culture experiment existing provider SDK payloads (mock SDK only)", ()
     expect(off).toEqual(zero);
     if (kind === "gemini") expect(off.contents).toEqual(on.contents);
     else expect(off.messages.slice(1)).toEqual(on.messages.slice(1));
+  });
+  it.each(["gemini", "openai", "openrouter"])("%s receives all five fixed experiment inputs", async kind => {
+    const provider = kind === "gemini" ? new OptimizedGeminiProvider("test", "gemini-2.5-flash")
+      : kind === "openai" ? new OpenAIProvider("test", "gpt-4o-mini")
+      : new OpenRouterProvider("test", "openai/gpt-4o-mini");
+    const fixed = {
+      name: "FIXED_NAME", personality: "FIXED_PERSONALITY", organization: "FIXED_ORGANIZATION",
+      role: "FIXED_ROLE", playerRole: "FIXED_PLAYER_ROLE",
+    };
+    await runCultureExperiment(
+      { mode: "provider", confirmPaidRun: true, language: "ko", repetitions: 1, fixed, variants: [] },
+      [{ id: "off", label: "OFF", culture: { enabled: false } }],
+      { service: provider, policy: { provider: kind as "gemini", model: "test" }, estimateCost: () => null },
+    );
+    const spy = kind === "gemini" ? sdk.gemini : sdk.openai;
+    expect(spy.mock.calls.length).toBeGreaterThan(0);
+    for (const [payload] of spy.mock.calls) {
+      const sent = JSON.stringify(payload);
+      for (const value of Object.values(fixed)) expect(sent).toContain(value);
+      // The module's own fixed goal and response style must match across providers too.
+      expect(sent).toContain("필수 품질과 안전을 지키며");
+      expect(sent).toContain("상대방을 존중하며 자연스러운 업무 대화를 한다.");
+    }
+  });
+  it("leaves the normal Gemini conversation prompt without the experiment-only settings", async () => {
+    await consume(new OptimizedGeminiProvider("test", "gemini-2.5-flash"), { enabled: false });
+    const prompt = sdk.gemini.mock.calls[0][0].config.systemInstruction;
+    for (const value of [persona.personality, persona.background, persona.responseStyle, "페르소나 설정"])
+      expect(prompt).not.toContain(value);
+    expect(prompt).toContain("당신의 목표: 최적의 결과 도출");
+    expect(prompt).toContain("**핵심 성격 특성**: 균형 잡힌 성격");
   });
   it("strict creation refuses unimplemented providers rather than silently switching models", () => {
     expect(() => AIServiceFactory.createServiceWithPolicy({ provider: "claude", model: "claude-test" }, { strict: true })).toThrow("does not support");

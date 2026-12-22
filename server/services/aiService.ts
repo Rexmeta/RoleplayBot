@@ -53,6 +53,8 @@ export interface RoleplayScenario {
       responsibility?: string;
     };
   };
+  /** 통제 비교 실행 전용: 페르소나의 성격·배경·목표·응답 스타일을 입력값 그대로 프롬프트에 넣는다 */
+  includePersonaSettings?: boolean;
   personas?: Array<{
     id: string;
     name: string;
