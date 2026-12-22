@@ -5,7 +5,7 @@ import { personaXPromptSection } from "../personaX/personaXPrompt";
 import { buildScenarioCultureLayer } from "../cultureMap/prompt";
 import { retryWithBackoff, conversationSemaphore, feedbackSemaphore } from "../../utils/concurrency";
 import { DEFAULT_DIMENSIONS, calculateWeightedOverallScore } from "../evaluationEngine";
-import { normalizeProfileName } from "../conversationContextBuilder";
+import { normalizeProfileName, buildPersonaSettingsLines } from "../conversationContextBuilder";
 
 const EMOTION_LABELS: Record<SupportedLanguage, {
   sad: string; happy: string; angry: string; surprised: string; neutral: string;
@@ -111,10 +111,7 @@ export class CustomProvider implements AIServiceInterface {
       const systemPrompt = `당신은 ${persona.name}(${persona.role})입니다.
 
 페르소나 설정:
-- 성격: ${persona.personality}
-- 응답 스타일: ${persona.responseStyle}
-- 배경: ${persona.background}
-- 목표: ${persona.goals.join(', ')}
+${buildPersonaSettingsLines(persona)}
 ${userNameSection}
 대화 규칙:
 1. 주어진 페르소나를 정확히 구현하세요
@@ -322,10 +319,7 @@ ${conversationHistory}
     const systemPrompt = `당신은 ${persona.name}(${persona.role})입니다.
 
 페르소나 설정:
-- 성격: ${persona.personality}
-- 응답 스타일: ${persona.responseStyle}
-- 배경: ${persona.background}
-- 목표: ${persona.goals.join(', ')}
+${buildPersonaSettingsLines(persona)}
 ${normalizedUserName ? `\n상대방 실명 호칭:\n- 대화 상대방의 실제 이름은 [${normalizedUserName}]입니다\n- 대화 중 자연스럽게 "${normalizedUserName}님" 또는 "${normalizedUserName}" 등으로 상대방을 호칭하세요` : ''}
 대화 규칙:
 1. 주어진 페르소나를 정확히 구현하세요
@@ -333,7 +327,7 @@ ${normalizedUserName ? `\n상대방 실명 호칭:\n- 대화 상대방의 실제
 3. ${LANGUAGE_INSTRUCTIONS[lang] || LANGUAGE_INSTRUCTIONS['ko']}
 4. 50-100단어 내외로 간결하게 응답하세요
 5. 상황에 맞는 감정을 표현하세요
-6. **절대로 ${userLabel}의 역할을 수행하거나 ${userLabel} 입장에서 발언하지 마세요**` + buildScenarioCultureLayer(scenario, persona);
+6. **절대로 ${userLabel}의 역할을 수행하거나 ${userLabel} 입장에서 발언하지 마세요**` + personaXPromptSection(scenario) + buildScenarioCultureLayer(scenario, persona);
 
     const requestBody = {
       model: this.config.model,
@@ -435,11 +429,14 @@ ${normalizedUserName ? `\n상대방 실명 호칭:\n- 대화 상대방의 실제
     // OpenAI 호환 API만 실제 감정 분석 시도
     try {
       const lb = EMOTION_LABELS[language] || EMOTION_LABELS['ko'];
+      // 사용자 페르소나의 personality는 객체이므로 문자열일 때만 넣는다.
+      const personality = typeof persona.personality === 'string' ? persona.personality.trim() : '';
+      const personalityLine = (label: string) => personality ? `${persona.name}${label}: ${personality}\n` : '';
       const emotionPromptByLang: Record<SupportedLanguage, string> = {
-        ko: `다음 대화에서 ${persona.name}의 감정 상태를 분석하세요.\n\n${persona.name}의 성격: ${persona.personality}\n사용자 메시지: "${userMessage}"\n${persona.name}의 응답: "${response}"\n\n다음 중 하나의 감정으로 분류하고 이유를 설명하세요:\n- ${lb.happy}: 만족, 즐거움, 긍정적 반응\n- ${lb.sad}: 실망, 우울, 부정적 감정\n- ${lb.angry}: 화남, 짜증, 불만\n- ${lb.surprised}: 의외, 당황, 예상치 못한 반응\n- ${lb.neutral}: 평상심, 차분함, 일반적 상태\n\nJSON 형식으로 응답하세요: {"emotion": "감정", "reason": "감정을 느끼는 이유"}`,
-        en: `Analyze the emotional state of ${persona.name} in the following exchange.\n\n${persona.name}'s personality: ${persona.personality}\nUser message: "${userMessage}"\n${persona.name}'s response: "${response}"\n\nClassify into one of the following emotions and explain the reason:\n- ${lb.happy}: satisfaction, joy, positive reaction\n- ${lb.sad}: disappointment, gloom, negative feeling\n- ${lb.angry}: annoyance, irritation, dissatisfaction\n- ${lb.surprised}: unexpected, flustered, unanticipated reaction\n- ${lb.neutral}: calm, composed, general state\n\nRespond in JSON: {"emotion": "emotion", "reason": "reason for the emotion"}`,
-        ja: `次の会話における${persona.name}の感情状態を分析してください。\n\n${persona.name}の性格: ${persona.personality}\nユーザーのメッセージ: "${userMessage}"\n${persona.name}の返答: "${response}"\n\n以下のいずれかの感情に分類し、理由を説明してください:\n- ${lb.happy}: 満足、喜び、ポジティブな反応\n- ${lb.sad}: 失望、憂鬱、ネガティブな感情\n- ${lb.angry}: 怒り、苛立ち、不満\n- ${lb.surprised}: 意外、戸惑い、予期しない反応\n- ${lb.neutral}: 平常心、落ち着き、通常の状態\n\nJSON形式で応答してください: {"emotion": "感情", "reason": "感情の理由"}`,
-        zh: `请分析以下对话中${persona.name}的情绪状态。\n\n${persona.name}的性格: ${persona.personality}\n用户消息: "${userMessage}"\n${persona.name}的回复: "${response}"\n\n请从以下情绪中选择一种并解释原因:\n- ${lb.happy}: 满意、喜悦、积极反应\n- ${lb.sad}: 失望、忧郁、消极情绪\n- ${lb.angry}: 愤怒、烦躁、不满\n- ${lb.surprised}: 意外、困惑、出乎意料的反应\n- ${lb.neutral}: 平静、从容、一般状态\n\n请以JSON格式回复: {"emotion": "情绪", "reason": "情绪原因"}`,
+        ko: `다음 대화에서 ${persona.name}의 감정 상태를 분석하세요.\n\n${personalityLine('의 성격')}사용자 메시지: "${userMessage}"\n${persona.name}의 응답: "${response}"\n\n다음 중 하나의 감정으로 분류하고 이유를 설명하세요:\n- ${lb.happy}: 만족, 즐거움, 긍정적 반응\n- ${lb.sad}: 실망, 우울, 부정적 감정\n- ${lb.angry}: 화남, 짜증, 불만\n- ${lb.surprised}: 의외, 당황, 예상치 못한 반응\n- ${lb.neutral}: 평상심, 차분함, 일반적 상태\n\nJSON 형식으로 응답하세요: {"emotion": "감정", "reason": "감정을 느끼는 이유"}`,
+        en: `Analyze the emotional state of ${persona.name} in the following exchange.\n\n${personalityLine("'s personality")}User message: "${userMessage}"\n${persona.name}'s response: "${response}"\n\nClassify into one of the following emotions and explain the reason:\n- ${lb.happy}: satisfaction, joy, positive reaction\n- ${lb.sad}: disappointment, gloom, negative feeling\n- ${lb.angry}: annoyance, irritation, dissatisfaction\n- ${lb.surprised}: unexpected, flustered, unanticipated reaction\n- ${lb.neutral}: calm, composed, general state\n\nRespond in JSON: {"emotion": "emotion", "reason": "reason for the emotion"}`,
+        ja: `次の会話における${persona.name}の感情状態を分析してください。\n\n${personalityLine('の性格')}ユーザーのメッセージ: "${userMessage}"\n${persona.name}の返答: "${response}"\n\n以下のいずれかの感情に分類し、理由を説明してください:\n- ${lb.happy}: 満足、喜び、ポジティブな反応\n- ${lb.sad}: 失望、憂鬱、ネガティブな感情\n- ${lb.angry}: 怒り、苛立ち、不満\n- ${lb.surprised}: 意外、戸惑い、予期しない反応\n- ${lb.neutral}: 平常心、落ち着き、通常の状態\n\nJSON形式で応答してください: {"emotion": "感情", "reason": "感情の理由"}`,
+        zh: `请分析以下对话中${persona.name}的情绪状态。\n\n${personalityLine('的性格')}用户消息: "${userMessage}"\n${persona.name}的回复: "${response}"\n\n请从以下情绪中选择一种并解释原因:\n- ${lb.happy}: 满意、喜悦、积极反应\n- ${lb.sad}: 失望、忧郁、消极情绪\n- ${lb.angry}: 愤怒、烦躁、不满\n- ${lb.surprised}: 意外、困惑、出乎意料的反应\n- ${lb.neutral}: 平静、从容、一般状态\n\n请以JSON格式回复: {"emotion": "情绪", "reason": "情绪原因"}`,
       };
       const emotionPrompt: string = emotionPromptByLang[language] || emotionPromptByLang['ko'];
 
@@ -515,6 +512,7 @@ ${normalizedUserName ? `\n상대방 실명 호칭:\n- 대화 상대방의 실제
   private buildFeedbackPrompt(conversationText: string, persona: ScenarioPersona, evaluationCriteria?: EvaluationCriteriaWithDimensions, language?: SupportedLanguage): string {
     const dimensions = evaluationCriteria?.dimensions || DEFAULT_DIMENSIONS;
     const criteriaName = evaluationCriteria?.name || '기본 평가 기준';
+    const goals = Array.isArray(persona.goals) ? persona.goals.join(', ') : '';
     
     const dimensionsList = dimensions.map((dim, idx) => {
       let line = `${idx + 1}. ${dim.name} (${dim.key}): ${dim.description} [${dim.minScore}-${dim.maxScore}점, 가중치: ${dim.weight}%]`;
@@ -542,8 +540,7 @@ ${conversationText}
 
 ## 페르소나 정보:
 - 이름: ${persona.name}
-- 역할: ${persona.role}
-- 평가 목표: ${persona.goals.join(', ')}
+- 역할: ${persona.role}${goals ? `\n- 평가 목표: ${goals}` : ''}
 
 ## 평가 차원 (${dimensions.length}개):
 ${dimensionsList}

@@ -46,6 +46,9 @@ const feedbackServiceMocks = vi.hoisted(() => ({
   getFeedbackJobStatus: vi.fn().mockResolvedValue({ status: 'queued' }),
 }));
 
+// 요청 제한 횟수가 공유 Redis에 쌓이면 다른 테스트 실행과 섞여 429가 난다. 메모리 저장소를 쓴다.
+vi.hoisted(() => { delete process.env.REDIS_URL; });
+
 vi.mock('../../server/storage', () => ({
   db: {
     select: () => ({
