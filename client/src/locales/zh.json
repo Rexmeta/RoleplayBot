@@ -162,7 +162,8 @@
     "profileEdit": "编辑个人信息",
     "systemAdmin": "系统管理员",
     "operatorDashboard": "运营者仪表板",
-    "contentManagement": "内容管理"
+    "contentManagement": "内容管理",
+    "integration": "外部服务集成"
   },
   "nav": {
     "home": "返回首页",
@@ -771,6 +772,7 @@
         "leaveCloseTitle": "不保存并关闭？",
         "leaveSectionTitle": "不保存并离开？",
         "leaveDescription": "“{{section}}”中的未保存更改将丢失。取消即可继续编辑。",
+        "leaveEditorDescription": "未保存的更改将丢失。取消即可继续编辑。",
         "leaveCloseConfirm": "不保存并关闭",
         "leaveSectionConfirm": "不保存并离开",
         "continueEditing": "继续编辑",

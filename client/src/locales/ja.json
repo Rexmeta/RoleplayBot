@@ -162,7 +162,8 @@
     "profileEdit": "会員情報修正",
     "systemAdmin": "システム管理者",
     "operatorDashboard": "運営者ダッシュボード",
-    "contentManagement": "コンテンツ管理"
+    "contentManagement": "コンテンツ管理",
+    "integration": "外部サービス連携"
   },
   "nav": {
     "home": "ホームへ",
@@ -771,6 +772,7 @@
         "leaveCloseTitle": "保存せずに閉じますか？",
         "leaveSectionTitle": "保存せずに移動しますか？",
         "leaveDescription": "「{{section}}」の未保存の変更は失われます。編集を続けるにはキャンセルしてください。",
+        "leaveEditorDescription": "未保存の変更は失われます。編集を続けるにはキャンセルしてください。",
         "leaveCloseConfirm": "保存せずに閉じる",
         "leaveSectionConfirm": "保存せずに移動",
         "continueEditing": "編集を続ける",

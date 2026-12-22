@@ -170,7 +170,8 @@
     "profileEdit": "Edit Profile",
     "systemAdmin": "System Admin",
     "operatorDashboard": "Operator Dashboard",
-    "contentManagement": "Content Management"
+    "contentManagement": "Content Management",
+    "integration": "External Integrations"
   },
   "nav": {
     "home": "Home",
@@ -781,6 +782,7 @@
         "leaveCloseTitle": "Close without saving?",
         "leaveSectionTitle": "Leave without saving?",
         "leaveDescription": "Unsaved changes in '{{section}}' will be lost. Cancel to continue editing.",
+        "leaveEditorDescription": "Unsaved changes will be lost. Cancel to continue editing.",
         "leaveCloseConfirm": "Close without saving",
         "leaveSectionConfirm": "Leave without saving",
         "continueEditing": "Continue editing",

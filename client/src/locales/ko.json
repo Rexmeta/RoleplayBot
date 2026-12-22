@@ -170,7 +170,8 @@
     "profileEdit": "회원정보 수정",
     "systemAdmin": "시스템 관리자",
     "operatorDashboard": "운영자 대시보드",
-    "contentManagement": "콘텐츠 관리"
+    "contentManagement": "콘텐츠 관리",
+    "integration": "외부 서비스 연동"
   },
   "nav": {
     "home": "홈으로",
@@ -802,6 +803,7 @@
         "leaveCloseTitle": "저장하지 않고 닫을까요?",
         "leaveSectionTitle": "저장하지 않고 이동할까요?",
         "leaveDescription": "'{{section}}'에서 저장하지 않은 변경 내용은 사라집니다. 계속 편집하려면 취소하세요.",
+        "leaveEditorDescription": "저장하지 않은 변경 내용은 사라집니다. 계속 편집하려면 취소하세요.",
         "leaveCloseConfirm": "저장하지 않고 닫기",
         "leaveSectionConfirm": "저장하지 않고 이동",
         "continueEditing": "계속 편집",

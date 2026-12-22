@@ -124,7 +124,7 @@ export function LeaveConfirmDialog({ open, onOpenChange, onConfirm, title,
 }) {
   const { t } = useTranslation();
   const dialogTitle = title ?? t('admin.contentManagement.workspace.leaveCloseTitle');
-  const dialogDescription = description ?? t('admin.contentManagement.workspace.leaveDescription', { section: '' });
+  const dialogDescription = description ?? t('admin.contentManagement.workspace.leaveEditorDescription');
   const dialogConfirmLabel = confirmLabel ?? t('admin.contentManagement.workspace.leaveCloseConfirm');
   return <AlertDialog open={open} onOpenChange={onOpenChange}>
     <AlertDialogContent>
