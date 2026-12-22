@@ -310,7 +310,20 @@
     "company": "Company",
     "allCompanies": "All companies",
     "editOrgAria": "Edit {{name}} organization",
-    "editCategoryAria": "Edit {{name}} category"
+    "editCategoryAria": "Edit {{name}} category",
+    "translations": {
+      "title": "Names and descriptions by language",
+      "hint": "Shown according to the display language. Blank languages show the original name and description above.",
+      "name": "{{language}} name",
+      "description": "{{language}} description",
+      "loading": "Loading translations.",
+      "loadFailed": "Could not load translations.",
+      "retry": "Retry",
+      "nameRequired": "Enter a name in the same language to save its description.",
+      "saveFailed": "Translations not saved",
+      "saveFailedDescription": "The main record was saved, but some language versions were not. Reopen it to check."
+    },
+    "unassigned": "Unassigned"
   },
   "roles": {
     "admin": "System Admin",
@@ -3258,7 +3271,12 @@
           "empathy": "Empathy",
           "logic": "Logic",
           "ownership": "Ownership",
-          "actionPlan": "Action plan"
+          "actionPlan": "Action plan",
+          "clarityLogic": "Clarity & logic",
+          "listeningEmpathy": "Listening & empathy",
+          "appropriatenessAdaptability": "Appropriateness & adaptability",
+          "persuasivenessImpact": "Persuasiveness & impact",
+          "strategicCommunication": "Strategic communication"
         },
         "weightSummaryLabel": "Evaluation weights: {{label}}",
         "guideTitle": "New to this? Organization Override guide",
@@ -3387,7 +3405,124 @@
             "customIncidents": "Custom incidents",
             "evaluationWeights": "Evaluation weights"
           }
-        }
+        },
+        "examples": {
+          "b2bDeliveryDelay": {
+            "title": "Handling a B2B delivery delay",
+            "description": "An example for sales and support teams answering questions about delayed delivery.",
+            "term1From": "customer",
+            "term1To": "client contact",
+            "term2From": "product",
+            "term2To": "solution",
+            "policy": "Do not promise an unconfirmed shipping date or compensation amount. Check with the responsible team, then share the answer and when you will reply.",
+            "forbidden1": "That's just our policy",
+            "forbidden2": "It's not our fault",
+            "incident": "If the other party mentions terminating the contract, first acknowledge the inconvenience, then offer a confirmed alternative schedule and the time of the next update."
+          },
+          "customerProductInquiry": {
+            "title": "Answering product and service questions",
+            "description": "An example of explaining features, usage and availability to a customer.",
+            "term1From": "user",
+            "term1To": "customer",
+            "term2From": "feature",
+            "term2To": "available feature",
+            "term3From": "free trial",
+            "term3To": "trial access",
+            "policy": "Explain only published materials or confirmed product information. Do not present undecided features, release dates or prices as facts; refer the customer to the person in charge.",
+            "forbidden1": "Of course it works",
+            "forbidden2": "It's probably coming soon",
+            "incident": "If the question is vague, first confirm the intended use and the current problem one at a time, then give only the relevant information."
+          },
+          "serviceOutage": {
+            "title": "Communicating a service outage",
+            "description": "An example of telling customers with access errors or broken features what is happening and what comes next.",
+            "term1From": "outage",
+            "term1To": "service disruption",
+            "term2From": "recovery",
+            "term2To": "return to normal",
+            "policy": "Share only confirmed information about the cause, scope and recovery time. Do not guess; say when the next notice is expected.",
+            "forbidden1": "It will be fixed in no time",
+            "forbidden2": "It's a problem with your setup",
+            "incident": "If several customers appear to be affected, do not repeat device troubleshooting first; share the announced outage status and the official information channel."
+          },
+          "refundComplaint": {
+            "title": "Receiving refunds and complaints",
+            "description": "An example of calmly receiving a refund request or strong complaint and explaining the review process.",
+            "term1From": "refund",
+            "term1To": "refund review",
+            "term2From": "complaint",
+            "term2To": "customer feedback",
+            "policy": "Explain refund eligibility and timing only after checking the applicable policy with the person in charge. Receiving a request does not mean approval or completion.",
+            "forbidden1": "Refunds are absolutely impossible",
+            "forbidden2": "That's your responsibility",
+            "incident": "If the customer is angry, first acknowledge the inconvenience and summarize the request, then explain what information is needed and how you will reply after review."
+          },
+          "refundInquiry": {
+            "title": "Answering refund questions",
+            "description": "Check the purchase history and refund terms, then explain the possible procedure and timeline.",
+            "term1From": "customer",
+            "term1To": "valued customer",
+            "term2From": "refund request",
+            "term2To": "refund inquiry",
+            "term3From": "order",
+            "term3To": "purchase history",
+            "policy": "Do not confirm eligibility or a refund amount before checking the purchase history and applicable refund terms.",
+            "forbidden1": "You will definitely get a refund",
+            "forbidden2": "The rules do not allow it",
+            "incident": "If the customer strongly demands a refund, first acknowledge the inconvenience, then check the order details and purchase channel and explain the procedure."
+          },
+          "scheduleChange": {
+            "title": "Handling a schedule change request",
+            "description": "Check which times are possible and make no promise before confirmation.",
+            "term1From": "customer",
+            "term1To": "client contact",
+            "term2From": "schedule",
+            "term2To": "meeting schedule",
+            "term3From": "owner",
+            "term3To": "responsible team",
+            "policy": "Do not confirm or promise a new schedule before checking the availability of attendees and the responsible team.",
+            "forbidden1": "That time does not work",
+            "forbidden2": "It is definitely possible",
+            "incident": "If the customer asks for a change on short notice, first say when you will reply about alternatives, then send the confirmed schedule in writing."
+          },
+          "productOutage": {
+            "title": "Answering product outage questions",
+            "description": "Confirm the scope of impact and share the verified status and workaround.",
+            "term1From": "customer",
+            "term1To": "client contact",
+            "term2From": "product",
+            "term2To": "service",
+            "term3From": "outage",
+            "term3To": "service disruption",
+            "policy": "Do not guess or promise a recovery time before confirming the cause and expected recovery.",
+            "forbidden1": "There is no problem",
+            "forbidden2": "It will be back shortly",
+            "incident": "If several users are affected, confirm the scope and start time, then share a verified workaround and when the next status update will come."
+          }
+        },
+        "fieldHints": {
+          "policyConstraints": {
+            "example": "Example: Do not promise a compensation amount or discount on the spot; confirm with the person in charge first.",
+            "placeholder": "Example: Say you will reply about a specific compensation amount after confirming with the person in charge."
+          },
+          "forbiddenPhrases": {
+            "example": "Example: “That's just our policy”, “It's not our fault”",
+            "placeholder": "Example: That's just our policy"
+          },
+          "customIncidents": {
+            "example": "Example: If the other party mentions terminating the contract, first acknowledge the inconvenience, then offer an alternative schedule.",
+            "placeholder": "Example: If the other party mentions terminating the contract, show empathy first, then offer an alternative schedule."
+          }
+        },
+        "guideExample": {
+          "terminology": "customer → client contact / product → solution",
+          "policy": "Do not promise an unconfirmed shipping date or compensation amount. Check with the responsible team, then share the answer and when you will reply.",
+          "forbidden": "“That's just our policy”, “It's not our fault”",
+          "incident": "If the other party mentions terminating the contract, first acknowledge the inconvenience, then offer a confirmed alternative schedule and the time of the next update.",
+          "weights": "Empathy 4, Action plan 4 (items left blank keep their default relative value; the total is converted to 100% automatically)"
+        },
+        "weightPlaceholder": "Example: 4 (0–10)",
+        "builtinRubric": "Default evaluation criteria"
       },
       "cultureExperiment": {
         "fallbackError": "The request could not be completed. Please try again.",

@@ -5,6 +5,8 @@ import { AlertTriangle, BarChart3, BookOpen, ChevronDown, ChevronUp, Plus, Refre
 import { scenarioOverrideDataSchema, type ScenarioOverrideData } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
+import { toContentLocale } from "@shared/contentLocale";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,102 +35,33 @@ type PreviewRequest = { pairKey: string; orgId: string; scenarioId: string; draf
 type Options = { organizations: Organization[]; scenarios: Scenario[] };
 type ExampleTemplate = { id: string; title: string; description: string; data: ScenarioOverrideData };
 const blank: ScenarioOverrideData = {};
-const exampleTemplates: ExampleTemplate[] = [
-  {
-    id: "b2b-delivery-delay",
-    title: "B2B 납기 지연 응대",
-    description: "영업·고객지원 조직에서 납기 지연 문의에 응대하는 예시입니다.",
-    data: {
-      terminology: { 고객: "고객사 담당자", 제품: "솔루션" },
-      policyConstraints: ["확인되지 않은 출고일이나 보상 금액을 약속하지 않는다. 담당 팀에 확인한 뒤 회신 시점과 함께 안내한다."],
-      forbiddenPhrases: ["원래 규정이 그렇습니다", "저희 쪽 잘못은 아닙니다"],
-      customIncidents: ["상대방이 계약 해지를 언급하면 먼저 불편에 공감하고, 확인된 대안 일정과 다음 안내 시점을 제시한다."],
-    },
-  },
-  {
-    id: "customer-product-inquiry",
-    title: "제품·서비스 문의 응대",
-    description: "고객의 기능, 이용 방법, 도입 가능 여부를 안내하는 예시입니다.",
-    data: {
-      terminology: { 사용자: "고객", 기능: "제공 기능", "무료 체험": "체험 이용" },
-      policyConstraints: ["현재 공개된 안내 자료나 확인된 제품 정보만 설명한다. 미확정 기능, 출시 일정, 가격은 확정된 사실처럼 답하지 않고 담당자 확인을 안내한다."],
-      forbiddenPhrases: ["당연히 됩니다", "아마 곧 나올 거예요"],
-      customIncidents: ["문의 내용이 모호하면 사용 목적과 현재 겪는 문제를 먼저 한 가지씩 확인한 뒤 관련 안내만 제공한다."],
-    },
-  },
-  {
-    id: "service-outage",
-    title: "서비스 장애 안내",
-    description: "접속 오류나 기능 장애를 겪는 고객에게 상황과 다음 안내를 전하는 예시입니다.",
-    data: {
-      terminology: { 장애: "서비스 이용 문제", 복구: "정상화" },
-      policyConstraints: ["장애 원인, 영향 범위, 복구 완료 시각은 확인된 내용만 안내한다. 확인되지 않은 정보는 추측하지 않고 다음 공지 예정 시점을 알린다."],
-      forbiddenPhrases: ["금방 해결됩니다", "고객님 환경 문제입니다"],
-      customIncidents: ["여러 고객에게 영향이 있는 것으로 보이면 개인 기기 설정 안내부터 반복하지 말고, 공지된 장애 상태와 공식 안내 경로를 먼저 공유한다."],
-    },
-  },
-  {
-    id: "refund-complaint",
-    title: "환불·불만 접수 응대",
-    description: "환불 요청이나 강한 불만을 차분히 접수하고 검토 절차를 안내하는 예시입니다.",
-    data: {
-      terminology: { 환불: "환불 검토", 민원: "고객 의견" },
-      policyConstraints: ["환불 가능 여부와 처리 기한은 적용 정책과 담당자 확인 후 안내한다. 접수만으로 승인이나 처리 완료를 약속하지 않는다."],
-      forbiddenPhrases: ["환불은 절대 안 됩니다", "그건 고객님 책임입니다"],
-      customIncidents: ["고객이 화가 난 경우 먼저 불편을 인정하고 요청 사항을 요약해 확인한 뒤, 필요한 정보와 검토 후 회신 절차를 안내한다."],
-    },
-  },
-  {
-    id: "refund-inquiry",
-    title: "환불 문의 응대",
-    description: "구매 내역과 환불 조건을 확인한 뒤 가능한 절차와 일정을 안내합니다.",
-    data: {
-      terminology: { 고객: "고객님", "환불 요청": "환불 문의", 주문: "구매 내역" },
-      policyConstraints: ["구매 내역과 적용되는 환불 조건을 확인하기 전에는 환불 가능 여부나 금액을 확답하지 않는다."],
-      forbiddenPhrases: ["무조건 환불됩니다", "규정상 불가합니다"],
-      customIncidents: ["고객이 환불을 강하게 요구하면 먼저 불편에 공감하고 주문 정보와 구매 경로를 확인해 담당 절차를 안내한다."],
-    } satisfies ScenarioOverrideData,
-  },
-  {
-    id: "schedule-change",
-    title: "일정 변경 요청 응대",
-    description: "변경 가능한 시간을 확인하고 확정 전에는 약속하지 않습니다.",
-    data: {
-      terminology: { 고객: "고객사 담당자", 일정: "미팅 일정", 담당자: "담당 팀" },
-      policyConstraints: ["참석자와 담당 팀의 가능 시간을 확인하기 전에는 변경 일정을 확정하거나 약속하지 않는다."],
-      forbiddenPhrases: ["그 시간은 안 됩니다", "무조건 가능합니다"],
-      customIncidents: ["고객이 촉박한 변경을 요청하면 가능한 대안을 확인할 회신 시점을 먼저 안내하고, 확정된 일정은 다시 서면으로 공유한다."],
-    } satisfies ScenarioOverrideData,
-  },
-  {
-    id: "product-outage",
-    title: "제품 장애 문의 응대",
-    description: "영향 범위를 확인하고 검증된 상태와 우회 방법을 공유합니다.",
-    data: {
-      terminology: { 고객: "고객사 담당자", 제품: "서비스", 장애: "서비스 이용 문제" },
-      policyConstraints: ["장애 원인이나 복구 예상 시간을 확인하기 전에는 추측하거나 복구 시점을 확답하지 않는다."],
-      forbiddenPhrases: ["문제없습니다", "곧 복구됩니다"],
-      customIncidents: ["여러 사용자가 영향을 받는 경우 영향 범위와 발생 시각을 확인하고, 검증된 우회 방법 및 다음 상태 안내 시점을 공유한다."],
-    } satisfies ScenarioOverrideData,
-  },
-];
-const arrayFields = [
-  {
-    key: "policyConstraints",
-    example: "예: 보상 금액이나 할인율을 즉석에서 약속하지 말고 담당자 확인 후 안내한다.",
-    placeholder: "예: 구체적인 보상 금액은 담당자 확인 후 회신하겠다고 안내한다.",
-  },
-  {
-    key: "forbiddenPhrases",
-    example: "예: “원래 규정이 그렇습니다”, “저희 쪽 잘못은 아닙니다”",
-    placeholder: "예: 원래 규정이 그렇습니다",
-  },
-  {
-    key: "customIncidents",
-    example: "예: 상대방이 계약 해지를 언급하면 먼저 불편에 공감한 뒤 대안 일정을 제시한다.",
-    placeholder: "예: 상대방이 계약 해지를 언급하면 먼저 공감한 뒤 대안 일정을 제시한다.",
-  },
+const exampleDefinitions = [
+  { id: "b2b-delivery-delay", key: "b2bDeliveryDelay", terms: 2 },
+  { id: "customer-product-inquiry", key: "customerProductInquiry", terms: 3 },
+  { id: "service-outage", key: "serviceOutage", terms: 2 },
+  { id: "refund-complaint", key: "refundComplaint", terms: 2 },
+  { id: "refund-inquiry", key: "refundInquiry", terms: 3 },
+  { id: "schedule-change", key: "scheduleChange", terms: 3 },
+  { id: "product-outage", key: "productOutage", terms: 3 },
 ] as const;
+/** Built at render time so example text follows the current UI language. */
+function buildExampleTemplates(t: (key: string) => string): ExampleTemplate[] {
+  return exampleDefinitions.map(({ id, key, terms }) => {
+    const text = (name: string) => t(`admin.contentManagement.overrideUi.examples.${key}.${name}`);
+    return {
+      id,
+      title: text("title"),
+      description: text("description"),
+      data: {
+        terminology: Object.fromEntries(Array.from({ length: terms }, (_, index) => [text(`term${index + 1}From`), text(`term${index + 1}To`)])),
+        policyConstraints: [text("policy")],
+        forbiddenPhrases: [text("forbidden1"), text("forbidden2")],
+        customIncidents: [text("incident")],
+      },
+    };
+  });
+}
+const arrayFields = [{ key: "policyConstraints" }, { key: "forbiddenPhrases" }, { key: "customIncidents" }] as const;
 
 function normalizeRecord(value: any): OverrideRecord | null {
   if (!value) return null;
@@ -187,6 +120,8 @@ function exampleChanges(current: ScenarioOverrideData, template: ScenarioOverrid
 
 export function ScenarioOverrideManager() {
   const { t, i18n } = useTranslation();
+  const lang = toContentLocale(i18n.language) ?? "ko";
+  const exampleTemplates = buildExampleTemplates(t);
   const fieldLabel = (key: string) => t(`admin.contentManagement.overrideUi.fields.${key}`);
   const dimensionLabel = (key: string) => t(`admin.contentManagement.overrideUi.dimensionNames.${key}`, { defaultValue: key });
   const changeLabel = (change: ExampleChange) => {
@@ -214,16 +149,16 @@ export function ScenarioOverrideManager() {
   const [termKey, setTermKey] = useState("");
   const [termValue, setTermValue] = useState("");
   const [listInputs, setListInputs] = useState<Record<string, string>>({});
-  const [pendingExampleTemplate, setPendingExampleTemplate] = useState<typeof exampleTemplates[number] | null>(null);
+  const [pendingExampleTemplate, setPendingExampleTemplate] = useState<ExampleTemplate | null>(null);
   const [weightKey, setWeightKey] = useState("");
   const [weightValue, setWeightValue] = useState("");
   const [filterOrg, setFilterOrg] = useState("");
   const [filterScenario, setFilterScenario] = useState("");
   const [filterSearch, setFilterSearch] = useState("");
   const [guideOpen, setGuideOpen] = useState(true);
-  const [selectedTemplateId, setSelectedTemplateId] = useState(exampleTemplates[0].id);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(exampleDefinitions[0].id);
 
-  const optionsQuery = useQuery<Options>({ queryKey: ["/api/admin/scenario-overrides/options"] });
+  const optionsQuery = useLocalizedQuery<Options>("/api/admin/scenario-overrides/options");
   const orgs = optionsQuery.data?.organizations ?? [];
   const scenarios = optionsQuery.data?.scenarios ?? [];
   const org = orgs.find(item => item.id === orgId);
@@ -234,10 +169,10 @@ export function ScenarioOverrideManager() {
     (!selectedScenario.organizationId || selectedScenario.organizationId === orgId);
   const detailKey = ["/api/admin/scenario-overrides", orgId, scenarioId];
   const rubricQuery = useQuery<{ id: string | null; name: string; version: number | null; dimensions: Preview["dimensions"] }>({
-    queryKey: ["/api/admin/scenario-overrides", orgId, scenarioId, "rubric"],
+    queryKey: ["/api/admin/scenario-overrides", orgId, scenarioId, "rubric", lang],
     enabled: validPair,
     queryFn: async () => {
-      const response = await apiRequest("GET", `/api/admin/scenario-overrides/${encodeURIComponent(orgId)}/${encodeURIComponent(scenarioId)}/rubric`);
+      const response = await apiRequest("GET", `/api/admin/scenario-overrides/${encodeURIComponent(orgId)}/${encodeURIComponent(scenarioId)}/rubric?lang=${lang}`);
       return response.json();
     },
   });
@@ -281,7 +216,7 @@ export function ScenarioOverrideManager() {
 
   const previewMutation = useMutation({
     mutationFn: async (request: PreviewRequest) => {
-      const response = await apiRequest("POST", `/api/admin/scenario-overrides/${encodeURIComponent(request.orgId)}/${encodeURIComponent(request.scenarioId)}/preview`, request.draft);
+      const response = await apiRequest("POST", `/api/admin/scenario-overrides/${encodeURIComponent(request.orgId)}/${encodeURIComponent(request.scenarioId)}/preview?lang=${lang}`, request.draft);
       return response.json() as Promise<Preview>;
     },
   });
@@ -292,7 +227,7 @@ export function ScenarioOverrideManager() {
     return () => window.clearTimeout(timer);
   // Mutation's mutate function is stable; pair/draft determine the preview.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [validPair, key, orgId, scenarioId, initializedKey, detailQuery.isLoading, detailQuery.isError, json(draft)]);
+  }, [validPair, key, orgId, scenarioId, initializedKey, detailQuery.isLoading, detailQuery.isError, json(draft), lang]);
 
   const invalidateLists = useCallback(async () => {
     await client.invalidateQueries({ queryKey: ["/api/admin/scenario-overrides"] });
@@ -370,6 +305,9 @@ export function ScenarioOverrideManager() {
       return response.json();
     },
   });
+  // The built-in rubric has no translation rows, so its labels come from the locale files.
+  const rubricDimensionName = (item: { key: string; name: string }) =>
+    rubricQuery.data?.id === "builtin-default" ? dimensionLabel(item.key) : item.name || dimensionLabel(item.key);
   const pendingExampleChanges = pendingExampleTemplate ? exampleChanges(draft, pendingExampleTemplate.data, dimensionLabel) : [];
   const stagedExampleInputs = [
     termKey.trim() || termValue.trim() ? `${t("admin.contentManagement.overrideUi.termGuidance")}: ${termKey.trim() || t("admin.contentManagement.overrideUi.originalTerm")} → ${termValue.trim() || t("admin.contentManagement.overrideUi.organizationTerm")}` : "",
@@ -422,7 +360,7 @@ export function ScenarioOverrideManager() {
     if (!isAdmin || !validPair || key !== initializedKey || detailQuery.isLoading || detailQuery.isError || mutationsPending || conflict) return;
     setPendingExampleTemplate(template);
   };
-  const replaceDraftWithExample = (template: typeof exampleTemplates[number]) => {
+  const replaceDraftWithExample = (template: ExampleTemplate) => {
     setDraft(template.data);
     setTermKey(""); setTermValue(""); setWeightKey(""); setWeightValue(""); setListInputs({});
     setPendingExampleTemplate(null);
@@ -543,23 +481,23 @@ export function ScenarioOverrideManager() {
               <dl className="grid gap-2 rounded-md border bg-background p-3 sm:grid-cols-2">
                 <div>
                   <dt className="font-medium text-foreground">{t("admin.contentManagement.overrideUi.termGuidance")}</dt>
-                  <dd>고객 → 고객사 담당자 / 제품 → 솔루션</dd>
+                  <dd>{t("admin.contentManagement.overrideUi.guideExample.terminology")}</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">{t("admin.contentManagement.overrideUi.policyConstraints")}</dt>
-                  <dd>확인되지 않은 출고일이나 보상 금액을 약속하지 않는다. 담당 팀에 확인한 뒤 회신 시점과 함께 안내한다.</dd>
+                  <dd>{t("admin.contentManagement.overrideUi.guideExample.policy")}</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">{t("admin.contentManagement.overrideUi.forbiddenPhrases")}</dt>
-                  <dd>“원래 규정이 그렇습니다”, “저희 쪽 잘못은 아닙니다”</dd>
+                  <dd>{t("admin.contentManagement.overrideUi.guideExample.forbidden")}</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">{t("admin.contentManagement.overrideUi.customIncidents")}</dt>
-                  <dd>상대방이 계약 해지를 언급하면 먼저 불편에 공감하고, 확인된 대안 일정과 다음 안내 시점을 제시한다.</dd>
+                  <dd>{t("admin.contentManagement.overrideUi.guideExample.incident")}</dd>
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="font-medium text-foreground">{t("admin.contentManagement.overrideUi.weight")}</dt>
-                  <dd>공감 4, 실행 계획 4 (입력하지 않은 항목은 기본 상대값 유지 · 합계 기준으로 최종 100% 자동 환산)</dd>
+                  <dd>{t("admin.contentManagement.overrideUi.guideExample.weights")}</dd>
                 </div>
               </dl>
             </div>
@@ -674,7 +612,7 @@ export function ScenarioOverrideManager() {
           {validPair && <div className="space-y-4">
             {conflict && <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertDescription>
               <p>{t("admin.contentManagement.overrideUi.conflict")}</p>
-              {latest !== undefined && <section className="my-3"><h4 className="font-medium">{t("admin.contentManagement.overrideUi.latest")}</h4><p className="text-xs">{latest ? t("admin.contentManagement.overrideUi.updated", { date: new Date(latest.updatedAt).toLocaleString() }) : t("admin.contentManagement.overrideUi.noSavedSettings")}</p><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(latest?.override ?? {}, null, 2)}</pre></section>}
+              {latest !== undefined && <section className="my-3"><h4 className="font-medium">{t("admin.contentManagement.overrideUi.latest")}</h4><p className="text-xs">{latest ? t("admin.contentManagement.overrideUi.updated", { date: new Date(latest.updatedAt).toLocaleString(i18n.language) }) : t("admin.contentManagement.overrideUi.noSavedSettings")}</p><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(latest?.override ?? {}, null, 2)}</pre></section>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" disabled={refreshingConflict} onClick={() => void refreshConflict()}>{refreshingConflict ? t("admin.contentManagement.overrideUi.toasts.refreshing") : t("admin.contentManagement.overrideUi.toasts.refreshLatest")}</Button>
                 <Button variant="outline" size="sm" disabled={latest === undefined || refreshingConflict} onClick={() => resolveConflict(true)}>{t("admin.contentManagement.overrideUi.keepDraft")}</Button>
@@ -725,12 +663,12 @@ export function ScenarioOverrideManager() {
               </CardContent></Card>
               {arrayFields.map(field => <Card key={field.key}><CardHeader><CardTitle className="text-sm">{fieldLabel(field.key)}</CardTitle></CardHeader><CardContent className="space-y-3">
                 <p className="text-xs text-muted-foreground">{t(`admin.contentManagement.overrideUi.fields.${field.key}Note`)}</p>
-                <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{field.example}</p>
+                <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{t(`admin.contentManagement.overrideUi.fieldHints.${field.key}.example`)}</p>
                 <ul className="space-y-2">{(draft[field.key] ?? []).map((value, index) => <li key={`${value}-${index}`} className="flex items-start gap-2 rounded bg-muted/40 px-3 py-2 text-sm"><span className="flex-1">{value}</span><button type="button" aria-label={t("admin.contentManagement.overrideUi.removeFieldItem", { field: fieldLabel(field.key) })} disabled={!isAdmin || mutationsPending} onClick={() => setDraft(prev => ({ ...prev, [field.key]: (prev[field.key] ?? []).filter((_, i) => i !== index) }))}><X className="h-4 w-4" /></button></li>)}</ul>
-                <div className="flex gap-2"><Input placeholder={field.placeholder} value={listInputs[field.key] ?? ""} onChange={event => setListInputs(prev => ({ ...prev, [field.key]: event.target.value }))} disabled={!isAdmin || mutationsPending} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addList(field.key); } }} /><Button type="button" variant="outline" onClick={() => addList(field.key)} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />{t("admin.contentManagement.overrideUi.add")}</Button></div>
+                <div className="flex gap-2"><Input placeholder={t(`admin.contentManagement.overrideUi.fieldHints.${field.key}.placeholder`)} value={listInputs[field.key] ?? ""} onChange={event => setListInputs(prev => ({ ...prev, [field.key]: event.target.value }))} disabled={!isAdmin || mutationsPending} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addList(field.key); } }} /><Button type="button" variant="outline" onClick={() => addList(field.key)} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />{t("admin.contentManagement.overrideUi.add")}</Button></div>
               </CardContent></Card>)}
               <Card><CardHeader><CardTitle className="text-sm">{t("admin.contentManagement.overrideUi.rubricTitle")}</CardTitle></CardHeader><CardContent className="space-y-3">
-                <p className="text-sm font-medium">{t("admin.contentManagement.overrideUi.rubricLoading", { name: rubricQuery.data?.name ?? "…" })}{rubricQuery.data?.version != null ? ` · v${rubricQuery.data.version}` : ""}</p>
+                <p className="text-sm font-medium">{t("admin.contentManagement.overrideUi.rubricLoading", { name: rubricQuery.data?.id === "builtin-default" ? t("admin.contentManagement.overrideUi.builtinRubric") : rubricQuery.data?.name ?? "…" })}{rubricQuery.data?.version != null ? ` · v${rubricQuery.data.version}` : ""}</p>
                 {rubricQuery.isError && <Alert variant="destructive"><AlertDescription>{t("admin.contentManagement.overrideUi.rubricLoadFailed")} {readError(rubricQuery.error, t("admin.contentManagement.overrideUi.requestFailed"))} <Button size="sm" variant="outline" onClick={() => rubricQuery.refetch()}>{t("admin.contentManagement.overrideUi.retry")}</Button></AlertDescription></Alert>}
                 <p className="text-xs text-muted-foreground">{t("admin.contentManagement.overrideUi.rubricInstruction")}</p>
                 <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -738,11 +676,11 @@ export function ScenarioOverrideManager() {
                 </p>
                 <div className="flex flex-wrap gap-2">{Object.entries(draft.evaluationWeights ?? {}).map(([keyName, value]) => <Badge key={keyName} variant="outline" className="gap-2">{dimensionLabel(keyName)}: {value}<button type="button" aria-label={t("admin.contentManagement.overrideUi.removeWeight", { dimension: dimensionLabel(keyName) })} disabled={!isAdmin || mutationsPending} onClick={() => setDraft(prev => { const next = { ...(prev.evaluationWeights ?? {}) }; delete next[keyName]; return { ...prev, evaluationWeights: next }; })}><X className="h-3 w-3" /></button></Badge>)}</div>
                 <div className="grid gap-2 sm:grid-cols-[1fr_140px_auto]">
-                  <Select value={weightKey} onValueChange={setWeightKey} disabled={!isAdmin || mutationsPending || !rubricQuery.data?.dimensions.length}><SelectTrigger aria-label={t("admin.contentManagement.overrideUi.rubricDimensionAria")}><SelectValue placeholder={t("admin.contentManagement.overrideUi.selectRubricDimension")} /></SelectTrigger><SelectContent>{(rubricQuery.data?.dimensions ?? []).map(item => <SelectItem key={item.key} value={item.key}>{item.name || item.key}</SelectItem>)}</SelectContent></Select>
-                  <Input type="number" min="0" max="10" step="0.1" value={weightValue} onChange={event => setWeightValue(event.target.value)} placeholder="예: 4 (0~10)" disabled={!isAdmin || mutationsPending} />
+                  <Select value={weightKey} onValueChange={setWeightKey} disabled={!isAdmin || mutationsPending || !rubricQuery.data?.dimensions.length}><SelectTrigger aria-label={t("admin.contentManagement.overrideUi.rubricDimensionAria")}><SelectValue placeholder={t("admin.contentManagement.overrideUi.selectRubricDimension")} /></SelectTrigger><SelectContent>{(rubricQuery.data?.dimensions ?? []).map(item => <SelectItem key={item.key} value={item.key}>{rubricDimensionName(item)}</SelectItem>)}</SelectContent></Select>
+                  <Input type="number" min="0" max="10" step="0.1" value={weightValue} onChange={event => setWeightValue(event.target.value)} placeholder={t("admin.contentManagement.overrideUi.weightPlaceholder")} disabled={!isAdmin || mutationsPending} />
                   <Button type="button" variant="outline" onClick={addWeight} disabled={!isAdmin || mutationsPending}><Plus className="mr-1 h-4 w-4" />{t("admin.contentManagement.overrideUi.addReplace")}</Button>
                 </div>
-                {previewMutation.isPending ? <div className="h-10 animate-pulse rounded bg-muted" /> : previewMutation.isError && !preview ? <Alert variant="destructive"><AlertDescription>{t("admin.contentManagement.overrideUi.previewLoadingFailed")} {readError(previewMutation.error, t("admin.contentManagement.overrideUi.requestFailed"))} <Button size="sm" variant="outline" onClick={() => previewMutation.mutate({ pairKey: key, orgId, scenarioId, draft })}>{t("admin.contentManagement.overrideUi.retry")}</Button></AlertDescription></Alert> : preview ? <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>{t("admin.contentManagement.overrideUi.dimension")}</TableHead><TableHead>{t("admin.contentManagement.overrideUi.baseWeight")}</TableHead><TableHead>{t("admin.contentManagement.overrideUi.finalWeight")}</TableHead><TableHead>{t("admin.contentManagement.overrideUi.normalizedWeight")}</TableHead></TableRow></TableHeader><TableBody>{preview.dimensions.map(item => <TableRow key={item.key}><TableCell>{item.name || dimensionLabel(item.key)}</TableCell><TableCell>{item.baseWeight}</TableCell><TableCell>{item.weight}</TableCell><TableCell>{Number.isFinite(item.normalizedPercent) ? `${item.normalizedPercent.toFixed(1)}%` : t("admin.contentManagement.overrideUi.notApplicable")}</TableCell></TableRow>)}</TableBody></Table><p className="mt-2 text-xs text-muted-foreground">{t("admin.contentManagement.overrideUi.baseRelativeTotal", { sum: baseSum.toFixed(2) })}</p></div> : <p className="text-sm text-muted-foreground">{t("admin.contentManagement.overrideUi.previewPreparing")}</p>}
+                {previewMutation.isPending ? <div className="h-10 animate-pulse rounded bg-muted" /> : previewMutation.isError && !preview ? <Alert variant="destructive"><AlertDescription>{t("admin.contentManagement.overrideUi.previewLoadingFailed")} {readError(previewMutation.error, t("admin.contentManagement.overrideUi.requestFailed"))} <Button size="sm" variant="outline" onClick={() => previewMutation.mutate({ pairKey: key, orgId, scenarioId, draft })}>{t("admin.contentManagement.overrideUi.retry")}</Button></AlertDescription></Alert> : preview ? <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>{t("admin.contentManagement.overrideUi.dimension")}</TableHead><TableHead>{t("admin.contentManagement.overrideUi.baseWeight")}</TableHead><TableHead>{t("admin.contentManagement.overrideUi.finalWeight")}</TableHead><TableHead>{t("admin.contentManagement.overrideUi.normalizedWeight")}</TableHead></TableRow></TableHeader><TableBody>{preview.dimensions.map(item => <TableRow key={item.key}><TableCell>{rubricDimensionName(item)}</TableCell><TableCell>{item.baseWeight}</TableCell><TableCell>{item.weight}</TableCell><TableCell>{Number.isFinite(item.normalizedPercent) ? `${item.normalizedPercent.toFixed(1)}%` : t("admin.contentManagement.overrideUi.notApplicable")}</TableCell></TableRow>)}</TableBody></Table><p className="mt-2 text-xs text-muted-foreground">{t("admin.contentManagement.overrideUi.baseRelativeTotal", { sum: baseSum.toFixed(2) })}</p></div> : <p className="text-sm text-muted-foreground">{t("admin.contentManagement.overrideUi.previewPreparing")}</p>}
               </CardContent></Card>
               {previewMutation.isError && <Alert variant="destructive"><AlertDescription>{t("admin.contentManagement.overrideUi.previewCannotSave")}</AlertDescription></Alert>}
               {preview?.errors?.length ? <Alert variant="destructive"><AlertDescription>{t("admin.contentManagement.overrideUi.previewValidationErrors")}</AlertDescription></Alert> : null}

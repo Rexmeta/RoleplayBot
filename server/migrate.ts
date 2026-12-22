@@ -368,6 +368,18 @@ CREATE TABLE IF NOT EXISTS "category_translations" (
   "updated_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
+-- Organization Translations (조직 번역)
+CREATE TABLE IF NOT EXISTS "organization_translations" (
+  "id" varchar PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "organization_id" varchar NOT NULL,
+  "source_locale" varchar(10) DEFAULT 'ko' NOT NULL,
+  "locale" varchar(10) NOT NULL,
+  "name" varchar NOT NULL,
+  "description" text,
+  "created_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  "updated_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
 -- 22. Evaluation Criteria Set Translations (평가 기준 세트 번역)
 CREATE TABLE IF NOT EXISTS "evaluation_criteria_set_translations" (
   "id" varchar PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -693,6 +705,22 @@ DO $$ BEGIN
     FOREIGN KEY ("locale") REFERENCES "public"."supported_languages"("code");
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+-- Organization Translations FK
+DO $$ BEGIN
+  ALTER TABLE "organization_translations" ADD CONSTRAINT "organization_translations_organization_id_fk"
+    FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  ALTER TABLE "organization_translations" ADD CONSTRAINT "organization_translations_source_locale_fk"
+    FOREIGN KEY ("source_locale") REFERENCES "public"."supported_languages"("code");
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  ALTER TABLE "organization_translations" ADD CONSTRAINT "organization_translations_locale_fk"
+    FOREIGN KEY ("locale") REFERENCES "public"."supported_languages"("code");
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- Evaluation Criteria Set Translations FK
 DO $$ BEGIN
   ALTER TABLE "evaluation_criteria_set_translations" ADD CONSTRAINT "eval_criteria_set_translations_set_id_fk"
@@ -797,6 +825,8 @@ CREATE INDEX IF NOT EXISTS "idx_criteria_set_translations_set_id" ON "evaluation
 CREATE INDEX IF NOT EXISTS "idx_criteria_set_translations_locale" ON "evaluation_criteria_set_translations" USING btree ("locale");
 CREATE INDEX IF NOT EXISTS "idx_dimension_translations_dimension_id" ON "evaluation_dimension_translations" USING btree ("dimension_id");
 CREATE INDEX IF NOT EXISTS "idx_dimension_translations_locale" ON "evaluation_dimension_translations" USING btree ("locale");
+
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_organization_translations_org_locale" ON "organization_translations" USING btree ("organization_id","locale");
 
 -- 사용자 북마크 인덱스
 CREATE INDEX IF NOT EXISTS "idx_user_bookmarks_user_id" ON "user_bookmarks" USING btree ("user_id");

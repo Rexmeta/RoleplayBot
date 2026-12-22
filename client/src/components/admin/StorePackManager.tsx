@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
@@ -175,10 +176,7 @@ function GrantEntitlementDialog({
   const [orgId, setOrgId] = useState("");
   const [packId, setPackId] = useState("");
 
-  const { data: orgs = [] } = useQuery<Organization[]>({
-    queryKey: ["/api/admin/organizations"],
-    enabled: open,
-  });
+  const { data: orgs = [] } = useLocalizedQuery<Organization[]>("/api/admin/organizations", { enabled: open });
 
   const grantMutation = useMutation({
     mutationFn: async () => {

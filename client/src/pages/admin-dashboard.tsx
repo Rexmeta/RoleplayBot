@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminWorkspace, WorkspacePanel, type WorkspaceSectionDef } from "@/components/admin/contentEditor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -85,9 +86,7 @@ export default function AdminDashboard() {
     setIsRefreshing(false);
   };
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ['/api/categories'],
-  });
+  const { data: categories = [] } = useLocalizedQuery<Category[]>('/api/categories');
 
   const categoryParam = selectedCategoryId !== 'all' ? `?categoryId=${selectedCategoryId}` : '';
 

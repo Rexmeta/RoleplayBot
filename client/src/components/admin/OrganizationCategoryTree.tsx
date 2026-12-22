@@ -1,3 +1,5 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
+import { NameTranslationFields, saveNameTranslations, useNameTranslations, type TranslationChange } from "@/components/admin/NameTranslationFields";
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +33,8 @@ interface Company {
 }
 
 interface Organization {
+  baseName?: string;
+  baseDescription?: string | null;
   id: string;
   name: string;
   code: string | null;
@@ -41,6 +45,8 @@ interface Organization {
 }
 
 interface Category {
+  baseName?: string;
+  baseDescription?: string | null;
   id: string;
   name: string;
   description?: string | null;
@@ -75,6 +81,28 @@ export function OrganizationCategoryTree() {
 
   const [orgFormData, setOrgFormData] = useState({ name: '', code: '', description: '', companyId: '' });
   const [categoryFormData, setCategoryFormData] = useState({ name: '', description: '', order: 0 });
+  const translationsUrl = dialogMode === 'edit-org' && selectedOrganization
+    ? `/api/admin/organizations/${selectedOrganization.id}/translations`
+    : dialogMode === 'edit-category' && selectedCategory
+      ? `/api/categories/${selectedCategory.id}/translations`
+      : null;
+  const translations = useNameTranslations(translationsUrl);
+
+  // The base record and its translations are separate requests: report a partial save explicitly.
+  const saveTranslations = async (baseUrl: () => Promise<string>, changes: TranslationChange[]) => {
+    if (!changes.length) return { translationsFailed: false };
+    try {
+      await saveNameTranslations(await baseUrl(), changes);
+      return { translationsFailed: false };
+    } catch {
+      return { translationsFailed: true };
+    } finally {
+      queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).endsWith('/translations') });
+    }
+  };
+  const saved = (result: { translationsFailed: boolean } | undefined, message: string) => toast(result?.translationsFailed
+    ? { title: t('orgCategoryTree.translations.saveFailed'), description: t('orgCategoryTree.translations.saveFailedDescription'), variant: 'destructive' }
+    : { title: t('common.success'), description: message });
 
   const isAdmin = currentUser?.role === 'admin';
   const isCompanyLevelOperator = currentUser?.role === 'operator' &&
@@ -88,13 +116,9 @@ export function OrganizationCategoryTree() {
   const canEditCategories = isAdmin || (currentUser?.role === 'operator' && !isCategoryLevelOperator);
   const canDeleteCategories = isAdmin || (currentUser?.role === 'operator' && !isCategoryLevelOperator);
 
-  const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
-    queryKey: ['/api/admin/organizations'],
-  });
+  const { data: organizations = [], isLoading: orgsLoading } = useLocalizedQuery<Organization[]>('/api/admin/organizations');
 
-  const { data: categories = [], isLoading: categoriesLoading } = useQuery<Category[]>({
-    queryKey: ['/api/admin/categories'],
-  });
+  const { data: categories = [], isLoading: categoriesLoading } = useLocalizedQuery<Category[]>('/api/admin/categories');
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ['/api/public/companies'],
@@ -102,30 +126,33 @@ export function OrganizationCategoryTree() {
   });
 
   const createOrgMutation = useMutation({
-    mutationFn: async (data: typeof orgFormData) => {
-      return await apiRequest('POST', '/api/admin/organizations', data);
+    mutationFn: async ({ data, changes }: { data: typeof orgFormData; changes: TranslationChange[] }) => {
+      const response = await apiRequest('POST', '/api/admin/organizations', data);
+      return saveTranslations(async () => `/api/admin/organizations/${(await response.json()).id}/translations`, changes);
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations'] });
       closeDialog();
-      toast({ title: t('common.success', '성공'), description: t('orgCategoryTree.orgCreated', '조직이 생성되었습니다.') });
+      saved(result, t('orgCategoryTree.orgCreated'));
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
   const updateOrgMutation = useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Organization> }) => {
-      return await apiRequest('PATCH', `/api/admin/organizations/${id}`, updates);
+    mutationFn: async ({ id, updates, changes }: { id: string; updates: Partial<Organization>; changes: TranslationChange[] }) => {
+      await apiRequest('PATCH', `/api/admin/organizations/${id}`, updates);
+      return saveTranslations(async () => `/api/admin/organizations/${id}/translations`, changes);
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/categories'] });
       closeDialog();
-      toast({ title: t('common.success', '성공'), description: t('orgCategoryTree.orgUpdated', '조직이 수정되었습니다.') });
+      saved(result, t('orgCategoryTree.orgUpdated'));
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
@@ -136,40 +163,42 @@ export function OrganizationCategoryTree() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations'] });
       setDeleteTarget(null);
-      toast({ title: t('common.success', '성공'), description: t('orgCategoryTree.orgDeleted', '조직이 삭제되었습니다.') });
+      toast({ title: t('common.success'), description: t('orgCategoryTree.orgDeleted') });
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
   const createCategoryMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; order: number; organizationId: string }) => {
-      return await apiRequest('POST', '/api/admin/categories', data);
+    mutationFn: async ({ data, changes }: { data: { name: string; description: string; order: number; organizationId: string }; changes: TranslationChange[] }) => {
+      const response = await apiRequest('POST', '/api/admin/categories', data);
+      return saveTranslations(async () => `/api/admin/categories/${(await response.json()).id}/translations`, changes);
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/categories'] });
       queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
       closeDialog();
-      toast({ title: t('common.success', '성공'), description: t('orgCategoryTree.categoryCreated', '카테고리가 생성되었습니다.') });
+      saved(result, t('orgCategoryTree.categoryCreated'));
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
   const updateCategoryMutation = useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Category> }) => {
-      return await apiRequest('PATCH', `/api/admin/categories/${id}`, updates);
+    mutationFn: async ({ id, updates, changes }: { id: string; updates: Partial<Category>; changes: TranslationChange[] }) => {
+      await apiRequest('PATCH', `/api/admin/categories/${id}`, updates);
+      return saveTranslations(async () => `/api/admin/categories/${id}/translations`, changes);
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/categories'] });
       queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
       closeDialog();
-      toast({ title: t('common.success', '성공'), description: t('orgCategoryTree.categoryUpdated', '카테고리가 수정되었습니다.') });
+      saved(result, t('orgCategoryTree.categoryUpdated'));
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
@@ -181,10 +210,10 @@ export function OrganizationCategoryTree() {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/categories'] });
       queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
       setDeleteTarget(null);
-      toast({ title: t('common.success', '성공'), description: t('orgCategoryTree.categoryDeleted', '카테고리가 삭제되었습니다.') });
+      toast({ title: t('common.success'), description: t('orgCategoryTree.categoryDeleted') });
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
@@ -196,11 +225,12 @@ export function OrganizationCategoryTree() {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/organizations'] });
     },
     onError: (error: Error) => {
-      toast({ title: t('common.error', '오류'), description: error.message, variant: 'destructive' });
+      toast({ title: t('common.error'), description: error.message, variant: 'destructive' });
     },
   });
 
   const closeDialog = () => {
+    translations.reset();
     setDialogMode(null);
     setSelectedOrganization(null);
     setSelectedCategory(null);
@@ -217,9 +247,9 @@ export function OrganizationCategoryTree() {
     setDialogMode('edit-org');
     setSelectedOrganization(org);
     setOrgFormData({
-      name: org.name,
+      name: org.baseName ?? org.name,
       code: org.code || '',
-      description: org.description || '',
+      description: (org.baseName !== undefined ? org.baseDescription : org.description) || '',
       companyId: org.companyId,
     });
   };
@@ -234,19 +264,20 @@ export function OrganizationCategoryTree() {
     setDialogMode('edit-category');
     setSelectedCategory(category);
     setCategoryFormData({
-      name: category.name,
-      description: category.description || '',
+      name: category.baseName ?? category.name,
+      description: (category.baseName !== undefined ? category.baseDescription : category.description) || '',
       order: category.order,
     });
   };
 
   const handleOrgSubmit = () => {
     if (dialogMode === 'create-org') {
-      createOrgMutation.mutate(orgFormData);
+      createOrgMutation.mutate({ data: orgFormData, changes: translations.changes });
     } else if (dialogMode === 'edit-org' && selectedOrganization) {
       updateOrgMutation.mutate({
         id: selectedOrganization.id,
         updates: { name: orgFormData.name, code: orgFormData.code, description: orgFormData.description },
+        changes: translations.changes,
       });
     }
   };
@@ -254,13 +285,14 @@ export function OrganizationCategoryTree() {
   const handleCategorySubmit = () => {
     if (dialogMode === 'create-category' && selectedOrganization) {
       createCategoryMutation.mutate({
-        ...categoryFormData,
-        organizationId: selectedOrganization.id,
+        data: { ...categoryFormData, organizationId: selectedOrganization.id },
+        changes: translations.changes,
       });
     } else if (dialogMode === 'edit-category' && selectedCategory) {
       updateCategoryMutation.mutate({
         id: selectedCategory.id,
         updates: categoryFormData,
+        changes: translations.changes,
       });
     }
   };
@@ -308,7 +340,7 @@ export function OrganizationCategoryTree() {
       if (activeFilter === 'inactive' && org.isActive) return false;
       if (!q) return true;
 
-      const orgHaystack = [org.name, org.code, org.description, org.company?.name]
+      const orgHaystack = [org.name, org.baseName, org.code, org.description, org.company?.name]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
@@ -316,7 +348,7 @@ export function OrganizationCategoryTree() {
 
       const orgCats = categories.filter((c) => c.organizationId === org.id);
       return orgCats.some((c) =>
-        [c.name, c.description].filter(Boolean).join(' ').toLowerCase().includes(q),
+        [c.name, c.baseName, c.description].filter(Boolean).join(' ').toLowerCase().includes(q),
       );
     });
   }, [organizations, categories, treeSearch, companyFilter, activeFilter]);
@@ -337,10 +369,10 @@ export function OrganizationCategoryTree() {
         <div>
           <CardTitle className="flex items-center gap-2">
             <FolderTree className="w-5 h-5" />
-            {t('orgCategoryTree.title', '조직 및 카테고리 관리')}
+            {t('orgCategoryTree.title')}
           </CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            {t('orgCategoryTree.subtitle', '조직과 그 하위 카테고리를 계층 구조로 관리합니다.')}
+            {t('orgCategoryTree.subtitle')}
           </p>
         </div>
         {canManageOrgs && (
@@ -349,10 +381,10 @@ export function OrganizationCategoryTree() {
             data-testid="button-create-org"
             size="sm"
             disabled={isAdmin && companies.length === 0}
-            title={isAdmin && companies.length === 0 ? t('orgCategoryTree.noCompanies', '먼저 회사를 생성해야 합니다.') : undefined}
+            title={isAdmin && companies.length === 0 ? t('orgCategoryTree.noCompanies') : undefined}
           >
             <Plus className="w-4 h-4 mr-1" />
-            {t('orgCategoryTree.addOrg', '조직 추가')}
+            {t('orgCategoryTree.addOrg')}
           </Button>
         )}
       </CardHeader>
@@ -400,9 +432,9 @@ export function OrganizationCategoryTree() {
         {organizations.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Building2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>{t('orgCategoryTree.empty', '등록된 조직이 없습니다.')}</p>
+            <p>{t('orgCategoryTree.empty')}</p>
             {canManageOrgs && (
-              <p className="text-sm mt-2">{t('orgCategoryTree.emptyHint', '"조직 추가" 버튼을 클릭하여 첫 번째 조직을 생성하세요.')}</p>
+              <p className="text-sm mt-2">{t('orgCategoryTree.emptyHint')}</p>
             )}
           </div>
         ) : filteredOrganizations.length === 0 ? (
@@ -427,9 +459,9 @@ export function OrganizationCategoryTree() {
             {filteredOrganizations.map((org) => {
               const allOrgCategories = getCategoriesForOrg(org.id);
               const q = treeSearch.trim().toLowerCase();
-              const orgSelfMatches = !q || [org.name, org.code, org.description, org.company?.name].filter(Boolean).join(' ').toLowerCase().includes(q);
+              const orgSelfMatches = !q || [org.name, org.baseName, org.code, org.description, org.company?.name].filter(Boolean).join(' ').toLowerCase().includes(q);
               const orgCategories = q && !orgSelfMatches
-                ? allOrgCategories.filter((c) => [c.name, c.description].filter(Boolean).join(' ').toLowerCase().includes(q))
+                ? allOrgCategories.filter((c) => [c.name, c.baseName, c.description].filter(Boolean).join(' ').toLowerCase().includes(q))
                 : allOrgCategories;
               const isExpanded = (!!q && !orgSelfMatches) || expandedOrgs.has(org.id);
 
@@ -456,7 +488,7 @@ export function OrganizationCategoryTree() {
                             </Badge>
                           )}
                           <Badge variant="secondary" className="text-xs">
-                            {orgCategories.length} {t('orgCategoryTree.categoriesCount', '카테고리')}
+                            {orgCategories.length} {t('orgCategoryTree.categoriesCount')}
                           </Badge>
                           {!org.isActive && (
                             <Badge variant="destructive" className="text-xs">
@@ -490,7 +522,7 @@ export function OrganizationCategoryTree() {
                         <div className="space-y-2 pl-6">
                           {orgCategories.length === 0 ? (
                             <div className="text-sm text-muted-foreground py-2">
-                              {t('orgCategoryTree.noCategories', '카테고리가 없습니다.')}
+                              {t('orgCategoryTree.noCategories')}
                             </div>
                           ) : (
                             orgCategories.map((category) => (
@@ -531,7 +563,7 @@ export function OrganizationCategoryTree() {
                               data-testid={`button-create-category-${org.id}`}
                             >
                               <Plus className="w-3 h-3 mr-1" />
-                              {t('orgCategoryTree.addCategory', '카테고리 추가')}
+                              {t('orgCategoryTree.addCategory')}
                             </Button>
                           )}
                         </div>
@@ -549,10 +581,10 @@ export function OrganizationCategoryTree() {
         open={isOrgDialog}
         editorKey={`${dialogMode}-${selectedOrganization?.id ?? 'new'}`}
         title={selectedOrganization?.name ?? ''}
-        newTitle={t('orgCategoryTree.createOrgDialog.title', '새 조직 생성')}
-        breadcrumb={t('orgCategoryTree.title', '조직 및 카테고리')}
+        newTitle={t('orgCategoryTree.createOrgDialog.title')}
+        breadcrumb={t('orgCategoryTree.title')}
         isNew={dialogMode === 'create-org'}
-        revision={JSON.stringify(orgFormData)}
+        revision={JSON.stringify([orgFormData, translations.edits])}
         pending={orgPending}
         onClose={closeDialog}
         onSubmit={submitWith(handleOrgSubmit)}
@@ -560,19 +592,19 @@ export function OrganizationCategoryTree() {
         formId="org-tree-org-form"
         saveTestId="button-save-org"
         closeTestId="button-cancel-org"
-        saveLabel={dialogMode === 'create-org' ? t('common.create', '생성') : t('common.save', '저장')}
-        saveDisabled={!orgFormData.name.trim() || (isAdmin && dialogMode === 'create-org' && !orgFormData.companyId)}
+        saveLabel={dialogMode === 'create-org' ? t('common.create') : t('common.save')}
+        saveDisabled={!orgFormData.name.trim() || translations.loading || translations.invalid || (isAdmin && dialogMode === 'create-org' && !orgFormData.companyId)}
       >
         <ContentEditorRegion sections="company">
-          <EditorGroup title={t('orgCategoryTree.form.company', '회사')}>
+          <EditorGroup title={t('orgCategoryTree.form.company')}>
             {isAdmin && dialogMode === 'create-org' && companies.length > 0 ? (
-              <Field label={t('orgCategoryTree.form.company', '회사')} htmlFor="org-tree-company" required>
+              <Field label={t('orgCategoryTree.form.company')} htmlFor="org-tree-company" required>
                 <Select
                   value={orgFormData.companyId}
                   onValueChange={(value) => setOrgFormData(prev => ({ ...prev, companyId: value }))}
                 >
                   <SelectTrigger id="org-tree-company" data-testid="select-org-company">
-                    <SelectValue placeholder={t('orgCategoryTree.form.selectCompany', '회사를 선택하세요')} />
+                    <SelectValue placeholder={t('orgCategoryTree.form.selectCompany')} />
                   </SelectTrigger>
                   <SelectContent>
                     {companies.map(company => (
@@ -591,36 +623,37 @@ export function OrganizationCategoryTree() {
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="basic">
-          <EditorGroup title={dialogMode === 'create-org' ? t('orgCategoryTree.createOrgDialog.title', '새 조직 생성') : t('orgCategoryTree.editOrgDialog.title', '조직 수정')}>
-            <Field label={t('orgCategoryTree.form.orgName', '조직 이름')} htmlFor="org-tree-name" required>
+          <EditorGroup title={dialogMode === 'create-org' ? t('orgCategoryTree.createOrgDialog.title') : t('orgCategoryTree.editOrgDialog.title')}>
+            <Field label={t('orgCategoryTree.form.orgName')} htmlFor="org-tree-name" required>
               <Input
                 id="org-tree-name"
                 required
                 value={orgFormData.name}
                 onChange={(e) => setOrgFormData(prev => ({ ...prev, name: e.target.value }))}
-                placeholder={t('orgCategoryTree.form.orgNamePlaceholder', '조직 이름을 입력하세요')}
+                placeholder={t('orgCategoryTree.form.orgNamePlaceholder')}
                 data-testid="input-org-name"
               />
             </Field>
-            <Field label={t('orgCategoryTree.form.orgCode', '조직 코드')} htmlFor="org-tree-code" optional>
+            <Field label={t('orgCategoryTree.form.orgCode')} htmlFor="org-tree-code" optional>
               <Input
                 id="org-tree-code"
                 value={orgFormData.code}
                 onChange={(e) => setOrgFormData(prev => ({ ...prev, code: e.target.value }))}
-                placeholder={t('orgCategoryTree.form.orgCodePlaceholder', '예: ORG001')}
+                placeholder={t('orgCategoryTree.form.orgCodePlaceholder')}
                 data-testid="input-org-code"
               />
             </Field>
-            <Field label={t('orgCategoryTree.form.description', '설명')} htmlFor="org-tree-description" optional>
+            <Field label={t('orgCategoryTree.form.description')} htmlFor="org-tree-description" optional>
               <AutoResizeTextarea
                 id="org-tree-description"
                 value={orgFormData.description}
                 onChange={(e) => setOrgFormData(prev => ({ ...prev, description: e.target.value }))}
-                placeholder={t('orgCategoryTree.form.descriptionPlaceholder', '설명을 입력하세요')}
+                placeholder={t('orgCategoryTree.form.descriptionPlaceholder')}
                 data-testid="input-org-description"
               />
             </Field>
           </EditorGroup>
+          <NameTranslationFields idPrefix="org-translation" translations={translations} />
         </ContentEditorRegion>
       </EditorDialog>
 
@@ -628,10 +661,10 @@ export function OrganizationCategoryTree() {
         open={isCategoryDialog}
         editorKey={`${dialogMode}-${selectedCategory?.id ?? selectedOrganization?.id ?? 'new'}`}
         title={selectedCategory?.name ?? ''}
-        newTitle={t('orgCategoryTree.createCategoryDialog.title', '새 카테고리 생성')}
-        breadcrumb={t('orgCategoryTree.title', '조직 및 카테고리')}
+        newTitle={t('orgCategoryTree.createCategoryDialog.title')}
+        breadcrumb={t('orgCategoryTree.title')}
         isNew={dialogMode === 'create-category'}
-        revision={JSON.stringify(categoryFormData)}
+        revision={JSON.stringify([categoryFormData, translations.edits])}
         pending={categoryPending}
         onClose={closeDialog}
         onSubmit={submitWith(handleCategorySubmit)}
@@ -639,11 +672,11 @@ export function OrganizationCategoryTree() {
         formId="org-tree-category-form"
         saveTestId="button-save-category"
         closeTestId="button-cancel-category"
-        saveLabel={dialogMode === 'create-category' ? t('common.create', '생성') : t('common.save', '저장')}
-        saveDisabled={!categoryFormData.name.trim() || (dialogMode === 'create-category' && !selectedOrganization)}
+        saveLabel={dialogMode === 'create-category' ? t('common.create') : t('common.save')}
+        saveDisabled={!categoryFormData.name.trim() || translations.loading || translations.invalid || (dialogMode === 'create-category' && !selectedOrganization)}
       >
         <ContentEditorRegion sections="placement">
-          <EditorGroup title={t('orgCategoryTree.form.parentOrg', '상위 조직')}>
+          <EditorGroup title={t('orgCategoryTree.form.parentOrg')}>
             <Field label={t('orgCategoryTree.form.parentOrg')} htmlFor="category-parent-org" hint={t('orgCategoryTree.form.parentImmutable')}>
               <Input
                 id="category-parent-org"
@@ -651,38 +684,39 @@ export function OrganizationCategoryTree() {
                 className="bg-slate-100"
                 value={dialogMode === 'create-category'
                   ? selectedOrganization?.name || ''
-                  : selectedCategory?.organization?.name || '미할당'}
+                  : selectedCategory?.organization?.name || t('orgCategoryTree.unassigned')}
                 data-testid="input-category-parent-org"
               />
             </Field>
           </EditorGroup>
         </ContentEditorRegion>
         <ContentEditorRegion sections="basic">
-          <EditorGroup title={dialogMode === 'create-category' ? t('orgCategoryTree.createCategoryDialog.title', '새 카테고리 생성') : t('orgCategoryTree.editCategoryDialog.title', '카테고리 수정')}>
-            <Field label={t('orgCategoryTree.form.categoryName', '카테고리 이름')} htmlFor="category-name" required>
+          <EditorGroup title={dialogMode === 'create-category' ? t('orgCategoryTree.createCategoryDialog.title') : t('orgCategoryTree.editCategoryDialog.title')}>
+            <Field label={t('orgCategoryTree.form.categoryName')} htmlFor="category-name" required>
               <Input
                 id="category-name"
                 required
                 value={categoryFormData.name}
                 onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
-                placeholder={t('orgCategoryTree.form.categoryNamePlaceholder', '카테고리 이름을 입력하세요')}
+                placeholder={t('orgCategoryTree.form.categoryNamePlaceholder')}
                 data-testid="input-category-name"
               />
             </Field>
-            <Field label={t('orgCategoryTree.form.description', '설명')} htmlFor="category-description" optional>
+            <Field label={t('orgCategoryTree.form.description')} htmlFor="category-description" optional>
               <AutoResizeTextarea
                 id="category-description"
                 value={categoryFormData.description}
                 onChange={(e) => setCategoryFormData(prev => ({ ...prev, description: e.target.value }))}
-                placeholder={t('orgCategoryTree.form.descriptionPlaceholder', '설명을 입력하세요')}
+                placeholder={t('orgCategoryTree.form.descriptionPlaceholder')}
                 data-testid="input-category-description"
               />
             </Field>
           </EditorGroup>
+          <NameTranslationFields idPrefix="category-translation" translations={translations} />
         </ContentEditorRegion>
         <ContentEditorRegion sections="display">
           <EditorGroup title={t('orgCategoryTree.form.order')} description={t('orgCategoryTree.form.orderHint')}>
-            <Field label={t('orgCategoryTree.form.order', '정렬 순서')} htmlFor="category-order" optional>
+            <Field label={t('orgCategoryTree.form.order')} htmlFor="category-order" optional>
               <Input
                 id="category-order"
                 type="number"
@@ -700,23 +734,23 @@ export function OrganizationCategoryTree() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {deleteTarget?.type === 'org'
-                ? t('orgCategoryTree.deleteOrgDialog.title', '조직 삭제')
-                : t('orgCategoryTree.deleteCategoryDialog.title', '카테고리 삭제')}
+                ? t('orgCategoryTree.deleteOrgDialog.title')
+                : t('orgCategoryTree.deleteCategoryDialog.title')}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.type === 'org'
-                ? t('orgCategoryTree.deleteOrgDialog.description', '"{name}" 조직을 삭제하시겠습니까? 하위 카테고리가 있으면 삭제할 수 없습니다.', { name: (deleteTarget?.item as Organization)?.name })
-                : t('orgCategoryTree.deleteCategoryDialog.description', '"{name}" 카테고리를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.', { name: (deleteTarget?.item as Category)?.name })}
+                ? t('orgCategoryTree.deleteOrgDialog.description', { name: (deleteTarget?.item as Organization)?.name })
+                : t('orgCategoryTree.deleteCategoryDialog.description', { name: (deleteTarget?.item as Category)?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel', '취소')}</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-red-600 hover:bg-red-700"
             >
               {(deleteOrgMutation.isPending || deleteCategoryMutation.isPending) && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-              {t('common.delete', '삭제')}
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

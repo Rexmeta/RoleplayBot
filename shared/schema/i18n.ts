@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, jsonb, boolean, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { users, categories } from "./users";
+import { users, categories, organizations } from "./users";
 import { evaluationCriteriaSets, evaluationDimensions } from "./feedback";
 import type { PersonaContextTranslation, ScoringRubric, TranslationStats } from "./types";
 
@@ -87,6 +87,19 @@ export const categoryTranslations = pgTable("category_translations", {
   index("idx_category_translations_locale").on(table.locale),
 ]);
 
+export const organizationTranslations = pgTable("organization_translations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  sourceLocale: varchar("source_locale", { length: 10 }).notNull().default('ko').references(() => supportedLanguages.code),
+  locale: varchar("locale", { length: 10 }).notNull().references(() => supportedLanguages.code),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  uniqueIndex("idx_organization_translations_org_locale").on(table.organizationId, table.locale),
+]);
+
 export const evaluationCriteriaSetTranslations = pgTable("evaluation_criteria_set_translations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   criteriaSetId: varchar("criteria_set_id").notNull().references(() => evaluationCriteriaSets.id, { onDelete: 'cascade' }),
@@ -151,6 +164,14 @@ export const insertCategoryTranslationSchema = createInsertSchema(categoryTransl
 });
 export type InsertCategoryTranslation = z.infer<typeof insertCategoryTranslationSchema>;
 export type CategoryTranslation = typeof categoryTranslations.$inferSelect;
+
+export const insertOrganizationTranslationSchema = createInsertSchema(organizationTranslations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertOrganizationTranslation = z.infer<typeof insertOrganizationTranslationSchema>;
+export type OrganizationTranslation = typeof organizationTranslations.$inferSelect;
 
 export const insertEvaluationCriteriaSetTranslationSchema = createInsertSchema(evaluationCriteriaSetTranslations).omit({
   id: true,

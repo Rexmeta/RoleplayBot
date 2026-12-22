@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -102,16 +103,7 @@ export function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
     staleTime: 1000 * 60 * 30,
   });
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ['/api/categories'],
-    queryFn: async () => {
-      const res = await fetch('/api/categories');
-      if (!res.ok) return [];
-      const data = await res.json();
-      return Array.isArray(data) ? data : [];
-    },
-    staleTime: 1000 * 60 * 30,
-  });
+  const { data: categories = [] } = useLocalizedQuery<Category[]>('/api/categories');
 
   const {
     register,

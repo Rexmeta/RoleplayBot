@@ -60,6 +60,7 @@ const SERVER_FILES_ABSOLUTE: string[] = [
   "server/routes/adminPersonaImageSettings.ts",
   "server/routes/cultureMap.ts",
   "server/routes/adminOrganizations.ts",
+  "server/routes/categoryAccess.ts",
   "server/routes/adminScenarioOverrides.ts",
   "server/routes/evaluationCriteria.ts",
   "server/routes/translations.ts",

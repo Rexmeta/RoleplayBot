@@ -37,6 +37,8 @@ function classifyTranslationError(error: unknown): { isFatal: boolean; userMessa
   return { isFatal: false, userMessage: (error instanceof Error ? error.message : String(error)) };
 }
 
+import { detectContentLocale } from "@shared/contentLocale";
+import { checkOperatorCategoryAccess } from "./categoryAccess";
 export default function createTranslationsRouter(isAuthenticated: any) {
   const router = Router();
 
@@ -717,7 +719,12 @@ ${exampleJson}`;
     res.json(translations);
   }));
 
-  router.put("/api/admin/categories/:categoryId/translations/:locale", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
+  const assertCategoryEditor = async (user: any, categoryId: string) => {
+    const access = await checkOperatorCategoryAccess(user, categoryId);
+    if (!access.hasAccess) throw createHttpError(403, access.error || "Access denied");
+  };
+
+  router.put("/api/admin/categories/:categoryId/translations/:locale", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
     const { categoryId, locale } = req.params;
     const {
       name,
@@ -725,15 +732,19 @@ ${exampleJson}`;
       isMachineTranslated
     } = req.body;
 
-    if (!name) {
-      throw createHttpError(400, "이름은 필수입니다");
+    await assertCategoryEditor(req.user, categoryId);
+    if (!name?.trim()) {
+      throw createHttpError(400, "Translated name is required");
     }
+    const category = await storage.getCategory(categoryId);
+    if (!category) throw createHttpError(404, "Category not found");
 
     const translation = await storage.upsertCategoryTranslation({
       categoryId,
       locale,
-      name,
-      description,
+      sourceLocale: detectContentLocale(category.name, category.description),
+      name: name.trim(),
+      description: description?.trim() || null,
       isMachineTranslated: isMachineTranslated || false,
       isReviewed: false,
     });
@@ -741,13 +752,11 @@ ${exampleJson}`;
     res.json(translation);
   }));
 
-  router.delete("/api/admin/categories/:categoryId/translations/:locale", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req, res) => {
+  // The original lives on the category itself, so any translation (including "ko") can be removed.
+  router.delete("/api/admin/categories/:categoryId/translations/:locale", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
     const { categoryId, locale } = req.params;
 
-    if (locale === 'ko') {
-      throw createHttpError(400, "기본 언어 번역은 삭제할 수 없습니다");
-    }
-
+    await assertCategoryEditor(req.user, categoryId);
     await storage.deleteCategoryTranslation(categoryId, locale);
     res.json({ success: true });
   }));

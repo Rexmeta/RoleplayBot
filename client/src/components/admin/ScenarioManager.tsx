@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import React, { useState, useMemo, useRef } from 'react';
 import { useDefaultSourceLocale } from '@/lib/localeUtils';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -573,15 +574,13 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
   });
 
   // 카테고리 목록 조회 (조직/회사 정보 포함)
-  const { data: categories } = useQuery<{ 
+  const { data: categories } = useLocalizedQuery<{ 
     id: string; 
     name: string; 
     description?: string;
     organization?: { id: string; name: string; code?: string } | null;
     company?: { id: string; name: string; code?: string } | null;
-  }[]>({
-    queryKey: ['/api/admin/categories'],
-  });
+  }[]>('/api/admin/categories');
 
   // 평가 기준 세트 목록 조회
   const { data: evaluationCriteriaSets } = useQuery<{ id: string; name: string; description?: string; isDefault?: boolean }[]>({

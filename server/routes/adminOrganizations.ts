@@ -6,6 +6,9 @@ import { isOperatorOrAdmin, isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { db } from "../storage/db";
 import { auditLogs } from "@shared/schema";
+import { detectContentLocale, toContentLocale } from "@shared/contentLocale";
+import { localizeCategories, localizeOrganizations } from "../services/localizedContent";
+import { checkOperatorCategoryAccess } from "./categoryAccess";
 
 const BULK_ANONYMIZE_MAX = 500;
 const bulkAnonymizeSchema = z.object({
@@ -24,7 +27,7 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
       scenarioCount: scenarioCounts.get(category.id) || 0
     }));
 
-    res.json(categoriesWithCount);
+    res.json(await localizeCategories(categoriesWithCount, toContentLocale(req.query.lang)));
   }));
 
   router.post("/api/system-admin/categories", isAuthenticated, isSystemAdmin, asyncHandler(async (req: any, res) => {
@@ -99,7 +102,7 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
   }));
 
   router.get("/api/admin/organizations-with-hierarchy", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
-    const organizations = await storage.getAllOrganizations();
+    const organizations = await localizeOrganizations(await storage.getAllOrganizations(), toContentLocale(req.query.lang));
     const companies = await storage.getAllCompanies();
 
     const organizationsWithHierarchy = organizations.map(org => {
@@ -145,7 +148,49 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
       };
     });
 
-    res.json(organizationsWithHierarchy);
+    res.json(await localizeOrganizations(organizationsWithHierarchy, toContentLocale(req.query.lang)));
+  }));
+
+  const assertOrganizationEditor = async (user: any, organizationId: string) => {
+    if (user.role === 'operator' && !isCompanyLevelOperator(user)) {
+      throw createHttpError(403, "Only company-level operators can update organizations");
+    }
+    const organization = await storage.getOrganization(organizationId);
+    if (!organization) throw createHttpError(404, "Organization not found");
+    if (user.role === 'operator' && organization.companyId !== user.assignedCompanyId) {
+      throw createHttpError(403, "You can only update organizations in your assigned company");
+    }
+    return organization;
+  };
+  const requireLocale = (value: string) => {
+    const locale = toContentLocale(value);
+    if (locale !== value) throw createHttpError(400, "Unsupported language");
+    return locale;
+  };
+
+  router.get("/api/admin/organizations/:id/translations", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
+    await assertOrganizationEditor(req.user, req.params.id);
+    res.json(await storage.getOrganizationTranslations(req.params.id));
+  }));
+
+  router.put("/api/admin/organizations/:id/translations/:locale", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
+    const organization = await assertOrganizationEditor(req.user, req.params.id);
+    const locale = requireLocale(req.params.locale);
+    const parsed = z.object({ name: z.string().trim().min(1), description: z.string().nullish() }).safeParse(req.body);
+    if (!parsed.success) throw createHttpError(400, "Translated name is required");
+    res.json(await storage.upsertOrganizationTranslation({
+      organizationId: organization.id,
+      locale,
+      sourceLocale: detectContentLocale(organization.name, organization.description),
+      name: parsed.data.name,
+      description: parsed.data.description?.trim() || null,
+    }));
+  }));
+
+  router.delete("/api/admin/organizations/:id/translations/:locale", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
+    await assertOrganizationEditor(req.user, req.params.id);
+    await storage.deleteOrganizationTranslation(req.params.id, requireLocale(req.params.locale));
+    res.json({ success: true });
   }));
 
   router.post("/api/admin/organizations", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {
@@ -232,33 +277,6 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
     res.json({ success: true });
   }));
 
-  const checkOperatorCategoryAccess = async (user: any, categoryId: string): Promise<{ hasAccess: boolean; error?: string }> => {
-    if (user.role === 'admin') return { hasAccess: true };
-    if (user.role !== 'operator') return { hasAccess: false, error: 'Unauthorized' };
-
-    if (!user.assignedCompanyId && !user.assignedOrganizationId && !user.assignedCategoryId) {
-      return { hasAccess: false, error: 'Operator must be assigned to manage categories' };
-    }
-
-    const category = await storage.getCategory(categoryId);
-    if (!category) return { hasAccess: false, error: 'Category not found' };
-
-    if (user.assignedCategoryId) {
-      return { hasAccess: category.id === user.assignedCategoryId };
-    }
-
-    if (user.assignedOrganizationId) {
-      return { hasAccess: category.organizationId === user.assignedOrganizationId };
-    }
-
-    if (user.assignedCompanyId && category.organizationId) {
-      const org = await storage.getOrganization(category.organizationId);
-      return { hasAccess: org?.companyId === user.assignedCompanyId };
-    }
-
-    return { hasAccess: false };
-  };
-
   const getOperatorAccessibleOrganizations = async (user: any): Promise<string[]> => {
     if (user.role === 'admin') {
       const allOrgs = await storage.getAllOrganizations();
@@ -289,7 +307,8 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
     console.log(`[Categories API] User: ${user.email}, role: ${user.role}, assignedCompanyId: ${user.assignedCompanyId}, assignedOrgId: ${user.assignedOrganizationId}, assignedCatId: ${user.assignedCategoryId}`);
 
     let allCategories = await storage.getAllCategories();
-    const organizations = await storage.getAllOrganizations();
+    const lang = toContentLocale(req.query.lang);
+    const organizations = await localizeOrganizations(await storage.getAllOrganizations(), lang);
     const companies = await storage.getAllCompanies();
 
     console.log(`[Categories API] Total categories: ${allCategories.length}, Total orgs: ${organizations.length}`);
@@ -322,7 +341,7 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
       };
     });
 
-    res.json(categoriesWithHierarchy);
+    res.json(await localizeCategories(categoriesWithHierarchy, lang));
   }));
 
   router.post("/api/admin/categories", isAuthenticated, isOperatorOrAdmin, asyncHandler(async (req: any, res) => {

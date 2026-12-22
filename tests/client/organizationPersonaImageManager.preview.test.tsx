@@ -56,7 +56,7 @@ const personas = [
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => {
-    if (queryKey[0] === "/api/admin/organizations" && queryKey.length === 1) {
+    if (queryKey[0] === "/api/admin/organizations" && (queryKey.length === 1 || queryKey[1] === "localized")) {
       return { data: orgs, isLoading: false };
     }
     if (queryKey[0] === "/api/admin/persona-image-companies") {

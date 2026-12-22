@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, type ReactNode } from "react";
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -112,11 +113,7 @@ export default function ScenarioSelector({
     },
   });
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ['/api/categories'],
-    queryFn: () => fetch('/api/categories').then(res => res.json()),
-    staleTime: 1000 * 60 * 30,
-  });
+  const { data: categories = [] } = useLocalizedQuery<Category[]>('/api/categories');
 
   // 상세 보기 중인 시나리오의 번역 (공용 API)
   const { data: detailTranslation } = useQuery({

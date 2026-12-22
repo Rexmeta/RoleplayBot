@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useState, useMemo, Fragment } from "react";
 import { useDefaultSourceLocale } from "@/lib/localeUtils";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -150,9 +151,7 @@ export function EvaluationCriteriaManager() {
     },
   });
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ['/api/categories'],
-  });
+  const { data: categories = [] } = useLocalizedQuery<Category[]>('/api/categories');
 
   const { data: operators = [] } = useQuery<Operator[]>({
     queryKey: ['/api/admin/operators'],

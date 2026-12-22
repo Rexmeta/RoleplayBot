@@ -153,7 +153,20 @@
     "company": "公司",
     "allCompanies": "所有公司",
     "editOrgAria": "编辑 {{name}} 组织",
-    "editCategoryAria": "编辑 {{name}} 分类"
+    "editCategoryAria": "编辑 {{name}} 分类",
+    "translations": {
+      "title": "各语言名称和说明",
+      "hint": "按界面语言显示。留空的语言将显示上方的原文名称和说明。",
+      "name": "{{language}}名称",
+      "description": "{{language}}说明",
+      "loading": "正在加载翻译。",
+      "loadFailed": "无法加载翻译。",
+      "retry": "重试",
+      "nameRequired": "要保存说明，请输入同一语言的名称。",
+      "saveFailed": "翻译保存失败",
+      "saveFailedDescription": "基本信息已保存，但部分语言版本未保存。请重新打开确认。"
+    },
+    "unassigned": "未分配"
   },
   "roles": {
     "admin": "系统管理员",
@@ -3099,7 +3112,12 @@
           "empathy": "共情",
           "logic": "逻辑",
           "ownership": "责任感",
-          "actionPlan": "行动计划"
+          "actionPlan": "行动计划",
+          "clarityLogic": "清晰与逻辑",
+          "listeningEmpathy": "倾听与共情",
+          "appropriatenessAdaptability": "得体与应变",
+          "persuasivenessImpact": "说服力与影响力",
+          "strategicCommunication": "战略沟通"
         },
         "weightSummaryLabel": "评估权重：{{label}}",
         "guideTitle": "首次使用？组织 Override 使用指南",
@@ -3228,7 +3246,124 @@
             "customIncidents": "附加情况",
             "evaluationWeights": "评估权重"
           }
-        }
+        },
+        "examples": {
+          "b2bDeliveryDelay": {
+            "title": "B2B 交期延误应对",
+            "description": "销售和客服团队应对交期延误咨询的示例。",
+            "term1From": "客户",
+            "term1To": "客户方联系人",
+            "term2From": "产品",
+            "term2To": "解决方案",
+            "policy": "不承诺未经确认的发货日期或赔偿金额。向负责团队确认后，连同回复时间一并告知。",
+            "forbidden1": "规定本来就是这样",
+            "forbidden2": "这不是我们的错",
+            "incident": "如果对方提到解除合同，先对其不便表示理解，再给出已确认的替代日程和下次通知时间。"
+          },
+          "customerProductInquiry": {
+            "title": "产品与服务咨询应对",
+            "description": "向客户说明功能、使用方法和能否引入的示例。",
+            "term1From": "用户",
+            "term1To": "客户",
+            "term2From": "功能",
+            "term2To": "现有功能",
+            "term3From": "免费体验",
+            "term3To": "试用",
+            "policy": "只说明已公开的资料或已确认的产品信息。不把未确定的功能、发布时间或价格当作事实回答，应引导客户向负责人确认。",
+            "forbidden1": "当然可以",
+            "forbidden2": "大概很快就会推出",
+            "incident": "如果咨询内容含糊，先逐项确认使用目的和当前问题，再仅提供相关信息。"
+          },
+          "serviceOutage": {
+            "title": "服务故障通知",
+            "description": "向遇到访问错误或功能故障的客户说明情况和后续安排的示例。",
+            "term1From": "故障",
+            "term1To": "服务使用问题",
+            "term2From": "恢复",
+            "term2To": "恢复正常",
+            "policy": "故障原因、影响范围和恢复时间仅告知已确认的内容。不做猜测，并说明下次公告的预计时间。",
+            "forbidden1": "马上就能解决",
+            "forbidden2": "是您那边环境的问题",
+            "incident": "如果看起来影响到多位客户，不要先反复指导设备设置，应先告知已公布的故障状态和官方信息渠道。"
+          },
+          "refundComplaint": {
+            "title": "退款与投诉受理",
+            "description": "冷静受理退款请求或强烈不满并说明审核流程的示例。",
+            "term1From": "退款",
+            "term1To": "退款审核",
+            "term2From": "投诉",
+            "term2To": "客户意见",
+            "policy": "能否退款及处理期限应在核对适用政策并向负责人确认后告知。仅受理不代表批准或处理完成。",
+            "forbidden1": "绝对不能退款",
+            "forbidden2": "那是您的责任",
+            "incident": "如果客户很生气，先承认给对方带来的不便并归纳确认其诉求，再说明所需信息和审核后的回复流程。"
+          },
+          "refundInquiry": {
+            "title": "退款咨询应对",
+            "description": "核对购买记录和退款条件后，说明可行的流程和时间。",
+            "term1From": "客户",
+            "term1To": "尊敬的客户",
+            "term2From": "退款要求",
+            "term2To": "退款咨询",
+            "term3From": "订单",
+            "term3To": "购买记录",
+            "policy": "在核对购买记录和适用的退款条件之前，不确认能否退款或退款金额。",
+            "forbidden1": "肯定能退款",
+            "forbidden2": "按规定办不到",
+            "incident": "如果客户强烈要求退款，先对其不便表示理解，再核对订单信息和购买渠道并说明处理流程。"
+          },
+          "scheduleChange": {
+            "title": "日程变更请求应对",
+            "description": "确认可变更的时间，确定之前不作承诺。",
+            "term1From": "客户",
+            "term1To": "客户方联系人",
+            "term2From": "日程",
+            "term2To": "会议日程",
+            "term3From": "负责人",
+            "term3To": "负责团队",
+            "policy": "在确认参会者和负责团队的可用时间之前，不确定或承诺变更后的日程。",
+            "forbidden1": "那个时间不行",
+            "forbidden2": "肯定可以",
+            "incident": "如果客户要求临时变更，先告知回复替代方案的时间，确定后的日程再以书面形式发送。"
+          },
+          "productOutage": {
+            "title": "产品故障咨询应对",
+            "description": "确认影响范围，分享经过验证的状态和临时解决办法。",
+            "term1From": "客户",
+            "term1To": "客户方联系人",
+            "term2From": "产品",
+            "term2To": "服务",
+            "term3From": "故障",
+            "term3To": "服务使用问题",
+            "policy": "在确认故障原因和预计恢复时间之前，不猜测也不承诺恢复时间。",
+            "forbidden1": "没有问题",
+            "forbidden2": "很快就会恢复",
+            "incident": "如果多位用户受到影响，确认影响范围和发生时间，分享经过验证的临时解决办法和下次状态通知时间。"
+          }
+        },
+        "fieldHints": {
+          "policyConstraints": {
+            "example": "例如：不当场承诺赔偿金额或折扣率，向负责人确认后再告知。",
+            "placeholder": "例如：告知对方具体赔偿金额需向负责人确认后回复。"
+          },
+          "forbiddenPhrases": {
+            "example": "例如：“规定本来就是这样”“这不是我们的错”",
+            "placeholder": "例如：规定本来就是这样"
+          },
+          "customIncidents": {
+            "example": "例如：如果对方提到解除合同，先对其不便表示理解，再提出替代日程。",
+            "placeholder": "例如：如果对方提到解除合同，先表示理解，再提出替代日程。"
+          }
+        },
+        "guideExample": {
+          "terminology": "客户 → 客户方联系人 / 产品 → 解决方案",
+          "policy": "不承诺未经确认的发货日期或赔偿金额。向负责团队确认后，连同回复时间一并告知。",
+          "forbidden": "“规定本来就是这样”“这不是我们的错”",
+          "incident": "如果对方提到解除合同，先对其不便表示理解，再给出已确认的替代日程和下次通知时间。",
+          "weights": "共情 4，行动计划 4（未填写的项目保留默认相对值，并按总和自动换算为 100%）"
+        },
+        "weightPlaceholder": "例如：4（0～10）",
+        "builtinRubric": "默认评价标准"
       },
       "cultureExperiment": {
         "fallbackError": "无法完成请求，请重试。",

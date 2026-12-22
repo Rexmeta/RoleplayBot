@@ -59,7 +59,7 @@ Preferred communication style: Simple, everyday language.
   - `agentApi.ts` — `agent_api_keys`, `agent_key_scenarios`, `agent_sessions`, `agent_play_links`, `agent_idempotency_keys`, `agent_usage_daily`, `agent_key_alerts`, `audit_logs`, `agent_webhooks`, `agent_webhook_deliveries`
   - `integrationDevelopers.ts` — `integration_developers` (self-service external-service developer accounts; admin approval and scenario allowlist before key issuance)
   - `lms.ts` — `lms_lti_platforms`, `lms_lti_keys`, `lms_lti_nonces`, `lms_scorm_packages`, `lms_launches` (LTI 1.3 OIDC/JWKS/AGS grade passback & SCORM 1.2/2004 package export and real-time completion/score tracking)
-  - `i18n.ts` — `supported_languages`, `scenario_translations`, `persona_translations`, `category_translations`, `evaluation_criteria_set_translations`, `evaluation_dimension_translations`
+  - `i18n.ts` — `supported_languages`, `scenario_translations`, `persona_translations`, `category_translations`, `organization_translations`, `evaluation_criteria_set_translations`, `evaluation_dimension_translations`
   - `settings.ts` — `system_settings`
   - `sessions.ts` — `sessions` (JWT session store)
 - **Scenario Soft Delete**: Scenarios use soft deletion (`is_deleted` flag) to preserve historical data while blocking new interactions.

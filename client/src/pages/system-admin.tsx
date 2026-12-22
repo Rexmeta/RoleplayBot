@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -786,21 +787,15 @@ export default function SystemAdminPage() {
     queryKey: ["/api/system-admin/users"],
   });
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["/api/categories"],
-  });
+  const { data: categories = [] } = useLocalizedQuery<Category[]>("/api/categories");
 
-  const { data: organizationsWithHierarchy = [] } = useQuery<OrganizationWithHierarchy[]>({
-    queryKey: ["/api/admin/organizations-with-hierarchy"],
-  });
+  const { data: organizationsWithHierarchy = [] } = useLocalizedQuery<OrganizationWithHierarchy[]>("/api/admin/organizations-with-hierarchy");
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/system-admin/companies"],
   });
 
-  const { data: allCategoriesWithOrg = [] } = useQuery<CategoryWithOrg[]>({
-    queryKey: ["/api/admin/categories"],
-  });
+  const { data: allCategoriesWithOrg = [] } = useLocalizedQuery<CategoryWithOrg[]>("/api/admin/categories");
 
   const { data: systemSettings = [], isLoading: settingsLoading } = useQuery<SystemSetting[]>({
     queryKey: ["/api/system-admin/settings"],

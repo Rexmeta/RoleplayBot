@@ -29,7 +29,7 @@ beforeEach(() => {
   select.mockReset();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(["/api/scenarios", "library", "ko", "learner"], scenarios);
-  client.setQueryData(["/api/categories"], [
+  client.setQueryData(["/api/categories", "localized", "ko"], [
     { id: "team", name: "팀 협업", order: 0 }, { id: "customer", name: "고객 응대", order: 1 },
   ]);
   client.setQueryData(["/api/bookmarks", "learner"], [{ id: "bookmark", scenarioId: "negotiation" }]);

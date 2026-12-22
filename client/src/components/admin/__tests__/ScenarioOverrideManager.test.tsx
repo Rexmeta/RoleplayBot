@@ -51,12 +51,13 @@ beforeEach(() => {
   mocks.toast.mockReset();
   mocks.api.mockReset().mockImplementation(async (method: string, url: string, body?: any) => {
     calls.push({ method, url, body });
-    if (method === "GET" && url.endsWith("/rubric")) return jsonResponse({
+    if (url.split("?")[0].endsWith("/scenario-overrides/options")) return jsonResponse(options);
+    if (method === "GET" && url.split("?")[0].endsWith("/rubric")) return jsonResponse({
       id: "selected-rubric", name: "시나리오 전용 루브릭", version: 3,
       dimensions: [{ key: "clarity", name: "명확성", baseWeight: 2, weight: 2, normalizedPercent: 100 }],
     });
     if (method === "GET" && url.includes("/scenario-overrides/org-")) return jsonResponse(stored?.organizationId === url.split("/").at(-2) && stored?.scenarioId === url.split("/").at(-1) ? stored : null);
-    if (method === "POST" && url.endsWith("/preview")) {
+    if (method === "POST" && url.split("?")[0].endsWith("/preview")) {
       return jsonResponse({
         base: {}, override: body, effective: body, errors: [], organizationActive: true,
         dimensions: [{ key: "clarity", name: "명확성", baseWeight: 2, weight: body.evaluationWeights?.clarity ?? 2, normalizedPercent: 100 }],
@@ -139,7 +140,7 @@ describe("ScenarioOverrideManager", () => {
     const { user } = setup();
     mocks.api.mockImplementation(async (method: string, url: string, body?: any) => {
       calls.push({ method, url, body });
-      if (method === "GET" && url.endsWith("/rubric")) {
+      if (method === "GET" && url.split("?")[0].endsWith("/rubric")) {
         if (url.includes("/org-b/")) return new Promise(resolve => { finishRubricB = resolve; });
         return jsonResponse({ id: "a", name: "A rubric", dimensions: [{ key: "clarity", name: "명확성" }] });
       }
@@ -188,6 +189,7 @@ describe("ScenarioOverrideManager", () => {
     cleanup();
     mocks.api.mockImplementation(async (method: string, url: string) => {
       if (method === "GET" && url.includes("/scenario-overrides/org-")) throw new Error("접근 권한이 없습니다.");
+      if (url.includes("/scenario-overrides/options")) return jsonResponse(options);
       return jsonResponse([]);
     });
     const retryView = setup();
@@ -267,7 +269,7 @@ describe("ScenarioOverrideManager", () => {
     let failRead = true;
     stored = { ...stored, updatedAt: "2025-01-03T00:00:00.000Z" };
     mocks.api.mockImplementation(async (method: string, url: string, body?: any) => {
-      if (failRead && method === "GET" && url.endsWith("/org-a/scene-a")) throw new Error("offline");
+      if (failRead && method === "GET" && url.split("?")[0].endsWith("/org-a/scene-a")) throw new Error("offline");
       return implementation(method, url, body);
     });
     await waitFor(() => expect(screen.getByRole("button", { name: "변경 사항 저장" }).hasAttribute("disabled")).toBe(false));

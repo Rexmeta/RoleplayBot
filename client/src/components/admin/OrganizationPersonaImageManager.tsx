@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -93,9 +94,7 @@ export function OrganizationPersonaImageManager() {
   const [isUploading, setIsUploading] = useState(false);
   const [detailLanguage, setDetailLanguage] = useState<string | null>(null);
 
-  const { data: organizations = [], isLoading: isLoadingOrgs } = useQuery<OrganizationOption[]>({
-    queryKey: ["/api/admin/organizations"],
-  });
+  const { data: organizations = [], isLoading: isLoadingOrgs } = useLocalizedQuery<OrganizationOption[]>("/api/admin/organizations");
 
   const { data: companies = [], isLoading: isLoadingCompanies } = useQuery<CompanyOption[]>({
     queryKey: ["/api/admin/persona-image-companies"],

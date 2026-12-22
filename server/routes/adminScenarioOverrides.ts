@@ -6,6 +6,8 @@ import { assertOrganizationContentAccess, buildOrganizationPreview, loadOverride
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { ScenarioOverrideConflictError } from "../storage/scenarioOverrides";
 import { EVALUATION_CRITERIA_SNAPSHOT_KEY } from "../services/runtimeScenario";
+import { detectContentLocale, toContentLocale } from "@shared/contentLocale";
+import { localizeDimensionNames, localizeOrganizations, localizeScenarioTitles } from "../services/localizedContent";
 
 export default function createAdminScenarioOverridesRouter(isAuthenticated: any) {
   const router = Router();
@@ -39,9 +41,9 @@ export default function createAdminScenarioOverridesRouter(isAuthenticated: any)
     }
     return visible;
   };
-  const context = async (user: any, orgId: string, scenarioId: string) => {
+  const context = async (user: any, orgId: string, scenarioId: string, language?: string) => {
     const org = await scope(user, orgId);
-    const loaded = await loadOverrideBase(scenarioId);
+    const loaded = await loadOverrideBase(scenarioId, language);
     await assertOrganizationContentAccess(orgId, loaded.source);
     const company = await storage.getCompany(org.companyId);
     return { ...loaded, organizationActive: org.isActive && company?.isActive === true };
@@ -92,7 +94,11 @@ export default function createAdminScenarioOverridesRouter(isAuthenticated: any)
       if (owner && !orgs.some(org => org.id === owner)) continue;
       scenarios.push({ id: scenario.id, title: scenario.title, organizationId: owner ?? null, categoryId: scenario.categoryId });
     }
-    res.json({ organizations, scenarios });
+    const lang = toContentLocale(req.query.lang);
+    res.json({
+      organizations: await localizeOrganizations(organizations, lang),
+      scenarios: await localizeScenarioTitles(scenarios, lang),
+    });
   }));
   router.get("/api/admin/scenario-overrides/organization/:organizationId/audit-logs", asyncHandler(async (req: any, res) => {
     await scope(req.user, req.params.organizationId);
@@ -146,19 +152,27 @@ export default function createAdminScenarioOverridesRouter(isAuthenticated: any)
     res.json(await scopedRows(req.user, undefined, req.params.scenarioId));
   }));
   router.get("/api/admin/scenario-overrides/:organizationId/:scenarioId/rubric", asyncHandler(async (req: any, res) => {
-    const loaded = await context(req.user, req.params.organizationId, req.params.scenarioId);
+    const lang = toContentLocale(req.query.lang);
+    const loaded = await context(req.user, req.params.organizationId, req.params.scenarioId, lang ?? undefined);
     const criteria = loaded.base[EVALUATION_CRITERIA_SNAPSHOT_KEY];
     const preview = buildOrganizationPreview(loaded.base, {});
-    res.json({ id: criteria?.id ?? null, name: criteria?.name ?? "기본 평가기준",
-      version: criteria?.version ?? null, dimensions: preview.dimensions });
+    const setTranslation = lang && criteria?.id && criteria.id !== "builtin-default"
+      && detectContentLocale(criteria.name, criteria.description) !== lang
+      ? await storage.getEvaluationCriteriaSetTranslation(criteria.id, lang) : undefined;
+    res.json({ id: criteria?.id ?? null, name: setTranslation?.name || criteria?.name || "기본 평가기준",
+      version: criteria?.version ?? null,
+      dimensions: await localizeDimensionNames(preview.dimensions, criteria?.dimensions ?? [], lang) });
   }));
   router.get("/api/admin/scenario-overrides/:organizationId/:scenarioId", asyncHandler(async (req: any, res) => {
     await context(req.user, req.params.organizationId, req.params.scenarioId);
     res.json(await storage.getScenarioOverrideByOrgAndScenario(req.params.organizationId, req.params.scenarioId) ?? null);
   }));
   router.post("/api/admin/scenario-overrides/:organizationId/:scenarioId/preview", asyncHandler(async (req: any, res) => {
-    const loaded = await context(req.user, req.params.organizationId, req.params.scenarioId);
-    res.json({ ...buildOrganizationPreview(loaded.base, draft(req.body)), organizationActive: loaded.organizationActive });
+    const lang = toContentLocale(req.query.lang);
+    const loaded = await context(req.user, req.params.organizationId, req.params.scenarioId, lang ?? undefined);
+    const preview = buildOrganizationPreview(loaded.base, draft(req.body));
+    const dimensions = await localizeDimensionNames(preview.dimensions, loaded.base[EVALUATION_CRITERIA_SNAPSHOT_KEY]?.dimensions ?? [], lang);
+    res.json({ ...preview, dimensions, organizationActive: loaded.organizationActive });
   }));
   router.put("/api/admin/scenario-overrides/:organizationId/:scenarioId", asyncHandler(async (req: any, res) => {
     write(req.user);

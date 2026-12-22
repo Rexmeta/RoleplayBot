@@ -153,7 +153,20 @@
     "company": "会社",
     "allCompanies": "すべての会社",
     "editOrgAria": "{{name}} 組織を編集",
-    "editCategoryAria": "{{name}} カテゴリを編集"
+    "editCategoryAria": "{{name}} カテゴリを編集",
+    "translations": {
+      "title": "言語別の名前・説明",
+      "hint": "表示言語に合わせて表示されます。空欄の言語には上の原文の名前・説明が表示されます。",
+      "name": "{{language}}の名前",
+      "description": "{{language}}の説明",
+      "loading": "翻訳を読み込んでいます。",
+      "loadFailed": "翻訳を読み込めませんでした。",
+      "retry": "再試行",
+      "nameRequired": "説明を保存するには、同じ言語の名前を入力してください。",
+      "saveFailed": "翻訳の保存に失敗しました",
+      "saveFailedDescription": "基本情報は保存されましたが、一部の言語版は保存されませんでした。開き直して確認してください。"
+    },
+    "unassigned": "未割り当て"
   },
   "roles": {
     "admin": "システム管理者",
@@ -3099,7 +3112,12 @@
           "empathy": "共感",
           "logic": "論理",
           "ownership": "当事者意識",
-          "actionPlan": "実行計画"
+          "actionPlan": "実行計画",
+          "clarityLogic": "明確さと論理性",
+          "listeningEmpathy": "傾聴と共感",
+          "appropriatenessAdaptability": "適切さと状況対応",
+          "persuasivenessImpact": "説得力と影響力",
+          "strategicCommunication": "戦略的コミュニケーション"
         },
         "weightSummaryLabel": "評価比重：{{label}}",
         "guideTitle": "初めての方へ：組織Overrideガイド",
@@ -3228,7 +3246,124 @@
             "customIncidents": "追加状況",
             "evaluationWeights": "評価の重み"
           }
-        }
+        },
+        "examples": {
+          "b2bDeliveryDelay": {
+            "title": "B2B納期遅延への対応",
+            "description": "営業・カスタマーサポート部門が納期遅延の問い合わせに対応する例です。",
+            "term1From": "お客様",
+            "term1To": "取引先ご担当者",
+            "term2From": "製品",
+            "term2To": "ソリューション",
+            "policy": "未確認の出荷日や補償金額を約束しない。担当チームに確認してから、回答時期とあわせて案内する。",
+            "forbidden1": "もともと規定ですので",
+            "forbidden2": "当社の落ち度ではありません",
+            "incident": "相手が契約解除に言及した場合は、まず不便に共感し、確認済みの代替日程と次の案内時期を提示する。"
+          },
+          "customerProductInquiry": {
+            "title": "製品・サービスの問い合わせ対応",
+            "description": "機能、利用方法、導入可否をお客様に案内する例です。",
+            "term1From": "ユーザー",
+            "term1To": "お客様",
+            "term2From": "機能",
+            "term2To": "提供機能",
+            "term3From": "無料体験",
+            "term3To": "体験利用",
+            "policy": "公開済みの資料や確認済みの製品情報のみを説明する。未確定の機能、リリース時期、価格は事実のように答えず、担当者への確認を案内する。",
+            "forbidden1": "当然できます",
+            "forbidden2": "たぶんもうすぐ出ます",
+            "incident": "問い合わせ内容が曖昧な場合は、利用目的と現在の問題を一つずつ確認してから、関連する案内のみを行う。"
+          },
+          "serviceOutage": {
+            "title": "サービス障害の案内",
+            "description": "接続エラーや機能障害に遭ったお客様に状況と次の案内を伝える例です。",
+            "term1From": "障害",
+            "term1To": "サービス利用上の問題",
+            "term2From": "復旧",
+            "term2To": "正常化",
+            "policy": "障害の原因、影響範囲、復旧完了時刻は確認済みの内容のみ案内する。推測せず、次のお知らせ予定を伝える。",
+            "forbidden1": "すぐに直ります",
+            "forbidden2": "お客様の環境の問題です",
+            "incident": "複数のお客様に影響があると思われる場合は、端末設定の案内を繰り返す前に、公表済みの障害状況と公式の案内先を共有する。"
+          },
+          "refundComplaint": {
+            "title": "返金・苦情の受付対応",
+            "description": "返金依頼や強い不満を落ち着いて受け付け、審査手続きを案内する例です。",
+            "term1From": "返金",
+            "term1To": "返金審査",
+            "term2From": "苦情",
+            "term2To": "お客様のご意見",
+            "policy": "返金の可否と処理期限は、適用される方針と担当者の確認後に案内する。受付だけで承認や完了を約束しない。",
+            "forbidden1": "返金は絶対にできません",
+            "forbidden2": "それはお客様の責任です",
+            "incident": "お客様が怒っている場合は、まず不便を認めて要望を要約して確認し、必要な情報と審査後の回答手順を案内する。"
+          },
+          "refundInquiry": {
+            "title": "返金の問い合わせ対応",
+            "description": "購入履歴と返金条件を確認してから、可能な手続きと日程を案内します。",
+            "term1From": "顧客",
+            "term1To": "お客様",
+            "term2From": "返金要求",
+            "term2To": "返金のお問い合わせ",
+            "term3From": "注文",
+            "term3To": "購入履歴",
+            "policy": "購入履歴と適用される返金条件を確認する前に、返金の可否や金額を確約しない。",
+            "forbidden1": "必ず返金されます",
+            "forbidden2": "規定上できません",
+            "incident": "お客様が返金を強く求める場合は、まず不便に共感し、注文情報と購入経路を確認して担当手続きを案内する。"
+          },
+          "scheduleChange": {
+            "title": "日程変更の依頼対応",
+            "description": "変更可能な時間を確認し、確定前には約束しません。",
+            "term1From": "お客様",
+            "term1To": "取引先ご担当者",
+            "term2From": "日程",
+            "term2To": "打ち合わせ日程",
+            "term3From": "担当者",
+            "term3To": "担当チーム",
+            "policy": "参加者と担当チームの都合を確認する前に、変更後の日程を確定または約束しない。",
+            "forbidden1": "その時間は無理です",
+            "forbidden2": "必ず可能です",
+            "incident": "お客様が急な変更を求めた場合は、代替案を確認して回答する時期を先に伝え、確定した日程は書面で改めて共有する。"
+          },
+          "productOutage": {
+            "title": "製品障害の問い合わせ対応",
+            "description": "影響範囲を確認し、検証済みの状況と回避策を共有します。",
+            "term1From": "お客様",
+            "term1To": "取引先ご担当者",
+            "term2From": "製品",
+            "term2To": "サービス",
+            "term3From": "障害",
+            "term3To": "サービス利用上の問題",
+            "policy": "原因や復旧見込みを確認する前に、推測したり復旧時刻を確約したりしない。",
+            "forbidden1": "問題ありません",
+            "forbidden2": "まもなく復旧します",
+            "incident": "複数の利用者に影響がある場合は、影響範囲と発生時刻を確認し、検証済みの回避策と次の状況報告の時期を共有する。"
+          }
+        },
+        "fieldHints": {
+          "policyConstraints": {
+            "example": "例：補償金額や割引率はその場で約束せず、担当者に確認してから案内する。",
+            "placeholder": "例：具体的な補償金額は担当者に確認して回答すると案内する。"
+          },
+          "forbiddenPhrases": {
+            "example": "例：「もともと規定ですので」「当社の落ち度ではありません」",
+            "placeholder": "例：もともと規定ですので"
+          },
+          "customIncidents": {
+            "example": "例：相手が契約解除に言及したら、まず不便に共感してから代替日程を提示する。",
+            "placeholder": "例：相手が契約解除に言及したら、まず共感してから代替日程を提示する。"
+          }
+        },
+        "guideExample": {
+          "terminology": "お客様 → 取引先ご担当者 / 製品 → ソリューション",
+          "policy": "未確認の出荷日や補償金額を約束しない。担当チームに確認してから、回答時期とあわせて案内する。",
+          "forbidden": "「もともと規定ですので」「当社の落ち度ではありません」",
+          "incident": "相手が契約解除に言及した場合は、まず不便に共感し、確認済みの代替日程と次の案内時期を提示する。",
+          "weights": "共感 4、実行計画 4（未入力の項目は基本の相対値を維持し、合計をもとに最終的に100%へ自動換算）"
+        },
+        "weightPlaceholder": "例：4（0～10）",
+        "builtinRubric": "基本評価基準"
       },
       "cultureExperiment": {
         "fallbackError": "リクエストを完了できませんでした。再試行してください。",

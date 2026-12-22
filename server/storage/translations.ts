@@ -1,4 +1,4 @@
-import { type SupportedLanguage, type InsertSupportedLanguage, type ScenarioTranslation, type InsertScenarioTranslation, type PersonaTranslation, type InsertPersonaTranslation, type CategoryTranslation, type InsertCategoryTranslation, type EvaluationCriteriaSetTranslation, type InsertEvaluationCriteriaSetTranslation, type EvaluationDimensionTranslation, type InsertEvaluationDimensionTranslation, supportedLanguages, scenarioTranslations, personaTranslations, categoryTranslations, evaluationCriteriaSetTranslations, evaluationDimensionTranslations } from "@shared/schema";
+import { type SupportedLanguage, type InsertSupportedLanguage, type ScenarioTranslation, type InsertScenarioTranslation, type PersonaTranslation, type InsertPersonaTranslation, type CategoryTranslation, type InsertCategoryTranslation, type OrganizationTranslation, type InsertOrganizationTranslation, type EvaluationCriteriaSetTranslation, type InsertEvaluationCriteriaSetTranslation, type EvaluationDimensionTranslation, type InsertEvaluationDimensionTranslation, supportedLanguages, scenarioTranslations, personaTranslations, categoryTranslations, organizationTranslations, evaluationCriteriaSetTranslations, evaluationDimensionTranslations } from "@shared/schema";
 import { db } from "./db";
 import { eq, asc, and } from "drizzle-orm";
 
@@ -32,6 +32,12 @@ export interface ITranslationsStorage {
   getCategoryTranslations(categoryId: string): Promise<CategoryTranslation[]>;
   upsertCategoryTranslation(translation: InsertCategoryTranslation): Promise<CategoryTranslation>;
   deleteCategoryTranslation(categoryId: string, locale: string): Promise<void>;
+  getCategoryTranslationsByLocale(locale: string): Promise<CategoryTranslation[]>;
+
+  getOrganizationTranslations(organizationId: string): Promise<OrganizationTranslation[]>;
+  getOrganizationTranslationsByLocale(locale: string): Promise<OrganizationTranslation[]>;
+  upsertOrganizationTranslation(translation: InsertOrganizationTranslation): Promise<OrganizationTranslation>;
+  deleteOrganizationTranslation(organizationId: string, locale: string): Promise<void>;
 
   getEvaluationCriteriaSetTranslation(criteriaSetId: string, locale: string): Promise<EvaluationCriteriaSetTranslation | undefined>;
   getEvaluationCriteriaSetTranslations(criteriaSetId: string): Promise<EvaluationCriteriaSetTranslation[]>;
@@ -202,6 +208,31 @@ export function TranslationsMixin<TBase extends Constructor>(Base: TBase) {
       await db.delete(categoryTranslations).where(and(eq(categoryTranslations.categoryId, categoryId), eq(categoryTranslations.locale, locale)));
     }
 
+    async getCategoryTranslationsByLocale(locale: string): Promise<CategoryTranslation[]> {
+      return await db.select().from(categoryTranslations).where(eq(categoryTranslations.locale, locale));
+    }
+
+    async getOrganizationTranslations(organizationId: string): Promise<OrganizationTranslation[]> {
+      return await db.select().from(organizationTranslations).where(eq(organizationTranslations.organizationId, organizationId));
+    }
+
+    async getOrganizationTranslationsByLocale(locale: string): Promise<OrganizationTranslation[]> {
+      return await db.select().from(organizationTranslations).where(eq(organizationTranslations.locale, locale));
+    }
+
+    async upsertOrganizationTranslation(translation: InsertOrganizationTranslation): Promise<OrganizationTranslation> {
+      const [saved] = await db.insert(organizationTranslations).values(translation)
+        .onConflictDoUpdate({
+          target: [organizationTranslations.organizationId, organizationTranslations.locale],
+          set: { ...translation, updatedAt: new Date() },
+        }).returning();
+      return saved;
+    }
+
+    async deleteOrganizationTranslation(organizationId: string, locale: string): Promise<void> {
+      await db.delete(organizationTranslations).where(and(eq(organizationTranslations.organizationId, organizationId), eq(organizationTranslations.locale, locale)));
+    }
+
     async getEvaluationCriteriaSetTranslation(criteriaSetId: string, locale: string): Promise<EvaluationCriteriaSetTranslation | undefined> {
       const results = await db.select().from(evaluationCriteriaSetTranslations).where(and(eq(evaluationCriteriaSetTranslations.criteriaSetId, criteriaSetId), eq(evaluationCriteriaSetTranslations.locale, locale)));
       return results[0];
@@ -277,6 +308,11 @@ export class MemTranslationsStorage implements ITranslationsStorage {
   async getCategoryTranslations(_: string): Promise<CategoryTranslation[]> { return []; }
   async upsertCategoryTranslation(_: InsertCategoryTranslation): Promise<CategoryTranslation> { throw new Error("Not implemented"); }
   async deleteCategoryTranslation(_: string, __: string): Promise<void> {}
+  async getCategoryTranslationsByLocale(_: string): Promise<CategoryTranslation[]> { return []; }
+  async getOrganizationTranslations(_: string): Promise<OrganizationTranslation[]> { return []; }
+  async getOrganizationTranslationsByLocale(_: string): Promise<OrganizationTranslation[]> { return []; }
+  async upsertOrganizationTranslation(_: InsertOrganizationTranslation): Promise<OrganizationTranslation> { throw new Error("Not implemented"); }
+  async deleteOrganizationTranslation(_: string, __: string): Promise<void> {}
   async getEvaluationCriteriaSetTranslation(_: string, __: string): Promise<EvaluationCriteriaSetTranslation | undefined> { return undefined; }
   async getEvaluationCriteriaSetTranslations(_: string): Promise<EvaluationCriteriaSetTranslation[]> { return []; }
   async upsertEvaluationCriteriaSetTranslation(_: InsertEvaluationCriteriaSetTranslation): Promise<EvaluationCriteriaSetTranslation> { throw new Error("Not implemented"); }

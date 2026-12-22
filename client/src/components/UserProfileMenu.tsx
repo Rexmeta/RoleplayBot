@@ -1,3 +1,4 @@
+import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -33,10 +34,7 @@ export function UserProfileMenu() {
   const { i18n, t } = useTranslation();
   const { toast } = useToast();
 
-  const { data: categories } = useQuery<{ id: string; name: string }[]>({
-    queryKey: ['/api/categories'],
-    enabled: !!user?.assignedCategoryId,
-  });
+  const { data: categories } = useLocalizedQuery<{ id: string; name: string }[]>('/api/categories', { enabled: !!user?.assignedCategoryId });
 
   const updateLanguageMutation = useMutation({
     mutationFn: async (language: LanguageCode) => {

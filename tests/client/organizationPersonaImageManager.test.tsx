@@ -67,7 +67,7 @@ vi.mock("@tanstack/react-query", () => ({
     if (queryKey[0] === "/api/admin/persona-image-companies") {
       return { data: MOCK_COMPANIES, isLoading: false };
     }
-    if (queryKey[0] === "/api/admin/organizations" && queryKey.length === 1) {
+    if (queryKey[0] === "/api/admin/organizations" && (queryKey.length === 1 || queryKey[1] === "localized")) {
       return { data: MOCK_ORGS, isLoading: false };
     }
     if (queryKey[0] === "/api/admin/personas") {
