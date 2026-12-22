@@ -243,7 +243,9 @@
     "footerCopyright": "AI角色扮演训练系统",
     "footerHelp": "帮助",
     "footerContact": "联系我们",
-    "footerPrivacy": "隐私政策"
+    "footerPrivacy": "隐私政策",
+    "footerApiDocs": "API 文档",
+    "footerIntegrationGuide": "集成指南"
   },
   "chat": {
     "placeholder": "输入消息...",
@@ -1122,6 +1124,11 @@
     "experience": "经验",
     "estimatedTime": "预计时间",
     "keyCompetencies": "关键能力",
+    "viewPersonaDetail": "查看详情",
+    "liveAvatarAvailable": "实时头像可用",
+    "liveAvatarUnavailable": "尚未设置实时头像",
+    "completedCount": "已完成 {{count}} 次",
+    "averageScore": "平均 {{score}} 分",
     "startScenario": "开始场景",
     "stronglyRecommended": "强烈推荐",
     "recommended": "推荐",

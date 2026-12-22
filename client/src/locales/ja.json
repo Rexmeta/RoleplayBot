@@ -243,7 +243,9 @@
     "footerCopyright": "AI ロールプレイトレーニングシステム",
     "footerHelp": "ヘルプ",
     "footerContact": "お問い合わせ",
-    "footerPrivacy": "プライバシーポリシー"
+    "footerPrivacy": "プライバシーポリシー",
+    "footerApiDocs": "API ドキュメント",
+    "footerIntegrationGuide": "連携ガイド"
   },
   "chat": {
     "placeholder": "メッセージを入力...",
@@ -1122,6 +1124,11 @@
     "experience": "経験",
     "estimatedTime": "所要時間目安",
     "keyCompetencies": "主要能力",
+    "viewPersonaDetail": "詳細を見る",
+    "liveAvatarAvailable": "ライブアバター利用可能",
+    "liveAvatarUnavailable": "ライブアバター未設定",
+    "completedCount": "{{count}}回完了",
+    "averageScore": "平均 {{score}}点",
     "startScenario": "シナリオを開始",
     "stronglyRecommended": "強くおすすめ",
     "recommended": "おすすめ",

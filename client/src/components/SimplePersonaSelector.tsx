@@ -13,6 +13,7 @@ import { toMediaUrl } from "@/lib/mediaUrl";
 import { PersonaPortrait } from "@/components/PersonaPortrait";
 import { LiveAvatarBadge } from "@/components/LiveAvatarBadge";
 import { PersonaDetailDialog } from "@/components/PersonaDetailDialog";
+import { formatEstimatedTime } from "@/lib/formatEstimatedTime";
 
 interface SimplePersonaSelectorProps {
   personas: ScenarioPersona[];
@@ -115,7 +116,7 @@ export function SimplePersonaSelector({
   const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400";
 
   const meta = [
-    { icon: Clock, label: scenario?.estimatedTime || t('scenario.defaultTime') },
+    { icon: Clock, label: formatEstimatedTime(scenario?.estimatedTime, currentLang, t('scenario.defaultTime')) },
     { icon: Users, label: t('scenario.conversationPartners', { count: totalCount }) },
     { icon: Target, label: t('scenario.competenciesCount', { count: scenario?.skills?.length || 0 }) },
   ];
@@ -254,7 +255,7 @@ export function SimplePersonaSelector({
                           {t('scenario.completedLabel')}
                         </>
                       ) : (
-                        t('scenario.viewPersonaDetail', { defaultValue: '상세 보기' })
+                        t('scenario.viewPersonaDetail')
                       )}
                     </Button>
                   </div>

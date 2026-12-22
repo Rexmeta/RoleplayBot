@@ -3,6 +3,7 @@ import { ComplexScenario } from "@/lib/scenario-system";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import { Bookmark, BookmarkCheck, Clock, Folder, Play, Star, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { formatEstimatedTime } from "@/lib/formatEstimatedTime";
 
 interface ScenarioLibraryCardProps {
   scenario: ComplexScenario;
@@ -31,7 +32,7 @@ export function ScenarioLibraryCard({
   onOpenDetail,
   onStart,
 }: ScenarioLibraryCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const image = toMediaUrl((scenario as any).thumbnail || scenario.image);
   const personaCount = (scenario.personas || []).length;
   const hasLiveAvatar = (scenario.personas || []).some((p: any) => p?.liveAvatarConfigured === true);
@@ -114,14 +115,14 @@ export function ScenarioLibraryCard({
           {scenario.estimatedTime && (
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" aria-hidden />
-              {scenario.estimatedTime}
+              {formatEstimatedTime(scenario.estimatedTime, i18n.language)}
             </span>
           )}
           {stats && stats.completionCount > 0 && (
             <span className="inline-flex items-center gap-1" data-testid={`scenario-stats-${scenario.id}`}>
               <Star className="h-3.5 w-3.5 text-amber-500" aria-hidden />
-              {stats.completionCount}회 완료
-              {stats.averageScore != null && ` · 평균 ${Number(stats.averageScore).toFixed(1)}점`}
+              {t("scenario.completedCount", { count: stats.completionCount })}
+              {stats.averageScore != null && ` · ${t("scenario.averageScore", { score: Number(stats.averageScore).toFixed(1) })}`}
             </span>
           )}
         </div>

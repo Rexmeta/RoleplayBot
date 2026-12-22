@@ -272,7 +272,9 @@
     "footerCopyright": "AI 롤플레잉 훈련 시스템",
     "footerHelp": "도움말",
     "footerContact": "문의하기",
-    "footerPrivacy": "개인정보처리방침"
+    "footerPrivacy": "개인정보처리방침",
+    "footerApiDocs": "API 문서",
+    "footerIntegrationGuide": "연동 가이드"
   },
   "chat": {
     "placeholder": "메시지를 입력하세요...",
@@ -1170,6 +1172,11 @@
     "experience": "경력",
     "estimatedTime": "예상 소요 시간",
     "keyCompetencies": "주요 역량",
+    "viewPersonaDetail": "상세 보기",
+    "liveAvatarAvailable": "라이브 아바타 지원",
+    "liveAvatarUnavailable": "라이브 아바타 미설정",
+    "completedCount": "{{count}}회 완료",
+    "averageScore": "평균 {{score}}점",
     "startScenario": "시나리오 시작하기",
     "stronglyRecommended": "강력 추천",
     "recommended": "적합",

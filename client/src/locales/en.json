@@ -251,7 +251,9 @@
     "footerCopyright": "AI Roleplay Training System",
     "footerHelp": "Help",
     "footerContact": "Contact",
-    "footerPrivacy": "Privacy Policy"
+    "footerPrivacy": "Privacy Policy",
+    "footerApiDocs": "API Documentation",
+    "footerIntegrationGuide": "Integration Guide"
   },
   "chat": {
     "placeholder": "Type your message...",
@@ -1135,6 +1137,11 @@
     "experience": "Experience",
     "estimatedTime": "Estimated Time",
     "keyCompetencies": "Key Competencies",
+    "viewPersonaDetail": "View details",
+    "liveAvatarAvailable": "Live avatar available",
+    "liveAvatarUnavailable": "Live avatar not configured",
+    "completedCount": "{{count}} completed",
+    "averageScore": "average {{score}}",
     "startScenario": "Start Scenario",
     "stronglyRecommended": "Highly Recommended",
     "recommended": "Recommended",

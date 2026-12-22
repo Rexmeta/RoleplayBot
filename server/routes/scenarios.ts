@@ -147,6 +147,9 @@ export default function createScenariosRouter(isAuthenticated: any) {
                 ...scenario,
                 title: translation.title || scenario.title,
                 description: translation.description || scenario.description,
+                skills: Array.isArray((translation as any).skills) && (translation as any).skills.length > 0
+                  ? (translation as any).skills
+                  : scenario.skills,
                 context: {
                   ...scenario.context,
                   situation: translation.situation || scenario.context?.situation,

@@ -12,8 +12,8 @@ interface LiveAvatarBadgeProps {
 export function LiveAvatarBadge({ configured, inline = false, className }: LiveAvatarBadgeProps) {
   const { t } = useTranslation();
   const label = configured
-    ? t("scenario.liveAvatarAvailable", { defaultValue: "라이브 아바타 지원" })
-    : t("scenario.liveAvatarUnavailable", { defaultValue: "라이브 아바타 미설정" });
+    ? t("scenario.liveAvatarAvailable", { defaultValue: "Live avatar available" })
+    : t("scenario.liveAvatarUnavailable", { defaultValue: "Live avatar not configured" });
   const Icon = configured ? Video : VideoOff;
   return (
     <span

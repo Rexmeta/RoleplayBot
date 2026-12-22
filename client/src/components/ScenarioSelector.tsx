@@ -14,6 +14,7 @@ import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { ScenarioLibraryCard } from "@/components/scenario-library/ScenarioLibraryCard";
+import { formatEstimatedTime } from "@/lib/formatEstimatedTime";
 import { ScenarioFilterPanel, SKILL_OPTIONS, DEPARTMENT_OPTIONS, type ScenarioFilters } from "@/components/scenario-library/ScenarioFilterPanel";
 
 interface Category {
@@ -141,7 +142,6 @@ export default function ScenarioSelector({
     if (currentLang === 'ko' || !detailTranslation || String(detailId) !== String(scenarioId)) return original;
     return detailTranslation.skills?.length > 0 ? detailTranslation.skills : original;
   };
-
   const { data: bookmarks = [] } = useQuery<{ id: string; userId: string; scenarioId: string }[]>({
     queryKey: ['/api/bookmarks', user?.id],
     queryFn: () =>
@@ -490,7 +490,7 @@ export default function ScenarioSelector({
                     {detailScenario.estimatedTime && (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1.5 font-medium text-indigo-900">
                         <Clock className="h-3.5 w-3.5" aria-hidden />
-                        {detailScenario.estimatedTime}
+                        {formatEstimatedTime(detailScenario.estimatedTime, currentLang)}
                       </span>
                     )}
                   </div>

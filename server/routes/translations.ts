@@ -440,6 +440,7 @@ Timeline: ${(scenario as any).context?.timeline || ''}
 Stakes: ${(scenario as any).context?.stakes || ''}
 Player Role: ${playerRoleStr}
 Objectives: ${JSON.stringify((scenario as any).objectives || [])}
+Skills: ${JSON.stringify((scenario as any).skills || [])}
 Success Criteria - Optimal: ${(scenario as any).successCriteria?.optimal || ''}
 Success Criteria - Good: ${(scenario as any).successCriteria?.good || ''}
 Success Criteria - Acceptable: ${(scenario as any).successCriteria?.acceptable || ''}
@@ -454,6 +455,7 @@ Return ONLY valid JSON:
   "stakes": "translated stakes",
   "playerRole": "translated player role",
   "objectives": ["translated objective 1", "translated objective 2"],
+  "skills": ["translated skill 1", "translated skill 2"],
   "successCriteriaOptimal": "translated optimal criteria",
   "successCriteriaGood": "translated good criteria",
   "successCriteriaAcceptable": "translated acceptable criteria",
@@ -478,6 +480,7 @@ Return ONLY valid JSON:
             stakes: translation.stakes,
             playerRole: translation.playerRole,
             objectives: translation.objectives || [],
+            skills: Array.isArray(translation.skills) ? translation.skills : undefined,
             successCriteriaOptimal: translation.successCriteriaOptimal,
             successCriteriaGood: translation.successCriteriaGood,
             successCriteriaAcceptable: translation.successCriteriaAcceptable,
