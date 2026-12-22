@@ -486,6 +486,28 @@ describe("Culture Map actor and profile management", () => {
     await waitFor(() => expect((screen.getByLabelText("프로필 이름 *") as HTMLInputElement).value).toBe("미국 (복제)"));
     expect((screen.getByRole("button", { name: "변경 저장" }) as HTMLButtonElement).disabled).toBe(false);
   });
+  it("keeps the company estimate assessment when a duplicated profile is edited and saved", async () => {
+    const seed = organizationCultureSeedProfiles[0];
+    const clone: CultureProfile = { ...seed.content, id: "company-clone", name: `${seed.content.name} (복제)`, visibility: "private", ownerId: "admin-1", version: 1, createdAt: profile.createdAt, updatedAt: profile.updatedAt };
+    const base: CultureProfile = { ...clone, ...seed.content, id: seed.id, ownerId: SYSTEM_CULTURE_OWNER_ID };
+    apiRequest.mockImplementation(async (method: string, _url: string, body?: unknown) => {
+      if (method === "POST") return response(clone);
+      if (method === "PUT") return response({ ...clone, ...(body as object), version: 2 });
+      return response([base]);
+    });
+    renderWithQuery(<CultureProfilesManager />);
+    fireEvent.click(await screen.findByText(seed.content.name, { exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "복제 후 편집" }));
+    await waitFor(() => expect((screen.getByLabelText("프로필 이름 *") as HTMLInputElement).value).toBe(clone.name));
+    fireEvent.change(screen.getByLabelText("프로필 이름 *"), { target: { value: "수정한 기업 추정" } });
+    fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("PUT", "/api/admin/culture-profiles/company-clone", expect.objectContaining({
+      name: "수정한 기업 추정",
+      assessment: seed.content.assessment,
+      expectedVersion: 1,
+    })));
+  });
+
   it("shows data version, original values and review warning when a country is selected for an Actor", async () => {
     const baseline = countryCultureSeedProfiles.find(p => p.content.origin!.originalProfile.countryCode === "US")!;
     const base: CultureProfile = { ...baseline.content, id: baseline.id, ownerId: SYSTEM_CULTURE_OWNER_ID, version: 1, createdAt: profile.createdAt, updatedAt: profile.updatedAt };

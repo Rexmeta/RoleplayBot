@@ -209,6 +209,7 @@ export function CultureProfilesManager({ showCreateAction = true }: { showCreate
       sources: profile.sources.map(({ title, url, locator, note }) => ({ title, url, locator, note })),
       visibility: profile.visibility,
       ...(profile.origin ? { origin: profile.origin } : {}),
+      ...(profile.assessment ? { assessment: profile.assessment } : {}),
     });
     setErrorText("");
     setDialogOpen(true);
