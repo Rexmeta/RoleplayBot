@@ -177,6 +177,9 @@
     "user": "普通用户"
   },
   "menu": {
+    "settings": "设置",
+    "notifications": "通知",
+    "noNotifications": "没有新通知",
     "personalSettings": "个人设置",
     "mypage": "我的页面",
     "profile": "个人资料",

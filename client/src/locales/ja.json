@@ -177,6 +177,9 @@
     "user": "一般ユーザー"
   },
   "menu": {
+    "settings": "設定",
+    "notifications": "通知",
+    "noNotifications": "新しい通知はありません",
     "personalSettings": "個人設定",
     "mypage": "マイページ",
     "profile": "プロフィール",

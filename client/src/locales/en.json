@@ -334,6 +334,9 @@
     "user": "User"
   },
   "menu": {
+    "settings": "Settings",
+    "notifications": "Notifications",
+    "noNotifications": "No new notifications",
     "personalSettings": "Personal settings",
     "mypage": "My Page",
     "profile": "Profile",

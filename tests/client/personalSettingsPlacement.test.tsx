@@ -35,9 +35,18 @@ describe("personal settings placement", () => {
     expect(screen.getByText("tester@example.com")).toBeTruthy();
   });
 
-  it("shows all five items in the sidebar panel", () => {
+  it("lays out name, settings and notifications in one row with the moved items inside", () => {
     wrap(<PersonalSettingsPanel />);
-    ["sidebar-profile-edit", "sidebar-language", "sidebar-integration", "sidebar-role-badge", "sidebar-email"]
-      .forEach(id => expect(screen.getByTestId(id)).toBeTruthy());
+    const press = (id: string) => fireEvent.keyDown(screen.getByTestId(id), { key: "Enter" });
+    const close = () => fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.getByTestId("sidebar-notifications")).toBeTruthy();
+    press("sidebar-account");
+    ["sidebar-profile-edit", "sidebar-role-badge", "sidebar-email"].forEach(id => expect(screen.getByTestId(id)).toBeTruthy());
+    close();
+    press("sidebar-settings");
+    ["sidebar-language-ko", "sidebar-integration"].forEach(id => expect(screen.getByTestId(id)).toBeTruthy());
+    close();
+    fireEvent.click(screen.getByTestId("sidebar-notifications"));
+    expect(screen.getByTestId("sidebar-notifications-empty")).toBeTruthy();
   });
 });

@@ -334,6 +334,9 @@
     "user": "일반유저"
   },
   "menu": {
+    "settings": "설정",
+    "notifications": "알림",
+    "noNotifications": "새 알림이 없습니다",
     "personalSettings": "개인 설정",
     "mypage": "마이페이지",
     "profile": "프로필",
