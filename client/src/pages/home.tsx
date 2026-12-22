@@ -17,6 +17,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/components/AppHeader";
+import { PersonalSettingsPanel } from "@/components/PersonalSettingsPanel";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { GuestDemoBanner } from "@/components/GuestDemoBanner";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
@@ -46,6 +48,7 @@ const parseInputMode = (raw: string | null): ValidInputMode | undefined => {
 };
 
 export default function Home() {
+  const isDesktop = useIsDesktop();
   const { user } = useAuth();
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -688,6 +691,7 @@ export default function Home() {
       {/* 시나리오 목록에서는 항상 헤더 표시 */}
       {!isDetailPage && (
         <AppHeader 
+          hidePersonalSettings={isDesktop && !!user}
           onLogoClick={() => {
             setCurrentView('scenarios');
             setSelectedScenario(null);
@@ -761,6 +765,7 @@ export default function Home() {
         {currentView === "scenarios" && (
           <div>
             <ScenarioSelector
+            sidebarFooter={<PersonalSettingsPanel />}
               onScenarioSelect={handleScenarioSelect}
               detailScenario={scenarioDetail}
               onDetailScenarioChange={setScenarioDetail}

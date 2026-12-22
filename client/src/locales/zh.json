@@ -177,6 +177,7 @@
     "user": "普通用户"
   },
   "menu": {
+    "personalSettings": "个人设置",
     "mypage": "我的页面",
     "profile": "个人资料",
     "history": "对话记录",

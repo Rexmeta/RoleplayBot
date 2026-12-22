@@ -16,6 +16,7 @@ interface AppHeaderProps {
   variant?: 'default' | 'mypage';
   userName?: string;
   userEmail?: string;
+  hidePersonalSettings?: boolean;
 }
 
 function SwitchingLogo({ onRoleplayClick }: { onRoleplayClick?: () => void }) {
@@ -95,7 +96,8 @@ export function AppHeader({
   rightContent,
   variant = 'default',
   userName,
-  userEmail
+  userEmail,
+  hidePersonalSettings
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -179,7 +181,7 @@ export function AppHeader({
                 {t('menu.contentManagement')}
               </Link>
             )}
-            <UserProfileMenu />
+            <UserProfileMenu hidePersonalSettings={hidePersonalSettings} />
           </div>
         </div>
       </div>

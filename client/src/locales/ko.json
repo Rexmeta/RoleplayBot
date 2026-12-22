@@ -334,6 +334,7 @@
     "user": "일반유저"
   },
   "menu": {
+    "personalSettings": "개인 설정",
     "mypage": "마이페이지",
     "profile": "프로필",
     "history": "대화 기록",

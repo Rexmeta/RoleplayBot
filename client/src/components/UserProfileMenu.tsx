@@ -1,6 +1,5 @@
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { User, LogOut, History, Settings, BarChart3, UserCog, ShieldCheck, Globe, Plug } from "lucide-react";
 import {
@@ -16,65 +15,28 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
-import { ProfileEditDialog } from "./ProfileEditDialog";
+import { OwnProfileEditDialog } from "./OwnProfileEditDialog";
+import { useLanguageChange } from "@/hooks/useLanguageChange";
 import { useTranslation } from "react-i18next";
-import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/i18n";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n";
 
-const roleConfig: Record<string, { color: string; bgColor: string }> = {
+export const roleConfig: Record<string, { color: string; bgColor: string }> = {
   admin: { color: "text-red-700", bgColor: "bg-red-100" },
   operator: { color: "text-blue-700", bgColor: "bg-blue-100" },
   user: { color: "text-slate-600", bgColor: "bg-slate-100" },
 };
 
-export function UserProfileMenu() {
+export function UserProfileMenu({ hidePersonalSettings = false }: {
+  /** Set when the page already shows these items in its left sidebar. */
+  hidePersonalSettings?: boolean;
+}) {
   const { logout, user } = useAuth();
   const [showProfileEdit, setShowProfileEdit] = useState(false);
   const { i18n, t } = useTranslation();
-  const { toast } = useToast();
 
   const { data: categories } = useLocalizedQuery<{ id: string; name: string }[]>('/api/categories', { enabled: !!user?.assignedCategoryId });
 
-  const updateLanguageMutation = useMutation({
-    mutationFn: async (language: LanguageCode) => {
-      const response = await apiRequest('PATCH', '/api/auth/user/language', { language });
-      if (!response.ok) {
-        throw new Error('Failed to update language');
-      }
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-      queryClient.refetchQueries({ queryKey: ['/api/scenarios'], type: 'active' });
-      queryClient.refetchQueries({ queryKey: ['/api/categories'], type: 'active' });
-      queryClient.refetchQueries({ queryKey: ['/api/admin/scenarios'], type: 'active' });
-    },
-  });
-
-  const handleLanguageChange = async (langCode: LanguageCode) => {
-    if (!user) {
-      i18n.changeLanguage(langCode);
-      localStorage.setItem('preferredLanguage', langCode);
-      return;
-    }
-    
-    const previousLang = i18n.language;
-    i18n.changeLanguage(langCode);
-    localStorage.setItem('preferredLanguage', langCode);
-    
-    try {
-      await updateLanguageMutation.mutateAsync(langCode);
-    } catch (error) {
-      i18n.changeLanguage(previousLang);
-      localStorage.setItem('preferredLanguage', previousLang);
-      toast({
-        title: t('common.error'),
-        description: t('settings.languageUpdateFailed'),
-        variant: "destructive"
-      });
-    }
-  };
+  const handleLanguageChange = useLanguageChange();
 
   const currentLang = SUPPORTED_LANGUAGES.find(lang => lang.code === i18n.language) || SUPPORTED_LANGUAGES[0];
   const role = user?.role || "user";
@@ -107,16 +69,20 @@ export function UserProfileMenu() {
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-sm font-medium leading-none">{user?.name || t('common.user')}</p>
-              <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+              {!hidePersonalSettings && (
+                <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+              )}
               <div className="flex items-center gap-1 mt-1 flex-wrap">
                 {assignedCategory && (
                   <Badge className="bg-green-100 text-green-700 text-xs w-fit" data-testid="menu-category-badge">
                     {assignedCategory.name}
                   </Badge>
                 )}
-                <Badge className={`${roleInfo.bgColor} ${roleInfo.color} text-xs w-fit`} data-testid="menu-role-badge">
-                  {t(`roles.${role}`)}
-                </Badge>
+                {!hidePersonalSettings && (
+                  <Badge className={`${roleInfo.bgColor} ${roleInfo.color} text-xs w-fit`} data-testid="menu-role-badge">
+                    {t(`roles.${role}`)}
+                  </Badge>
+                )}
               </div>
             </div>
           </DropdownMenuLabel>
@@ -129,45 +95,49 @@ export function UserProfileMenu() {
             {t('menu.history')}
           </DropdownMenuItem>
           
-          <DropdownMenuItem
-            onClick={() => setShowProfileEdit(true)}
-            data-testid="menu-profile-edit"
-          >
-            <UserCog className="w-4 h-4 mr-2" />
-            {t('menu.profileEdit')}
-          </DropdownMenuItem>
-          
-          <DropdownMenuItem
-            onClick={() => window.location.href = '/integration'}
-            data-testid="menu-integration"
-          >
-            <Plug className="w-4 h-4 mr-2" />
-            {t('menu.integration', '외부 서비스 연동')}
-          </DropdownMenuItem>
+          {!hidePersonalSettings && (
+            <>
+              <DropdownMenuItem
+                onClick={() => setShowProfileEdit(true)}
+                data-testid="menu-profile-edit"
+              >
+                <UserCog className="w-4 h-4 mr-2" />
+                {t('menu.profileEdit')}
+              </DropdownMenuItem>
+              
+              <DropdownMenuItem
+                onClick={() => window.location.href = '/integration'}
+                data-testid="menu-integration"
+              >
+                <Plug className="w-4 h-4 mr-2" />
+                {t('menu.integration', '외부 서비스 연동')}
+              </DropdownMenuItem>
 
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-testid="menu-language">
-              <Globe className="w-4 h-4 mr-2" />
-              <span>{t('common.language')}</span>
-              <span className="ml-auto text-xs opacity-60">{currentLang.flag}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <DropdownMenuItem
-                  key={lang.code}
-                  onClick={() => handleLanguageChange(lang.code)}
-                  className={i18n.language === lang.code ? 'bg-slate-100' : ''}
-                  data-testid={`menu-language-${lang.code}`}
-                >
-                  <span className="mr-2">{lang.flag}</span>
-                  <span>{lang.name}</span>
-                  {i18n.language === lang.code && (
-                    <span className="ml-auto text-green-500">✓</span>
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger data-testid="menu-language">
+                  <Globe className="w-4 h-4 mr-2" />
+                  <span>{t('common.language')}</span>
+                  <span className="ml-auto text-xs opacity-60">{currentLang.flag}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <DropdownMenuItem
+                      key={lang.code}
+                      onClick={() => handleLanguageChange(lang.code)}
+                      className={i18n.language === lang.code ? 'bg-slate-100' : ''}
+                      data-testid={`menu-language-${lang.code}`}
+                    >
+                      <span className="mr-2">{lang.flag}</span>
+                      <span>{lang.name}</span>
+                      {i18n.language === lang.code && (
+                        <span className="ml-auto text-green-500">✓</span>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </>
+          )}
           
           {user?.role === 'admin' && (
             <>
@@ -216,22 +186,7 @@ export function UserProfileMenu() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {user && (
-        <ProfileEditDialog
-          open={showProfileEdit}
-          onOpenChange={setShowProfileEdit}
-          currentUser={{
-            id: user.id,
-            email: user.email || "",
-            name: user.name || "",
-            role: user.role,
-            profileImage: user.profileImage,
-            tier: user.tier,
-            organization: (user as any).organization,
-            company: (user as any).company,
-          }}
-        />
-      )}
+      <OwnProfileEditDialog open={showProfileEdit} onOpenChange={setShowProfileEdit} />
     </>
   );
 }

@@ -177,6 +177,7 @@
     "user": "一般ユーザー"
   },
   "menu": {
+    "personalSettings": "個人設定",
     "mypage": "マイページ",
     "profile": "プロフィール",
     "history": "会話履歴",

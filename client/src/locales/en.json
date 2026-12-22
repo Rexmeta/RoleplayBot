@@ -334,6 +334,7 @@
     "user": "User"
   },
   "menu": {
+    "personalSettings": "Personal settings",
     "mypage": "My Page",
     "profile": "Profile",
     "history": "Conversation History",

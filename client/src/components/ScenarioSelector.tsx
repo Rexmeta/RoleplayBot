@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, type ReactNode } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -7,13 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ComplexScenario } from "@/lib/scenario-system";
-import { Search, SlidersHorizontal, Folder, X, PanelLeftClose, PanelLeftOpen, Users, Clock, Play, SearchX } from "lucide-react";
+import { Search, SlidersHorizontal, Folder, X, PanelLeftClose, PanelLeftOpen, Settings, Users, Clock, Play, SearchX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { ScenarioLibraryCard } from "@/components/scenario-library/ScenarioLibraryCard";
 import { formatEstimatedTime } from "@/lib/formatEstimatedTime";
 import { ScenarioFilterPanel, SKILL_OPTIONS, DEPARTMENT_OPTIONS, type ScenarioFilters } from "@/components/scenario-library/ScenarioFilterPanel";
@@ -36,6 +37,8 @@ interface ScenarioSelectorProps {
   };
   /** Optional content rendered below exploration filters (e.g. compact dashboard) */
   sidebarContent?: ReactNode;
+  /** Pinned to the bottom of the desktop sidebar. */
+  sidebarFooter?: ReactNode;
 }
 
 const EMPTY_FILTERS: ScenarioFilters = {
@@ -71,6 +74,7 @@ export default function ScenarioSelector({
   detailScenario: controlledDetailScenario,
   onDetailScenarioChange,
   sidebarContent,
+  sidebarFooter,
 }: ScenarioSelectorProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -83,19 +87,7 @@ export default function ScenarioSelector({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   // 사이드바 콘텐츠를 한 곳에만 렌더링하기 위한 뷰포트 판별 (lg 기준)
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1024px)').matches
-      : true
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const update = () => setIsDesktop(mq.matches);
-    update();
-    mq.addEventListener?.('change', update);
-    return () => mq.removeEventListener?.('change', update);
-  }, []);
+  const isDesktop = useIsDesktop();
 
   const [localDetailScenario, setLocalDetailScenario] = useState<ComplexScenario | null>(null);
   const detailScenario = controlledDetailScenario === undefined ? localDetailScenario : controlledDetailScenario;
@@ -255,7 +247,9 @@ export default function ScenarioSelector({
         <div className={`lg:grid lg:gap-8 ${sidebarCollapsed ? 'lg:grid-cols-[48px_minmax(0,1fr)]' : 'lg:grid-cols-[252px_minmax(0,1fr)]'}`}>
           {/* Desktop sidebar */}
           {isDesktop && <aside className="hidden lg:block" aria-label={t('scenario.exploreSidebar', '시나리오 탐색')} data-testid="scenario-sidebar">
-            <div className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain pb-4 [scrollbar-width:thin]">
+            {/* top offset clears the sticky page header so the footer stays on screen */}
+            <div className="sticky top-[5.75rem] flex h-[calc(100dvh-6.5rem)] flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:thin]">
               {sidebarCollapsed ? (
                 <Button
                   type="button"
@@ -293,6 +287,21 @@ export default function ScenarioSelector({
                   {sidebarContent}
                 </div>
               )}
+              </div>
+              {sidebarFooter && (sidebarCollapsed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setSidebarCollapsed(false)}
+                  aria-label={t('menu.personalSettings')}
+                  title={t('menu.personalSettings')}
+                  className="h-11 w-11 flex-shrink-0 rounded-xl border-slate-200 bg-white text-indigo-800"
+                  data-testid="sidebar-personal-settings-toggle"
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              ) : sidebarFooter)}
             </div>
           </aside>}
 
