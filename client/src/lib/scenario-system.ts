@@ -5,6 +5,8 @@ import type { ActorCulture } from "@shared/cultureMap";
 export interface ScenarioPersona {
   id: string;
   name: string;
+  nameEn?: string;          // 로컬 언어 외 언어에서 표시할 영어 이름
+  localName?: string;       // 영어 이름이 적용된 경우의 원래(로컬) 이름
   department?: string;      // AI 생성 시나리오에서는 포함됨
   experience?: string;      // AI 생성 시나리오에서는 포함됨
   gender?: 'male' | 'female';

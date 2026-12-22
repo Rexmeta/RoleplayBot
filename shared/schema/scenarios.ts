@@ -339,6 +339,8 @@ export const scenarios = pgTable("scenarios", {
   personas: jsonb("personas").$type<Array<{
     id: string;
     name: string;
+    /** 시나리오 원본 언어 외의 언어에서 표시하는 영어 이름 */
+    nameEn?: string;
     department: string;
     position: string;
     experience: string;

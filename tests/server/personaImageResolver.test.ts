@@ -14,6 +14,7 @@ vi.mock("../../server/storage", () => ({ storage: state.storage }));
 import {
   isConventionPersonaPortrait,
   resolvePersonaForRuntime,
+  applyPersonaDisplayName,
 } from "../../server/services/personaImageResolver";
 
 const images = {
@@ -94,5 +95,13 @@ describe("persona image runtime company inheritance", () => {
 
     expect(ko.image).toBe("personas/estj/male/neutral.webp");
     expect(en.image).toBe("personas/estj/templates/en/male/neutral.webp");
+  });
+
+  it("shows the English name outside the local language", () => {
+    const p = { name: "김서연", nameEn: "Seoyeon Kim" };
+    expect(applyPersonaDisplayName(p, "en", "ko").name).toBe("Seoyeon Kim");
+    expect(applyPersonaDisplayName(p, "en", "ko").localName).toBe("김서연");
+    expect(applyPersonaDisplayName(p, "ko", "ko").name).toBe("김서연");
+    expect(applyPersonaDisplayName({ name: "김서연" }, "en", "ko").name).toBe("김서연");
   });
 });

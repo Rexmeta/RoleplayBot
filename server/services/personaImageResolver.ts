@@ -184,6 +184,20 @@ export async function resolvePersonaForRuntime<T extends Record<string, any>>(
   };
 }
 
+/** 로컬(시나리오 원본) 언어가 아닌 언어에서는 영어 이름을 표시한다. */
+export function applyPersonaDisplayName<T extends Record<string, any>>(
+  persona: T,
+  language?: string | null,
+  sourceLocale?: string | null,
+): T {
+  if (!persona || typeof persona !== "object") return persona;
+  const nameEn = typeof persona.nameEn === "string" ? persona.nameEn.trim() : "";
+  const lang = (language || "ko").toLowerCase().split(/[-_]/)[0];
+  const local = (sourceLocale || "ko").toLowerCase().split(/[-_]/)[0];
+  if (!nameEn || lang === local || nameEn === persona.name) return persona;
+  return { ...persona, name: nameEn, localName: persona.localName ?? persona.name };
+}
+
 export async function resolveScenarioPersonasForRuntime<T extends Record<string, any>>(
   scenario: T,
   context: PersonaImageRuntimeContext,
@@ -194,8 +208,12 @@ export async function resolveScenarioPersonasForRuntime<T extends Record<string,
   }
 
   const resolvedPersonas = await Promise.all(
-    scenario.personas.map((persona: Record<string, any>) =>
-      resolvePersonaForRuntime(persona, context, cache),
+    scenario.personas.map(async (persona: Record<string, any>) =>
+      applyPersonaDisplayName(
+        await resolvePersonaForRuntime(persona, context, cache),
+        context.language,
+        (scenario as any).sourceLocale,
+      ),
     ),
   );
 

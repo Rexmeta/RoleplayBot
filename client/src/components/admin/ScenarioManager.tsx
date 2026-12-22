@@ -2556,6 +2556,16 @@ export function ScenarioManager({ onGoToPersonas }: ScenarioManagerProps = {}) {
                                 className="bg-white"
                               />
                             </Field>
+                            <Field label={t('admin.scenarioManager.form.personaNameEn', '영어 이름')} htmlFor={`persona-name-en-${index}`}>
+                              <Input
+                                id={`persona-name-en-${index}`}
+                                value={(persona as any).nameEn ?? ''}
+                                onChange={(e) => updatePersona({ nameEn: e.target.value } as any)}
+                                placeholder="e.g. Seoyeon Kim (로컬 언어 외에서 표시)"
+                                data-testid={`input-persona-name-en-${index}`}
+                                className="bg-white"
+                              />
+                            </Field>
                             <Field label={t('admin.scenarioManager.form.personaGender', 'Gender')} htmlFor={`persona-gender-${index}`} required>
                               <Select
                                 value={persona.gender}
