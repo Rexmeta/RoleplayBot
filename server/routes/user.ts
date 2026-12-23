@@ -1,3 +1,4 @@
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { Router } from "express";
 import { storage } from "../storage";
 import path from "path";
@@ -305,6 +306,7 @@ export default function createUserRouter(isAuthenticated: any) {
     if (req.body.language != null && !isConversationLanguage(req.body.language)) {
       throw createHttpError(400, "invalid_conversation_language");
     }
+    if (protectedRoleplay() && mode !== "text") throw createHttpError(403, "Protected roleplay supports text only");
 
     let scene = null;
     if (rawSceneId) {
@@ -404,7 +406,9 @@ export default function createUserRouter(isAuthenticated: any) {
 
     // Build scene-aware greeting/opening line (text mode only - after early return for realtime_voice)
     let greetingText: string;
-    if (language !== "ko") {
+    if (protectedRoleplay()) {
+      greetingText = defaultPersonaGreeting(persona.name, language);
+    } else if (language !== "ko") {
       try {
         greetingText = await generateSceneOpeningLine(persona.name,
           { setting: scene?.setting || persona.description || persona.name, mood: scene?.mood || "", genre: scene?.genre },

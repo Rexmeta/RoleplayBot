@@ -137,6 +137,83 @@ export async function incrementUsageDaily(
   }
 }
 
+async function runAgentTurnSimulation(params: {
+  personaRunId: string | null | undefined;
+  turnId: string;
+  turnIndex: number;
+  userText: string;
+  aiText: string;
+  language: string | null | undefined;
+}): Promise<{ simulationState: any; turnScore: any }> {
+  const { personaRunId, turnId, turnIndex, userText, aiText, language } = params;
+  if (!personaRunId) return { simulationState: null, turnScore: null };
+
+  try {
+    let currentState = getSessionState(personaRunId);
+    if (!currentState) {
+      const stored = await storage.getSimulationState(personaRunId).catch(() => null);
+      if (stored) {
+        const { setSessionState, getSessionState: getSS } = await import("../services/simulation/simulationEngine");
+        setSessionState(personaRunId, stored as any);
+        currentState = getSS(personaRunId) ?? (stored as any);
+      } else {
+        currentState = createDefaultSimulationState();
+      }
+    }
+    getOrCreateSessionContext(personaRunId, currentState ?? undefined);
+
+    const evalResult = await evaluateUserResponse({
+      personaRunId,
+      turnId,
+      turnIndex,
+      userText,
+      aiText,
+      simulationState: currentState!,
+      language: (language as any) ?? "ko",
+      evaluationMode: "fast",
+    });
+
+    if (evalResult.skipped) {
+      return { simulationState: currentState, turnScore: null };
+    }
+
+    const newState = applySimulationPatch(personaRunId, {
+      turnId,
+      source: "server_evaluation",
+      priority: "normal",
+      patch: {
+        npcAffectiveStateDelta: evalResult.npcAffectiveStateDelta,
+        turnScoresToAdd: [evalResult.turnScore],
+      },
+    });
+
+    storage.saveSimulationState(personaRunId, newState as unknown as Record<string, unknown>)
+      .catch((e) => console.warn("[agentApi] Failed to save simulation state:", e));
+
+    const personaRun = await storage.getPersonaRun(personaRunId).catch(() => null);
+    storage.createSimulationEvent({
+      personaRunId,
+      scenarioRunId: personaRun?.scenarioRunId ?? "",
+      turnIndex,
+      turnId,
+      eventType: "auto_evaluation",
+      toolName: null,
+      args: { userTextLength: userText.length, method: evalResult.method, evalMode: "fast" },
+      result: { turnScore: evalResult.turnScore },
+      stateBefore: currentState,
+      stateAfter: newState,
+      stateVersionBefore: currentState!.version,
+      stateVersionAfter: newState.version,
+      includeInReport: true,
+    }).catch((e) => console.warn("[agentApi] Failed to save simulation event:", e));
+
+    return { simulationState: newState, turnScore: evalResult.turnScore };
+  } catch (err) {
+    console.warn("[agentApi] Simulation engine error (non-fatal):", err);
+    return { simulationState: null, turnScore: null };
+  }
+}
+
 // Check if a key's real-token rate has dropped below the configured threshold
 // and fire a one-per-month in-app alert if so. Runs best-effort (non-fatal).
 export async function checkAndFireRateAlert(agentKeyId: string): Promise<void> {
@@ -982,75 +1059,14 @@ export const handleSendMessage = async (req: any, res: any) => {
         .catch(() => {});
 
       // Run simulation engine (same as non-streaming path)
-      let simulationState: any = null;
-      let turnScore: any = null;
-
-      if (session.personaRunId) {
-        try {
-          const personaRunId = session.personaRunId;
-          let currentState = getSessionState(personaRunId);
-          if (!currentState) {
-            const stored = await storage.getSimulationState(personaRunId).catch(() => null);
-            if (stored) {
-              const { setSessionState, getSessionState: getSS } = await import("../services/simulation/simulationEngine");
-              setSessionState(personaRunId, stored as any);
-              currentState = getSS(personaRunId) ?? (stored as any);
-            } else {
-              currentState = createDefaultSimulationState();
-            }
-          }
-          getOrCreateSessionContext(personaRunId, currentState ?? undefined);
-
-          const evalResult = await evaluateUserResponse({
-            personaRunId,
-            turnId,
-            turnIndex: turn,
-            userText: message,
-            aiText: cleanContent,
-            simulationState: currentState!,
-            language: (session.language as any) ?? "ko",
-            evaluationMode: "fast",
-          });
-
-          if (!evalResult.skipped) {
-            const newState = applySimulationPatch(personaRunId, {
-              turnId,
-              source: "server_evaluation",
-              priority: "normal",
-              patch: {
-                npcAffectiveStateDelta: evalResult.npcAffectiveStateDelta,
-                turnScoresToAdd: [evalResult.turnScore],
-              },
-            });
-            simulationState = newState;
-            turnScore = evalResult.turnScore;
-
-            storage.saveSimulationState(personaRunId, newState as unknown as Record<string, unknown>)
-              .catch((e) => console.warn("[agentApi] Failed to save simulation state:", e));
-
-            const personaRun = await storage.getPersonaRun(personaRunId).catch(() => null);
-            storage.createSimulationEvent({
-              personaRunId,
-              scenarioRunId: personaRun?.scenarioRunId ?? "",
-              turnIndex: turn,
-              turnId,
-              eventType: "auto_evaluation",
-              toolName: null,
-              args: { userTextLength: message.length, method: evalResult.method, evalMode: "fast" },
-              result: { turnScore: evalResult.turnScore },
-              stateBefore: currentState,
-              stateAfter: newState,
-              stateVersionBefore: currentState!.version,
-              stateVersionAfter: newState.version,
-              includeInReport: true,
-            }).catch((e) => console.warn("[agentApi] Failed to save simulation event:", e));
-          } else {
-            simulationState = currentState;
-          }
-        } catch (err) {
-          console.warn("[agentApi] Simulation engine error (non-fatal):", err);
-        }
-      }
+      const { simulationState, turnScore } = await runAgentTurnSimulation({
+        personaRunId: session.personaRunId,
+        turnId,
+        turnIndex: turn,
+        userText: message,
+        aiText: cleanContent,
+        language: session.language,
+      });
 
       await incrementUsageDaily(orgId, agentKey.id, {
         inputTokens: inputTokensEst,
@@ -1148,82 +1164,14 @@ export const handleSendMessage = async (req: any, res: any) => {
       .catch(() => {});
 
     // ── Simulation Engine Integration ──────────────────────────────────────
-    let simulationState: any = null;
-    let turnScore: any = null;
-
-    if (session.personaRunId) {
-      try {
-        const personaRunId = session.personaRunId;
-
-        // Hydrate simulation state from DB if not in memory (survives process restarts)
-        let currentState = getSessionState(personaRunId);
-        if (!currentState) {
-          const stored = await storage.getSimulationState(personaRunId).catch(() => null);
-          if (stored) {
-            const { setSessionState, getSessionState: getSS } = await import("../services/simulation/simulationEngine");
-            setSessionState(personaRunId, stored as any);
-            currentState = getSS(personaRunId) ?? (stored as any);
-          } else {
-            currentState = createDefaultSimulationState();
-          }
-        }
-        getOrCreateSessionContext(personaRunId, currentState ?? undefined);
-
-        // Evaluate the user's message (LLM-based with rule fallback)
-        const evalResult = await evaluateUserResponse({
-          personaRunId,
-          turnId,
-          turnIndex: turn,
-          userText: message,
-          aiText: aiResult.content,
-          simulationState: currentState!,
-          language: (session.language as any) ?? "ko",
-          evaluationMode: "fast",
-        });
-
-        if (!evalResult.skipped) {
-          // Apply evaluation scores to simulation state
-          const newState = applySimulationPatch(personaRunId, {
-            turnId,
-            source: "server_evaluation",
-            priority: "normal",
-            patch: {
-              npcAffectiveStateDelta: evalResult.npcAffectiveStateDelta,
-              turnScoresToAdd: [evalResult.turnScore],
-            },
-          });
-          simulationState = newState;
-          turnScore = evalResult.turnScore;
-
-          // Persist updated simulation state to DB for cross-restart continuity
-          storage.saveSimulationState(personaRunId, newState as unknown as Record<string, unknown>)
-            .catch((e) => console.warn("[agentApi] Failed to save simulation state:", e));
-
-          // Persist simulation event for feedback report generation
-          const personaRun = await storage.getPersonaRun(personaRunId).catch(() => null);
-          storage.createSimulationEvent({
-            personaRunId,
-            scenarioRunId: personaRun?.scenarioRunId ?? "",
-            turnIndex: turn,
-            turnId,
-            eventType: "auto_evaluation",
-            toolName: null,
-            args: { userTextLength: message.length, method: evalResult.method, evalMode: "fast" },
-            result: { turnScore: evalResult.turnScore },
-            stateBefore: currentState,
-            stateAfter: newState,
-            stateVersionBefore: currentState!.version,
-            stateVersionAfter: newState.version,
-            includeInReport: true,
-          }).catch((e) => console.warn("[agentApi] Failed to save simulation event:", e));
-        } else {
-          // Skipped (short message) — still return the current state
-          simulationState = currentState;
-        }
-      } catch (err) {
-        console.warn("[agentApi] Simulation engine error (non-fatal):", err);
-      }
-    }
+    const { simulationState, turnScore } = await runAgentTurnSimulation({
+      personaRunId: session.personaRunId,
+      turnId,
+      turnIndex: turn,
+      userText: message,
+      aiText: aiResult.content,
+      language: session.language,
+    });
     // ─────────────────────────────────────────────────────────────────────────
 
     // Increment key-level daily usage (best-effort, for admin dashboard aggregates)

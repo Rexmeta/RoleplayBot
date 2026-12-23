@@ -3,7 +3,6 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { AvatarSessionTiming } from "../../client/src/components/chat/AvatarSessionTiming";
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "ko" } }) }));
 afterEach(cleanup);
 it("does not infer playback for missing or historical reports", () => {
   const { rerender } = render(<AvatarSessionTiming />);

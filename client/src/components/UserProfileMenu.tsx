@@ -38,7 +38,10 @@ export function UserProfileMenu({ hidePersonalSettings = false }: {
 
   const handleLanguageChange = useLanguageChange();
 
-  const currentLang = SUPPORTED_LANGUAGES.find(lang => lang.code === i18n.language) || SUPPORTED_LANGUAGES[0];
+  const activeLanguage = SUPPORTED_LANGUAGES.find(
+    lang => lang.code === (i18n.resolvedLanguage || i18n.language).split('-')[0],
+  )?.code || SUPPORTED_LANGUAGES[0].code;
+  const currentLang = SUPPORTED_LANGUAGES.find(lang => lang.code === activeLanguage) || SUPPORTED_LANGUAGES[0];
   const role = user?.role || "user";
   const roleInfo = roleConfig[role] || roleConfig.user;
   const assignedCategory = categories?.find(c => String(c.id) === String(user?.assignedCategoryId));

@@ -1,3 +1,4 @@
+import { SkillsCoach } from "@/components/coach/SkillsCoach";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -175,7 +176,7 @@ function PersonaSegmentFeedbackPanel({ segments }: { segments: PersonaSegmentFee
             <div>
               <div className="font-semibold text-slate-800 text-sm">{seg.personaName}</div>
               <div className="text-xs text-slate-500">
-                {t('feedback.segment.turns', { defaultValue: `Turn ${seg.turnStart + 1} – ${seg.turnEnd + 1}` })}
+                {t('feedback.segment.turns', { start: seg.turnStart + 1, end: seg.turnEnd + 1 })}
               </div>
             </div>
             {seg.feedback.overallScore != null && (
@@ -416,6 +417,9 @@ export default function FeedbackView() {
           <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 mr-2">삭제된 시나리오</Badge>
           <span className="text-sm text-yellow-800">이 시나리오는 삭제되었지만, 피드백 리포트는 계속 열람할 수 있습니다.</span>
         </div>
+      )}
+      {!isAdminView && !showDeletedBanner && currentUser?.id && conversationId && feedbackResult?.status === "completed" && (
+        <SkillsCoach key={conversationId} owner={currentUser.id} runId={conversationId} />
       )}
       {terminationReason && <TerminationOutcomeBanner reason={terminationReason} />}
       {(conversation?.scenarioVersion != null || conversation?.scenarioVersionId) && (

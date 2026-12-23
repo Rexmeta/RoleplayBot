@@ -1,3 +1,4 @@
+import { managed } from "../services/enterprise/retention";
 import { learnerRun } from '../services/learnerProjection';
 import { Router } from "express";
 import { storage } from "../storage";
@@ -249,6 +250,7 @@ export default function createScenarioRunsRouter(isAuthenticated: any) {
       throw createHttpError(403, "Unauthorized");
     }
 
+    if (await managed(scenarioRun.id,scenarioRun.gatewayOrgId)) throw createHttpError(409, "조직 보존 정책이 적용됩니다. 마이페이지에서 삭제를 요청하세요.");
     await storage.deleteScenarioRun(req.params.id);
     res.json({ success: true });
   }));

@@ -209,11 +209,24 @@ describe("management API authorization and persistence", () => {
     expect((await request(app()).get("/api/admin/scenario-overrides/A/s")).body).toBeNull();
   });
   it("allows inactive inspection/deletion but refuses new applications", async () => {
-    mocks.store.getOrganization.mockResolvedValue({ id: "A", companyId: "c", isActive: false });
+    mocks.store.getOrganization.mockResolvedValue({ id: "A", companyId: "c", name: "글로벌스쿨", isActive: false });
     expect((await request(app()).get("/api/admin/scenario-overrides/A/s")).status).toBe(200);
     expect((await request(app()).post("/api/admin/scenario-overrides/A/s/preview").send({})).body.organizationActive).toBe(false);
     expect((await request(app()).put("/api/admin/scenario-overrides/A/s").send({ policyConstraints: ["p"] })).status).toBe(409);
-    await expect(captureOrganizationRunSnapshot("s", "A")).rejects.toMatchObject({ status: 409 });
+    await expect(captureOrganizationRunSnapshot("s", "A")).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("글로벌스쿨"),
+    });
+  });
+  it("allows external-public scenarios without explicit org ownership even when their category organization is inactive", async () => {
+    scenario.isExternalPublic = true;
+    scenario.organizationId = null;
+    scenario.categoryId = "demo-cat";
+    mocks.store.getCategory.mockResolvedValue({ id: "demo-cat", organizationId: "A" });
+    mocks.store.getOrganization.mockResolvedValue({ id: "A", companyId: "c", name: "글로벌스쿨", isActive: false });
+    await expect(resolveConversationOrganization({ id: "u", role: "admin" }, "s")).resolves.toBeNull();
+    const binding = await captureOrganizationRunSnapshot("s", null);
+    expect(binding.scenarioSnapshot._organizationOverride.organizationId).toBeNull();
   });
   it("blocks other-organization content for details, preview, writes and runtime", async () => {
     scenario.organizationId = "B";

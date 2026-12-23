@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -23,7 +22,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocalizedQuery } from "@/hooks/useLocalizedQuery";
 import { 
   Loader2, Plus, Pencil, Trash2, Building2, Users, FolderTree, 
-  ChevronRight, ChevronDown, MoreHorizontal, UserCircle, MapPin
+  ChevronRight, ChevronDown, MoreHorizontal, UserCircle, MapPin, FileText
 } from "lucide-react";
 import {
   Popover,
@@ -59,6 +58,7 @@ interface Organization {
   companyId: string;
   isActive: boolean;
   createdAt: string;
+  contentCount?: number;
 }
 
 interface Category {
@@ -72,6 +72,7 @@ interface Category {
   companyId: string | null;
   isActive: boolean;
   createdAt: string;
+  contentCount?: number;
 }
 
 interface User {
@@ -92,9 +93,51 @@ const HIERARCHY_SECTIONS: readonly EditorSectionDef[] = [
 ];
 type DialogMode = 'create' | 'edit';
 
+function ActiveStatusToggle({
+  isActive,
+  disabled,
+  activeLabel,
+  inactiveLabel,
+  ariaLabel,
+  testId,
+  onToggle,
+}: {
+  isActive: boolean;
+  disabled: boolean;
+  activeLabel: string;
+  inactiveLabel: string;
+  ariaLabel: string;
+  testId: string;
+  onToggle: (isActive: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isActive}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={() => onToggle(!isActive)}
+      data-testid={testId}
+      className={`inline-flex h-7 min-w-[76px] items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+        isActive
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          : "border-muted bg-muted/50 text-muted-foreground hover:bg-muted"
+      }`}
+    >
+      <span className={`h-2 w-2 rounded-full ${isActive ? "bg-emerald-500" : "bg-muted-foreground/50"}`} aria-hidden="true" />
+      <span>{isActive ? activeLabel : inactiveLabel}</span>
+    </button>
+  );
+}
+
 export function HierarchyTreeManager() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const hierarchySections: readonly EditorSectionDef[] = [
+    { id: 'basic', label: t('hierarchy.basicSection', '기본 정보'), description: t('hierarchy.basicSectionDescription', '이름, 코드, 설명을 입력합니다.'), group: t('hierarchy.itemGroup', '항목'), icon: FolderTree },
+    { id: 'placement', label: t('hierarchy.placementSection', '소속 위치'), description: t('hierarchy.placementSectionDescription', '회사 > 조직 > 카테고리 계층에서의 위치입니다.'), group: t('hierarchy.itemGroup', '항목'), icon: MapPin },
+  ];
   
   const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(new Set());
   const [expandedOrgs, setExpandedOrgs] = useState<Set<string>>(new Set());
@@ -240,6 +283,7 @@ export function HierarchyTreeManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       closeDialog();
       toast({ title: t('common.success', '성공'), description: t('hierarchy.categoryCreated', '카테고리가 생성되었습니다.') });
     },
@@ -255,6 +299,7 @@ export function HierarchyTreeManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       closeDialog();
       toast({ title: t('common.success', '성공'), description: t('hierarchy.categoryUpdated', '카테고리가 수정되었습니다.') });
     },
@@ -270,10 +315,36 @@ export function HierarchyTreeManager() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       toast({ title: t('common.success', '성공'), description: t('hierarchy.categoryDeleted', '카테고리가 삭제되었습니다.') });
     },
     onError: (error: Error) => {
       toast({ title: t('common.error', '오류'), description: error.message, variant: "destructive" });
+    },
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: async ({ type, id, isActive }: { type: "company" | "organization" | "category"; id: string; isActive: boolean }) => {
+      const path = type === "company"
+        ? `/api/system-admin/companies/${id}`
+        : type === "organization"
+          ? `/api/system-admin/organizations/${id}`
+          : `/api/admin/categories/${id}`;
+      const res = await apiRequest("PATCH", path, { isActive });
+      return res.json();
+    },
+    onSuccess: (_result: unknown, variables: { type: "company" | "organization" | "category"; id: string; isActive: boolean }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/system-admin/companies"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/system-admin/organizations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
+      toast({
+        title: t("common.success", "성공"),
+        description: t(variables.isActive ? "common.active" : "common.inactive", variables.isActive ? "활성" : "비활성"),
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error", "오류"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -548,6 +619,7 @@ export function HierarchyTreeManager() {
             ) : (
               companies.map((company) => {
                 const orgs = getOrgsForCompany(company.id);
+                const companyContentCount = orgs.reduce((sum, org) => sum + (org.contentCount ?? 0), 0);
                 const isExpanded = expandedCompanies.has(company.id);
                 
                 return (
@@ -565,12 +637,22 @@ export function HierarchyTreeManager() {
                           </Button>
                         </CollapsibleTrigger>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant={company.isActive ? "default" : "secondary"} className="hidden sm:inline-flex">
-                            {company.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
-                          </Badge>
+                          <ActiveStatusToggle
+                            isActive={company.isActive}
+                            disabled={toggleActiveMutation.isPending}
+                            activeLabel={t('common.active', '활성')}
+                            inactiveLabel={t('common.inactive', '비활성')}
+                            ariaLabel={`${company.name} ${company.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}`}
+                            testId={`toggle-company-active-${company.id}`}
+                            onToggle={(isActive) => toggleActiveMutation.mutate({ type: "company", id: company.id, isActive })}
+                          />
                           <span className="text-sm text-muted-foreground hidden sm:inline">
                             {t('hierarchy.orgCount', '{{count}}개 조직', { count: orgs.length })}
                           </span>
+                          <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`company-content-count-${company.id}`}>
+                            <FileText className="h-3 w-3 text-muted-foreground" />
+                            {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: companyContentCount })}
+                          </Badge>
                           <OperatorBadge operators={getOperatorsForCompany(company.id)} level="company" />
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -629,12 +711,22 @@ export function HierarchyTreeManager() {
                                         </Button>
                                       </CollapsibleTrigger>
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <Badge variant={org.isActive ? "default" : "secondary"} className="text-xs hidden sm:inline-flex">
-                                          {org.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
-                                        </Badge>
+                                        <ActiveStatusToggle
+                                          isActive={org.isActive}
+                                          disabled={toggleActiveMutation.isPending}
+                                          activeLabel={t('common.active', '활성')}
+                                          inactiveLabel={t('common.inactive', '비활성')}
+                                          ariaLabel={`${org.name} ${org.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}`}
+                                          testId={`toggle-organization-active-${org.id}`}
+                                          onToggle={(isActive) => toggleActiveMutation.mutate({ type: "organization", id: org.id, isActive })}
+                                        />
                                         <span className="text-xs text-muted-foreground hidden sm:inline">
                                           {t('hierarchy.catCount', '{{count}}개 카테고리', { count: cats.length })}
                                         </span>
+                                        <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`org-content-count-${org.id}`}>
+                                          <FileText className="h-3 w-3 text-muted-foreground" />
+                                          {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: org.contentCount ?? 0 })}
+                                        </Badge>
                                         <OperatorBadge operators={getOperatorsForOrg(org.id)} level="org" />
                                         <DropdownMenu>
                                           <DropdownMenuTrigger asChild>
@@ -681,9 +773,19 @@ export function HierarchyTreeManager() {
                                                 <span className="text-sm">{cat.name}</span>
                                               </div>
                                               <div className="flex items-center gap-2 flex-wrap">
-                                                <Badge variant={cat.isActive ? "default" : "secondary"} className="text-xs hidden sm:inline-flex">
-                                                  {cat.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}
+                                                <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`category-content-count-${cat.id}`}>
+                                                  <FileText className="h-3 w-3 text-muted-foreground" />
+                                                  {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: cat.contentCount ?? 0 })}
                                                 </Badge>
+                                                <ActiveStatusToggle
+                                                  isActive={cat.isActive}
+                                                  disabled={toggleActiveMutation.isPending}
+                                                  activeLabel={t('common.active', '활성')}
+                                                  inactiveLabel={t('common.inactive', '비활성')}
+                                                  ariaLabel={`${cat.name} ${cat.isActive ? t('common.active', '활성') : t('common.inactive', '비활성')}`}
+                                                  testId={`toggle-category-active-${cat.id}`}
+                                                  onToggle={(isActive) => toggleActiveMutation.mutate({ type: "category", id: cat.id, isActive })}
+                                                />
                                                 <OperatorBadge operators={getOperatorsForCategory(cat.id)} level="category" />
                                                 <DropdownMenu>
                                                   <DropdownMenuTrigger asChild>
@@ -747,6 +849,10 @@ export function HierarchyTreeManager() {
                         <span className="text-sm">{cat.name}</span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className="text-xs font-normal gap-1" data-testid={`category-content-count-${cat.id}`}>
+                          <FileText className="h-3 w-3 text-muted-foreground" />
+                          {t('hierarchy.contentCount', '{{count}}개 콘텐츠', { count: cat.contentCount ?? 0 })}
+                        </Badge>
                         <OperatorBadge operators={getOperatorsForCategory(cat.id)} level="category" />
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -794,7 +900,7 @@ export function HierarchyTreeManager() {
         pending={isPending}
         onClose={closeDialog}
         onSubmit={submitWith(handleSubmit)}
-        sections={HIERARCHY_SECTIONS}
+        sections={hierarchySections}
         formId="hierarchy-editor-form"
         saveTestId="button-save-hierarchy"
         saveLabel={dialogMode === 'edit' ? t('common.save', '저장') : t('common.create', '생성')}

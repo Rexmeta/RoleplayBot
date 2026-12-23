@@ -91,7 +91,7 @@ type Constructor<T = {}> = new (...args: any[]) => T;
 export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
   return class extends Base implements ISessionsStorage {
     async createScenarioRun(insertScenarioRun: InsertScenarioRun): Promise<ScenarioRun> {
-      const [scenarioRun] = await db.insert(scenarioRuns).values(insertScenarioRun as any).returning();
+      const [scenarioRun] = await db.insert(scenarioRuns).values({ ...insertScenarioRun, gatewayOrgId: insertScenarioRun.userId ? sql`(select ${users.organizationId} from ${users} where ${users.id} = ${insertScenarioRun.userId})` : null } as any).returning();
       return scenarioRun;
     }
 
@@ -101,7 +101,7 @@ export function SessionsMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async updateScenarioRun(id: string, updates: Partial<ScenarioRun>): Promise<ScenarioRun> {
-      const [scenarioRun] = await db.update(scenarioRuns).set(updates).where(eq(scenarioRuns.id, id)).returning();
+      const [scenarioRun] = await db.update(scenarioRuns).set({ ...updates, gatewayOrgId: undefined }).where(eq(scenarioRuns.id, id)).returning();
       if (!scenarioRun) throw new Error("ScenarioRun not found");
       return scenarioRun;
     }

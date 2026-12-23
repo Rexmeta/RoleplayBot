@@ -1,3 +1,12 @@
+import calibrationRouter from "./routes/calibration";
+import privacyRouter from "./routes/privacy";
+import { startRetention } from "./services/enterprise/retention";
+import { enterpriseDirectory } from "./routes/enterpriseDirectory";
+import enterpriseIdentity from "./routes/enterpriseIdentity";
+import { localAllowed, identityConfig } from "./services/enterprise/identity";
+import { protectedRoleplay, blockExternalVoice } from "./services/enterprise/roleplayMode";
+import competencyRouter from "./routes/competency";
+import skillsCoachRouter from "./routes/skillsCoach";
 import type { Express } from "express";
 import type { Server } from "http";
 import WebSocket, { WebSocketServer } from "ws";
@@ -57,8 +66,14 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use(cookieParser());
 
   const { setupAuth, isAuthenticated } = await import('./auth');
+  identityConfig();
+  app.use("/api/enterprise", enterpriseIdentity);
+  app.get("/api/enterprise/directory", isAuthenticated, enterpriseDirectory);
   setupAuth(app);
-  app.use(createGuestDemoRouter());
+  app.use("/api/calibration", isAuthenticated, calibrationRouter);
+  app.use("/api/privacy", isAuthenticated, privacyRouter);
+  startRetention();
+  if (!protectedRoleplay()) app.use(createGuestDemoRouter());
   // Public verification material only. Never derive issuer/JWKS from Host headers.
   app.get("/.well-known/jwks.json", (_req, res) => {
     try {
@@ -69,9 +84,14 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
       res.status(503).json({ code: "avatar_delegation_not_configured" });
     }
   });
+  if (protectedRoleplay()) {
+    app.use(["/api/live-avatar", "/api/tavus"], (_req, res) => {
+      res.status(403).json({ code: "external_avatar_disabled" });
+    });
+  }
   app.use("/api/live-avatar", createLiveAvatarRouter(isAuthenticated));
   app.use("/api/tavus", createTavusRouter(isAuthenticated));
-  startTavusWorker();
+  if (!protectedRoleplay()) startTavusWorker();
 
   // Seed model_translation setting if not present
   try {
@@ -255,6 +275,8 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   app.use('/api/bookmarks', createBookmarksRouter(isAuthenticated));
   app.use('/api/announcements', createAnnouncementsRouter(isAuthenticated));
   app.use('/api/scenarios', createScenariosRouter(isAuthenticated));
+  app.use('/api/competency', isAuthenticated, competencyRouter);
+  app.use('/api/coach', isAuthenticated, skillsCoachRouter);
   app.use('/api/conversations', createConversationsRouter(isAuthenticated));
   app.use('/api/simulation', createSimulationRouter(isAuthenticated));
   app.use('/api/system-admin', createSystemAdminRouter(isAuthenticated));
@@ -396,6 +418,7 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
   });
 
   wss.on('connection', async (ws: WebSocket, req) => {
+    if (blockExternalVoice(ws)) return;
     console.log('🎙️ New WebSocket connection for realtime voice');
 
     // ③ Register ALL event handlers IMMEDIATELY so client.ready is never dropped.
@@ -480,9 +503,11 @@ export async function registerRoutes(app: Express, httpServer: Server): Promise<
         // 사용량과 쿼터는 키 소유자 기준으로 집계한다.
         userId = playCtx.key.ownerUserId;
       } else {
-        const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
-        const jwt = (await import('jsonwebtoken')).default;
-        const decoded = jwt.verify(token, JWT_SECRET) as any;
+        const { verifyToken } = await import("./auth");
+        const decoded = verifyToken(token);
+        if (!decoded) throw new Error("Invalid token");
+        const account = await storage.getUser(decoded.userId);
+        if (!account || !(await localAllowed(account))) throw new Error("Access denied");
         userId = decoded.userId;
         // 외부 대화창 전용 토큰은 묶인 대화·시나리오에만 사용할 수 있다.
         if (decoded.playRunId && (decoded.playRunId !== conversationId || decoded.playScenarioId !== scenarioId)) {

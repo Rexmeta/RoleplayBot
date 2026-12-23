@@ -32,7 +32,7 @@ export function learnerScenario(s: Row) {
     ...pick(s, ['id','title','description','difficulty','estimatedTime','skills','categoryId','image','thumbnail',
       'introVideoUrl','introVideoMode','objectiveType','objectives','isDemo','isPublic','isExternalPublic',
       'storeListed','storePriceUsd','storePackId','targetDurationMinutes','targetTurns','minValidTurns',
-      'sourceLocale','useVideoAvatar','personaSwitchMode','_translated','_translationLocale','_runtimeSnapshotBound']),
+      'sourceLocale','useVideoAvatar','personaSwitchMode','inactiveOrganizationName','_translated','_translationLocale','_runtimeSnapshotBound']),
     context: context ? {
       ...pick(context, ['situation','timeline','stakes','playerRoleText']),
       playerRole: typeof context.playerRole === 'string' ? context.playerRole :
@@ -48,9 +48,10 @@ export function learnerTranslation(t: Row) {
   };
 }
 export function learnerRun(row: Row): Row {
-  const { scenarioSnapshot, evaluationHarnessSnapshot, rubricSnapshot, personaSnapshot, personaRuns, feedback, ...rest } = row;
+  const { gatewayOrgId, competencyBinding, scenarioSnapshot, evaluationHarnessSnapshot, rubricSnapshot, personaSnapshot, personaRuns, feedback, ...rest } = row;
   if (feedback !== undefined) rest.feedback = feedback && typeof feedback === 'object' && !Array.isArray(feedback) ? learnerRun(feedback) : feedback;
   if (personaSnapshot !== undefined) rest.personaSnapshot = learnerPersona(personaSnapshot);
   if (Array.isArray(personaRuns)) rest.personaRuns = personaRuns.map(learnerRun);
   return rest;
 }
+

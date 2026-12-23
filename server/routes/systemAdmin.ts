@@ -7,8 +7,11 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { toContentLocale } from "@shared/contentLocale";
 import { localizeOrganizations } from "../services/localizedContent";
+import { eq } from "drizzle-orm";
 import { duplexConfigSchema } from '@shared/duplexMode';
 import { storage } from "../storage";
+import { db } from "../storage/db";
+import { scenarios } from "@shared/schema";
 import { isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { VALID_REALTIME_MODEL_VALUES } from "../../shared/realtimeModels";
@@ -431,8 +434,41 @@ export default function createSystemAdminRouter(isAuthenticated: any) {
   }));
 
   router.get("/organizations", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {
-    const organizations = await storage.getAllOrganizations();
-    res.json(await localizeOrganizations(organizations, toContentLocale(req.query.lang)));
+    const [organizations, allCategories, activeScenarios] = await Promise.all([
+      storage.getAllOrganizations(),
+      storage.getAllCategories(),
+      db
+        .select({
+          id: scenarios.id,
+          categoryId: scenarios.categoryId,
+          organizationId: scenarios.organizationId,
+        })
+        .from(scenarios)
+        .where(eq(scenarios.isDeleted, false)),
+    ]);
+
+    const catToOrg = new Map<string, string>();
+    for (const cat of allCategories) {
+      if (cat.organizationId) catToOrg.set(String(cat.id), String(cat.organizationId));
+    }
+
+    const orgScenarioIds = new Map<string, Set<string>>();
+    for (const sc of activeScenarios) {
+      const ownerOrgId = sc.organizationId ?? (sc.categoryId ? catToOrg.get(String(sc.categoryId)) : undefined);
+      if (!ownerOrgId) continue;
+      let set = orgScenarioIds.get(ownerOrgId);
+      if (!set) {
+        set = new Set();
+        orgScenarioIds.set(ownerOrgId, set);
+      }
+      set.add(sc.id);
+    }
+
+    const localized = await localizeOrganizations(organizations, toContentLocale(req.query.lang));
+    res.json(localized.map((org) => ({
+      ...org,
+      contentCount: orgScenarioIds.get(String(org.id))?.size ?? 0,
+    })));
   }));
 
   router.post("/organizations", isAuthenticated, isSystemAdmin, asyncHandler(async (req, res) => {

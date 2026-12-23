@@ -5,7 +5,8 @@ import { fileManager } from "../services/fileManager";
 import { isOperatorOrAdmin, isSystemAdmin } from "../middleware/authMiddleware";
 import { asyncHandler, createHttpError } from "./routerHelpers";
 import { db } from "../storage/db";
-import { auditLogs } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import { auditLogs, scenarios } from "@shared/schema";
 import { detectContentLocale, toContentLocale } from "@shared/contentLocale";
 import { localizeCategories, localizeOrganizations } from "../services/localizedContent";
 import { checkOperatorCategoryAccess } from "./categoryAccess";
@@ -306,10 +307,24 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
 
     console.log(`[Categories API] User: ${user.email}, role: ${user.role}, assignedCompanyId: ${user.assignedCompanyId}, assignedOrgId: ${user.assignedOrganizationId}, assignedCatId: ${user.assignedCategoryId}`);
 
-    let allCategories = await storage.getAllCategories();
+    let [allCategories, organizations, companies, activeScenarios] = await Promise.all([
+      storage.getAllCategories(),
+      storage.getAllOrganizations(),
+      storage.getAllCompanies(),
+      db
+        .select({ categoryId: scenarios.categoryId })
+        .from(scenarios)
+        .where(eq(scenarios.isDeleted, false)),
+    ]);
+
+    const categoryContentCounts = new Map<string, number>();
+    for (const sc of activeScenarios) {
+      if (!sc.categoryId) continue;
+      const key = String(sc.categoryId);
+      categoryContentCounts.set(key, (categoryContentCounts.get(key) ?? 0) + 1);
+    }
     const lang = toContentLocale(req.query.lang);
-    const organizations = await localizeOrganizations(await storage.getAllOrganizations(), lang);
-    const companies = await storage.getAllCompanies();
+    organizations = await localizeOrganizations(organizations, lang);
 
     console.log(`[Categories API] Total categories: ${allCategories.length}, Total orgs: ${organizations.length}`);
 
@@ -336,6 +351,7 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
       const company = org ? companies.find(c => c.id === org.companyId) : null;
       return {
         ...category,
+        contentCount: categoryContentCounts.get(String(category.id)) ?? 0,
         organization: org ? { id: org.id, name: org.name, code: org.code } : null,
         company: company ? { id: company.id, name: company.name, code: company.code } : null,
       };
@@ -377,12 +393,15 @@ export default function createAdminOrganizationsRouter(isAuthenticated: any) {
         name: name.trim(),
         description: description || null,
         organizationId: effectiveOrganizationId,
-        order: order || 0,
+        order: Number.isFinite(Number(order)) ? Number(order) : 0,
       });
       res.json(category);
     } catch (error: any) {
       if (error.message?.includes("unique") || error.code === "23505") {
         throw createHttpError(400, "Category name already exists");
+      }
+      if (error.code === "23503") {
+        throw createHttpError(400, "Selected organization does not exist");
       }
       throw error;
     }

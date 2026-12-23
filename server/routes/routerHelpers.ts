@@ -1,4 +1,6 @@
 import { detectContentLocale, mergeTranslatedRubric } from "../../shared/contentLocale";
+import { gatewayFeedback } from "../services/enterprise/roleplayGateway";
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { fileManager } from "../services/fileManager";
@@ -53,14 +55,13 @@ export async function verifyPersonaRunOwnership(personaRunId: string, userId: st
     throw createHttpError(404, "Scenario run not found");
   }
 
-  // Admin and operator have access to any persona run — parity with
-  // conversation GET and feedback routes that already allow this.
-  if (userRole === 'admin' || userRole === 'operator') {
-    return { personaRun, scenarioRun };
-  }
-
+  if (!userId || !scenarioRun.userId) throw createHttpError(403, "Unauthorized access");
   if (scenarioRun.userId !== userId) {
-    throw createHttpError(403, "Unauthorized access");
+    if (userRole !== "admin" && userRole !== "operator") throw createHttpError(403, "Unauthorized access");
+    const { mayReview } = await import("../services/enterprise/review");
+    if (!(await mayReview(userId, personaRunId, scenarioRun.userId))) {
+      throw createHttpError(403, "Unauthorized access");
+    }
   }
 
   return { personaRun, scenarioRun };
@@ -322,8 +323,8 @@ export async function generateAndSaveFeedback(
 
   const evaluationCriteria = await loadEvaluationCriteria(scenarioObj, userLanguage);
 
-  let feedbackModelName = 'gemini-2.5-flash';
-  try {
+  let feedbackModelName = protectedRoleplay() ? 'not-called' : 'gemini-2.5-flash';
+  if (!protectedRoleplay()) try {
     const { getModelForFeature } = await import('../services/aiServiceFactory');
     feedbackModelName = await getModelForFeature('feedback');
   } catch {
@@ -391,10 +392,34 @@ export async function generateAndSaveFeedback(
 
   const isInsufficientConversation = userMessages.length < scenarioMinValidTurns;
 
+  const fallbackDimensions = [
+    { key: 'clarityLogic', name: '명확성 & 논리성', weight: 20, minScore: 1, maxScore: 10, icon: '🎯', color: 'blue', description: '발언의 구조화, 핵심 전달, 모호성 최소화' },
+    { key: 'listeningEmpathy', name: '경청 & 공감', weight: 20, minScore: 1, maxScore: 10, icon: '👂', color: 'green', description: '재진술·요약, 감정 인식, 우려 존중' },
+    { key: 'appropriatenessAdaptability', name: '적절성 & 상황 대응', weight: 20, minScore: 1, maxScore: 10, icon: '⚡', color: 'yellow', description: '맥락 적합한 표현, 유연한 갈등 대응' },
+    { key: 'persuasivenessImpact', name: '설득력 & 영향력', weight: 20, minScore: 1, maxScore: 10, icon: '🎪', color: 'purple', description: '논리적 근거, 사례 활용, 행동 변화 유도' },
+    { key: 'strategicCommunication', name: '전략적 커뮤니케이션', weight: 20, minScore: 1, maxScore: 10, icon: '🎲', color: 'red', description: '목표 지향적 대화, 협상·조율, 주도성' },
+  ];
+  const activeDimensions = (evaluationCriteria?.dimensions && evaluationCriteria.dimensions.length > 0)
+    ? evaluationCriteria.dimensions
+    : fallbackDimensions;
   let feedbackData: any;
   if (isInsufficientConversation) {
     console.log(`⚠️ 대화 부족 감지 (발화 수: ${userMessages.length}, 글자 수: ${totalUserWords}) → AI 호출 없이 평가 불가 피드백 생성`);
     feedbackData = generateInsufficientConversationFeedback(evaluationCriteria, userMessages.length, totalUserWords, validUserMessages.length, earlyConfidence);
+  } else if (protectedRoleplay()) {
+    if (quick) throw createHttpError(403, "Quick reports disabled by organization policy");
+    await assertJobActive();
+    const report = await gatewayFeedback(conversationId, conversation.messages, activeDimensions, userLanguage);
+    feedbackData = report.data;
+    modelSnapshot.model = report.model;
+    modelSnapshot.provider = "enterprise-gateway";
+    modelSnapshot.inputHash = report.hash;
+    modelSnapshot.language = userLanguage;
+    if (evaluationPromptSnapshot) {
+      evaluationPromptSnapshot.dimensions = activeDimensions.map((d: any) => ({
+        key: d.key, description: d.description ?? null, evaluationPrompt: d.evaluationPrompt ?? null,
+      }));
+    }
   } else if (quick) {
     // 외부 연결: 전체 리포트 대신 종합 점수와 종합 코멘트만 한 번의 호출로 생성한다.
     const { generateQuickFeedback } = await import('../services/quickFeedback');
@@ -518,16 +543,6 @@ export async function generateAndSaveFeedback(
   }
 
   const dimFeedback = feedbackData.dimensionFeedback || {};
-  const fallbackDimensions = [
-    { key: 'clarityLogic', name: '명확성 & 논리성', weight: 20, minScore: 1, maxScore: 10, icon: '🎯', color: 'blue', description: '발언의 구조화, 핵심 전달, 모호성 최소화' },
-    { key: 'listeningEmpathy', name: '경청 & 공감', weight: 20, minScore: 1, maxScore: 10, icon: '👂', color: 'green', description: '재진술·요약, 감정 인식, 우려 존중' },
-    { key: 'appropriatenessAdaptability', name: '적절성 & 상황 대응', weight: 20, minScore: 1, maxScore: 10, icon: '⚡', color: 'yellow', description: '맥락 적합한 표현, 유연한 갈등 대응' },
-    { key: 'persuasivenessImpact', name: '설득력 & 영향력', weight: 20, minScore: 1, maxScore: 10, icon: '🎪', color: 'purple', description: '논리적 근거, 사례 활용, 행동 변화 유도' },
-    { key: 'strategicCommunication', name: '전략적 커뮤니케이션', weight: 20, minScore: 1, maxScore: 10, icon: '🎲', color: 'red', description: '목표 지향적 대화, 협상·조율, 주도성' },
-  ];
-  const activeDimensions = (evaluationCriteria?.dimensions && evaluationCriteria.dimensions.length > 0)
-    ? evaluationCriteria.dimensions
-    : fallbackDimensions;
   if (evaluationCriteria?.dimensions && evaluationCriteria.dimensions.length > 0) {
     console.log(`📊 [점수매핑] 시나리오 평가기준 적용: ${evaluationCriteria.name} (${evaluationCriteria.dimensions.length}개 차원: ${evaluationCriteria.dimensions.map((d: any) => d.key).join(', ')})`);
   } else {
@@ -653,7 +668,7 @@ export async function generateAndSaveFeedback(
   }
 
   // Generate per-persona segment feedbacks for multi-persona scenarios
-  if (!isInsufficientByConfidence && segmentFeedbackEnabled) {
+  if (!protectedRoleplay() && !isInsufficientByConfidence && segmentFeedbackEnabled) {
     try {
       const personaRunForSegments = await storage.getPersonaRun(conversationId);
       const personaSwitchLog: Array<{ turn: number; fromPersonaIndex: number; toPersonaIndex: number }> =
@@ -772,7 +787,6 @@ export async function generateAndSaveFeedback(
   try {
     const analyticsSpec = (scenarioDbRow as any)?.analyticsSpec as { trackedMetrics?: string[]; reportSections?: string[]; benchmarkGroup?: string } | null;
     if (analyticsSpec?.trackedMetrics && analyticsSpec.trackedMetrics.length > 0) {
-      const snapshot: Record<string, number | null> = {};
       // Gather emotion timeline from simulation events stateAfter
       const emotionTimeline: Array<{ anger?: number; trust?: number }> = [];
       for (const ev of (await storage.getSimulationEventsByPersonaRun(conversationId).catch(() => []))) {
@@ -788,69 +802,14 @@ export async function generateAndSaveFeedback(
         emotionTimeline.push({ anger: finalSimState.npcAffectiveState?.affective?.intensity, trust: finalSimState.npcAffectiveState?.relational?.trust });
       }
 
-      for (const metric of analyticsSpec.trackedMetrics) {
-        switch (metric) {
-          case 'angerMax': {
-            const vals = emotionTimeline.map(s => s.anger).filter((v): v is number => typeof v === 'number');
-            snapshot.angerMax = vals.length > 0 ? Math.max(...vals) : null;
-            break;
-          }
-          case 'trustMin': {
-            const vals = emotionTimeline.map(s => s.trust).filter((v): v is number => typeof v === 'number');
-            snapshot.trustMin = vals.length > 0 ? Math.min(...vals) : null;
-            break;
-          }
-          case 'trustMax': {
-            const vals = emotionTimeline.map(s => s.trust).filter((v): v is number => typeof v === 'number');
-            snapshot.trustMax = vals.length > 0 ? Math.max(...vals) : null;
-            break;
-          }
-          case 'trustAverage': {
-            const vals = emotionTimeline.map(s => s.trust).filter((v): v is number => typeof v === 'number');
-            snapshot.trustAverage = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-            break;
-          }
-          case 'angerAverage': {
-            const vals = emotionTimeline.map(s => s.anger).filter((v): v is number => typeof v === 'number');
-            snapshot.angerAverage = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-            break;
-          }
-          case 'empathyAverage': {
-            const vals = simTurnScores.map(t => (t.turnScore as Record<string, number>)['empathy']).filter((v): v is number => typeof v === 'number');
-            snapshot.empathyAverage = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-            break;
-          }
-          case 'escalationCount': {
-            snapshot.escalationCount = simIncidents.filter(i =>
-              ['customer_escalation', 'manager_interrupt', 'executive_join'].includes(i.type)
-            ).length;
-            break;
-          }
-          case 'interruptionCount': {
-            snapshot.interruptionCount = simIncidents.length;
-            break;
-          }
-          case 'timeToResolution': {
-            snapshot.timeToResolution = Math.round(conversationDurationSeconds);
-            break;
-          }
-          case 'totalTurns': {
-            snapshot.totalTurns = userMessages.length;
-            break;
-          }
-          case 'turnsToFirstActionPlan': {
-            const actionPlanKeywords = ['계획', '방안', '해결책', '조치', 'action plan', 'plan of action'];
-            let firstTurn: number | null = null;
-            userMessages.forEach((m: any, idx: number) => {
-              if (firstTurn !== null) return;
-              const msg = (m.message || '').toLowerCase();
-              if (actionPlanKeywords.some(k => msg.includes(k))) firstTurn = idx + 1;
-            });
-            snapshot.turnsToFirstActionPlan = firstTurn;
-            break;
-          }
-        }
-      }
+      const snapshot = computeMetricSnapshot({
+        trackedMetrics: analyticsSpec.trackedMetrics,
+        emotionTimeline,
+        simTurnScores,
+        simIncidents,
+        conversationDurationSeconds,
+        userMessages,
+      });
       if (Object.keys(snapshot).length > 0) {
         metricSnapshot = snapshot;
         console.log(`📊 [metricSnapshot] ${Object.keys(snapshot).length} metrics captured:`, snapshot);
@@ -890,6 +849,7 @@ export async function performStrategicAnalysis(
   userLanguage: 'ko' | 'en' | 'ja' | 'zh' = 'ko',
   persistAnalysis?: (analysis: any) => Promise<any>,
 ) {
+  if (protectedRoleplay()) return;
   try {
     const strategyChoices = await storage.getStrategyChoices(conversationId);
     if (!strategyChoices || strategyChoices.length === 0) {

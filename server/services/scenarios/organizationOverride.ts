@@ -7,6 +7,24 @@ import { assertImportedSnapshotComplete, EVALUATION_CRITERIA_SNAPSHOT_KEY, RUNTI
 import { createHttpError, loadEvaluationCriteria } from "../../routes/routerHelpers";
 import { DEFAULT_DIMENSIONS } from "../evaluationEngine";
 
+async function assertActiveOrganization(id: string) {
+  const org = await storage.getOrganization(id);
+  if (!org) {
+    throw createHttpError(409, "연결된 조직을 찾을 수 없어 새 실행을 시작할 수 없습니다. 시나리오 또는 카테고리의 조직 설정을 확인해 주세요.");
+  }
+  const company = await storage.getCompany(org.companyId);
+  if (!company) {
+    throw createHttpError(409, `조직(${org.name})에 연결된 회사를 찾을 수 없어 새 실행을 시작할 수 없습니다.`);
+  }
+  if (!org.isActive) {
+    throw createHttpError(409, `비활성화된 조직(${org.name})에는 새 실행을 적용할 수 없습니다. 관리자 메뉴에서 해당 조직을 활성화하거나 시나리오·카테고리의 소속 조직을 변경해 주세요.`);
+  }
+  if (!company.isActive) {
+    throw createHttpError(409, `비활성화된 회사(${company.name}) 소속 조직(${org.name})에는 새 실행을 적용할 수 없습니다. 관리자 메뉴에서 회사 상태를 확인해 주세요.`);
+  }
+  return { org, company };
+}
+
 /** Management delegation is deliberately not considered learner membership. */
 export async function resolveExecutionOrganization(user: any): Promise<string | null> {
   if (!user) throw createHttpError(401, "사용자를 확인할 수 없습니다");
@@ -15,9 +33,7 @@ export async function resolveExecutionOrganization(user: any): Promise<string | 
   if (ids.length > 1) throw createHttpError(409, "조직 소속과 배정 조직이 다릅니다. 관리자가 소속을 확인해야 합니다");
   const id = ids[0] ?? null;
   if (!id) return null;
-  const org = await storage.getOrganization(id);
-  const company = org && await storage.getCompany(org.companyId);
-  if (!org || !company || !org.isActive || !company.isActive) throw createHttpError(409, "비활성 또는 유효하지 않은 조직에는 새 실행을 적용할 수 없습니다");
+  const { org } = await assertActiveOrganization(id);
   for (const companyId of [user.companyId, user.assignedCompanyId].filter(Boolean)) {
     if (companyId !== org.companyId) throw createHttpError(409, "회사와 조직 소속이 일치하지 않습니다");
   }
@@ -31,10 +47,13 @@ export async function resolveExecutionOrganization(user: any): Promise<string | 
 }
 
 export async function assertOrganizationContentAccess(organizationId: string | null, scenario: any) {
+  if (scenario.isDeleted) throw createHttpError(410, "삭제된 시나리오입니다");
+  // External-public scenarios without explicit scenario.organizationId are shared external content,
+  // consistent with agentApi.ts (never locked to a category's organization).
+  if (scenario.isExternalPublic === true && !scenario.organizationId) return;
   const category = scenario.categoryId ? await storage.getCategory(String(scenario.categoryId)) : null;
   const ownerIds = [scenario.organizationId, category?.organizationId].filter(Boolean);
   if (ownerIds.some(id => id !== organizationId)) throw createHttpError(403, "해당 조직에 사용 권한이 없는 조직 전용 콘텐츠입니다");
-  if (scenario.isDeleted) throw createHttpError(410, "삭제된 시나리오입니다");
 }
 
 /** Staff tests use the content's organization, never turn delegation into learner membership. */
@@ -44,15 +63,18 @@ export async function resolveConversationOrganization(user: any, scenarioId: str
   const source = await storage.getScenario(scenarioId);
   if (!source) throw createHttpError(404, "시나리오를 찾을 수 없습니다");
   const category = source.categoryId ? await storage.getCategory(String(source.categoryId)) : null;
-  const owner = source.organizationId ?? category?.organizationId ?? null;
+  const categoryOrScenarioOwner = source.organizationId ?? category?.organizationId ?? null;
   if (user.role === "operator") {
-    const allowed = owner
-      ? await storage.canOperatorManageOrganization(user.id, owner)
+    const allowed = categoryOrScenarioOwner
+      ? await storage.canOperatorManageOrganization(user.id, categoryOrScenarioOwner)
       : source.categoryId && await storage.canOperatorManageCategory(user.id, String(source.categoryId));
     if (!allowed) throw createHttpError(403, "위임받은 조직 또는 카테고리의 시나리오만 테스트할 수 있습니다");
   }
+  // External-public scenarios without explicit scenario.organizationId run without an org override,
+  // matching Agent API behavior even if their category's organization is inactive.
+  if (source.isExternalPublic === true && !source.organizationId) return null;
   // Staff do not inherit their unrelated learner assignment when testing shared content.
-  return resolveExecutionOrganization({ id: user.id, role: user.role, organizationId: owner });
+  return resolveExecutionOrganization({ id: user.id, role: user.role, organizationId: categoryOrScenarioOwner });
 }
 
 /** Returns a copy. Published/ContentX source objects are never modified. */
@@ -103,9 +125,7 @@ export async function captureOrganizationRunSnapshot(
   const { base, source, version } = await loadOverrideBase(scenarioId, language);
   await assertOrganizationContentAccess(organizationId, source);
   if (organizationId) {
-    const org = await storage.getOrganization(organizationId);
-    const company = org && await storage.getCompany(org.companyId);
-    if (!org?.isActive || !company?.isActive) throw createHttpError(409, "비활성 조직에는 새 실행을 적용할 수 없습니다");
+    await assertActiveOrganization(organizationId);
   }
   // Failure is never reinterpreted as an absent override; no provider has been called.
   let record;

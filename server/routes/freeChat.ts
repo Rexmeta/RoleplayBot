@@ -1,3 +1,5 @@
+import { gatewayReply } from "../services/enterprise/roleplayGateway";
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
 import { Router } from "express";
 import { storage } from "../storage";
 import { resolveConversationLanguage } from "../../shared/conversationLanguage";
@@ -23,6 +25,7 @@ export default function createFreeChatRouter(isAuthenticated: any) {
     const userId = req.user?.id;
     const { personaId, mode = "text", difficulty = 2, gender } = req.body;
 
+    if (protectedRoleplay() && mode !== "text") throw createHttpError(403, "Protected roleplay supports text only");
     if (!personaId) throw createHttpError(400, "personaId is required");
 
     const mbtiPersona = await storage.getMbtiPersona(personaId);
@@ -95,7 +98,9 @@ export default function createFreeChatRouter(isAuthenticated: any) {
     const userLanguage = resolveConversationLanguage(undefined, personaRun.language, user?.preferredLanguage);
     const userName = normalizeProfileName(user?.name);
 
-    const aiResult = await Promise.race([
+    const aiResult = protectedRoleplay()
+      ? await gatewayReply(personaRun.id, userId, freeChatScenario, persona, [], userLanguage)
+      : await Promise.race([
       generateAIResponse(freeChatScenario as any, [], persona, undefined, userLanguage, userName),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('AI 응답 시간 초과 (25초). 다시 시도해 주세요.')), 25000)

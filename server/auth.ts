@@ -1,3 +1,5 @@
+import { sessionUser, sessionName, identityConfig, localAllowed, digest } from "./services/enterprise/identity";
+import { pool } from "./storage/db";
 import { isPlayRequestAllowed } from "./services/agentPlayScope";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -5,7 +7,7 @@ import type { Express, RequestHandler } from "express";
 import { storage } from "./storage";
 import { z } from "zod";
 import { redis, redisAvailable } from "./redisClient";
-import { integrationApplicationSchema, createIntegrationApplication } from "./routes/integrationDevelopers";
+import { integrationApplicationSchema, createIntegrationApplication } from "./services/integrationApplication";
 
 /**
  * Detect whether an error originates from the database layer (pg / network).
@@ -201,8 +203,21 @@ export async function verifyPassword(password: string, hashedPassword: string): 
 // 인증 미들웨어
 // Populates req.user if a valid token is present, but always calls next().
 // Use for endpoints that are public but benefit from user context when available.
+async function enterpriseUser(req: any) {
+  const config = identityConfig();
+  if (!config || !["GET","HEAD","OPTIONS"].includes(req.method) && req.get("origin") !== config.origin) return null;
+  const id = await sessionUser(config, req.cookies[sessionName]);
+  const user = id && await storage.getUser(id);
+  return user && user.isActive && !user.isAnonymized && user.role === "user" && user.organizationId === config.org ? user : null;
+}
+
 export const optionalAuth: RequestHandler = async (req: any, res, next) => {
   try {
+    if (req.cookies?.[sessionName] && !req.headers.authorization) {
+      const current = await enterpriseUser(req);
+      if (current) req.user = current;
+      return next();
+    }
     const authHeader = req.headers.authorization;
     const token = authHeader && authHeader.startsWith('Bearer ')
       ? authHeader.substring(7)
@@ -211,7 +226,7 @@ export const optionalAuth: RequestHandler = async (req: any, res, next) => {
       const decoded = verifyToken(token);
       if (decoded && (!decoded.playRunId || isPlayRequestAllowed(req.originalUrl || req.url, decoded, req.method))) {
         const user = await storage.getUser(decoded.userId);
-        if (user) req.user = user;
+        if (user && await localAllowed(user)) req.user = user;
       }
     }
   } catch {
@@ -222,6 +237,13 @@ export const optionalAuth: RequestHandler = async (req: any, res, next) => {
 
 export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
   try {
+    if (req.cookies?.[sessionName] && (!req.headers.authorization || req.headers.authorization === "Bearer null")) {
+      const current = await enterpriseUser(req);
+      if (!current) return res.status(401).json({ message: "기업 계정으로 다시 로그인하세요." });
+      req.user = current;
+      req.enterpriseSession = true;
+      return next();
+    }
     const authHeader = req.headers.authorization;
     const token = authHeader && authHeader.startsWith('Bearer ') 
       ? authHeader.substring(7) 
@@ -249,7 +271,7 @@ export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
       return res.status(401).json({ message: "익명화된 계정은 접근할 수 없습니다" });
     }
 
-    if (!user.isActive) {
+    if (!(await localAllowed(user))) {
       return res.status(401).json({ message: "비활성화된 계정입니다" });
     }
 
@@ -335,6 +357,7 @@ export function setupAuth(app: Express) {
       const defaults = await getOrCreateDefaultHierarchy();
       const finalCompanyId = companyId || defaults.companyId;
       const finalOrganizationId = organizationId || defaults.organizationId;
+      if (identityConfig()?.org === finalOrganizationId) return res.status(403).json({ message: "기업 계정은 회사에서 배정합니다." });
       const finalCategoryId = categoryId || defaults.categoryId;
 
       // 사용자 생성 (회사/조직/카테고리는 기본값으로 설정)
@@ -415,6 +438,7 @@ export function setupAuth(app: Express) {
         return res.status(400).json({ message: "이메일 또는 비밀번호가 일치하지 않습니다" });
       }
 
+      if (!(await localAllowed(user))) return res.status(401).json({ message: "이 계정은 로그인할 수 없습니다" });
       // 비밀번호 검증
       const isPasswordValid = await verifyPassword(password, user.password);
       if (!isPasswordValid) {
@@ -472,7 +496,16 @@ export function setupAuth(app: Express) {
   });
 
   // 로그아웃
-  app.post("/api/auth/logout", (req, res) => {
+  app.post("/api/auth/logout", async (req, res) => {
+    const session = req.cookies?.[sessionName];
+    if (session) {
+      try {
+        await pool.query("delete from enterprise_sessions where digest=$1", [digest(session)]);
+      } catch {
+        return res.sendStatus(503);
+      }
+      res.clearCookie(sessionName, { secure: true, httpOnly: true, sameSite: "lax", path: "/" });
+    }
     res.clearCookie('token');
     res.json({ message: "로그아웃이 완료되었습니다" });
   });
@@ -567,7 +600,7 @@ export function setupAuth(app: Express) {
   });
 
   // 토큰 검증
-  app.post("/api/auth/verify", (req, res) => {
+  app.post("/api/auth/verify", async (req, res) => {
     try {
       const { token } = req.body;
       if (!token) {
@@ -579,6 +612,8 @@ export function setupAuth(app: Express) {
         return res.status(401).json({ valid: false, message: "유효하지 않은 토큰입니다" });
       }
 
+      const account = await storage.getUser(decoded.userId);
+      if (!account || !(await localAllowed(account))) return res.status(401).json({ valid: false });
       res.json({ valid: true, userId: decoded.userId });
     } catch (error) {
       console.error("Token verification error:", error);
@@ -591,6 +626,7 @@ export function setupAuth(app: Express) {
     try {
       const user = req.user;
       
+      if (req.enterpriseSession) return res.sendStatus(403);
       // 5분 유효 WebSocket 전용 토큰 생성
       const realtimeToken = jwt.sign(
         { userId: user.id, type: 'realtime' },
