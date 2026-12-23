@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import React from "react";
+import { readFileSync } from "fs";
+import { join } from "path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,5 +55,32 @@ describe("personal settings placement", () => {
     close();
     fireEvent.click(screen.getByTestId("sidebar-notifications"));
     expect(screen.getByTestId("sidebar-notifications-empty")).toBeTruthy();
+  });
+
+  it("does not lock body scroll when opening sticky header or sidebar menus", () => {
+    wrap(
+      <>
+        <UserProfileMenu hidePersonalSettings />
+        <PersonalSettingsPanel />
+      </>
+    );
+
+    openMenu();
+    expect(screen.getByTestId("menu-logout")).toBeTruthy();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    fireEvent.keyDown(screen.getByTestId("sidebar-account"), { key: "Enter" });
+    expect(screen.getByTestId("sidebar-profile-edit")).toBeTruthy();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    fireEvent.keyDown(screen.getByTestId("sidebar-settings"), { key: "Enter" });
+    expect(screen.getByTestId("sidebar-language-ko")).toBeTruthy();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+
+    const css = readFileSync(join(process.cwd(), "client/src/index.css"), "utf8");
+    const htmlBlock = css.match(/html\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(htmlBlock).not.toMatch(/overflow-x\s*:\s*hidden/);
   });
 });
