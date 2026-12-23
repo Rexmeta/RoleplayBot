@@ -54,11 +54,12 @@ describe("ledger HTTP ownership and commit ACK boundary", () => {
     expect(service.read).toHaveBeenCalledWith("owned-run", 0);
     expect(service.apply).not.toHaveBeenCalled();
   });
-  it("keeps admin/operator read access from becoming cross-user write access", async () => {
+  it("keeps raw ledger reads and writes owner-only, even for admin/operator", async () => {
     for (const role of ["admin", "operator"]) {
-      await request(application()).get("/api/conversations/owned-run/ledger").set("x-test-user", "other").set("x-test-role", role).expect(200);
+      await request(application()).get("/api/conversations/owned-run/ledger").set("x-test-user", "other").set("x-test-role", role).expect(403);
       await request(application()).post("/api/conversations/owned-run/ledger/commands").set("x-test-user", "other").set("x-test-role", role).send({}).expect(403);
     }
+    expect(service.read).not.toHaveBeenCalled();
     expect(service.apply).not.toHaveBeenCalled();
   });
   it("fixes the caller authority to client regardless of supplied role fields", async () => {

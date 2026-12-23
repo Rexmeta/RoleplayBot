@@ -81,7 +81,7 @@ it("keeps the third card visible even when there is no recommendation", () => {
   client.setQueryData(["/api/dashboard/summary", "learner"], { ...summary, recommendedScenarioId: null });
   render(view());
   expect(screen.getByText("오늘의 추천")).toBeTruthy();
-  expect(screen.getByText("추천할 시나리오가 없습니다")).toBeTruthy();
+  expect(screen.getByText("추천할 시나리오가 없습니다.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "도전하기" })).toBeNull();
 });
 

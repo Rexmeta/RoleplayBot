@@ -79,6 +79,11 @@ const SERVER_FILES_ABSOLUTE: string[] = [
  * /api/subscriptions, becomes the canonical path /api/subscriptions/plans.
  */
 const SERVER_FILES_RELATIVE: Array<{ file: string; prefix: string }> = [
+  { file: "server/routes/calibration.ts",      prefix: "/api/calibration" },
+  { file: "server/routes/competency.ts",       prefix: "/api/competency" },
+  { file: "server/routes/enterpriseIdentity.ts", prefix: "/api/enterprise" },
+  { file: "server/routes/privacy.ts",          prefix: "/api/privacy" },
+  { file: "server/routes/skillsCoach.ts",      prefix: "/api/coach" },
   { file: "server/routes/tavus.ts",           prefix: "/api/tavus" },
   { file: "server/routes/bookmarks.ts",       prefix: "/api/bookmarks" },
   { file: "server/routes/announcements.ts",   prefix: "/api/announcements" },
@@ -116,6 +121,7 @@ const SERVER_FILES_RELATIVE: Array<{ file: string; prefix: string }> = [
  */
 const ROUTE_DIR_NON_ROUTE_FILES = new Set<string>([
   "routerHelpers.ts", // shared middleware helpers, not a router mount
+  "enterpriseDirectory.ts", // single handler mounted in routes.ts
 ]);
 
 // ---------------------------------------------------------------------------

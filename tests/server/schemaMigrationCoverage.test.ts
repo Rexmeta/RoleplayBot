@@ -141,7 +141,7 @@ function extractMigrationCoverage(content: string): Map<string, Set<string>> {
 
   // ── SQL type keyword set used for column detection ──
   const SQL_TYPE =
-    "(?:varchar|text|integer|jsonb|boolean|timestamp|double\\s*precision|bigint|real|smallint|uuid)";
+    "(?:varchar|text|integer|jsonb|boolean|timestamptz|timestamp|double\\s*precision|bigint|real|smallint|numeric|uuid)";
 
   // ── 1. CREATE TABLE (IF NOT EXISTS) ──────────────────────────────────────
   // Handles both quoted ("table_name") and unquoted (table_name) identifiers.
@@ -180,7 +180,7 @@ function extractMigrationCoverage(content: string): Map<string, Set<string>> {
     // constraint names or other identifiers.
     const quotedCol = new RegExp(`"([^"]+)"\\s+${SQL_TYPE}\\b`, "gi");
     const unquotedCol = new RegExp(
-      `(?:^|\\n)\\s+"?([a-z_]+)"?\\s+${SQL_TYPE}\\b`,
+      `(?:^|\\n|,)\\s*"?([a-z_]+)"?\\s+${SQL_TYPE}\\b`,
       "gi"
     );
 

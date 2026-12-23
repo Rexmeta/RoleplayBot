@@ -56,6 +56,10 @@ Preferred communication style: Simple, everyday language.
   - `billing.ts` — `plans`, `subscriptions`
   - `store.ts` — `store_packs`, `store_entitlements`, `store_entitlement_audit_log`
   - `contentx.ts` — versioned ContentX assessment-scenario package validation contract
+  - `coach.ts` — `coach_attempts`, `coach_tasks` (practice attempts and follow-up tasks)
+  - `coachGateway.ts` — `coach_gateway_usage` (organization AI gateway usage records)
+  - `competency.ts` — `competency_versions` (approved organization competency models)
+  - `review.ts` — `assessment_reviewers` (time-limited reviewer assignments). Calibration, privacy, enterprise-identity and HRD-impact tables are defined only in the dated `migrations/2026*.sql` files, which must be applied to each database; see `docs/enterprise/`.
   - `agentApi.ts` — `agent_api_keys`, `agent_key_scenarios`, `agent_sessions`, `agent_play_links`, `agent_idempotency_keys`, `agent_usage_daily`, `agent_key_alerts`, `audit_logs`, `agent_webhooks`, `agent_webhook_deliveries`
   - `integrationDevelopers.ts` — `integration_developers` (self-service external-service developer accounts; admin approval and scenario allowlist before key issuance)
   - `lms.ts` — `lms_lti_platforms`, `lms_lti_keys`, `lms_lti_nonces`, `lms_scorm_packages`, `lms_launches` (LTI 1.3 OIDC/JWKS/AGS grade passback & SCORM 1.2/2004 package export and real-time completion/score tracking)

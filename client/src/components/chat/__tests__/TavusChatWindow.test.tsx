@@ -264,7 +264,7 @@ describe("TavusChatWindow Daily pipeline", () => {
     expect(screen.getByTestId("avatar-session-timing").textContent).toContain("0:09");
     expect(screen.getByTestId("avatar-session-timing").textContent).toContain("0:17");
     fireEvent.click(screen.getByTestId("fail-timing-report"));
-    expect(screen.getByText(/Video timing report failed/)).toBeTruthy();
+    expect(screen.getByText("avatar.sessionTiming.reportFailed")).toBeTruthy();
     expect(screen.getByTestId("mock-managed-room")).toBeTruthy();
     expect(apiRequestMock.mock.calls.some(([method]) => method === "POST")).toBe(false);
   });
