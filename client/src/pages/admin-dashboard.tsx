@@ -1,3 +1,8 @@
+import { ImpactPanel } from "@/components/admin/ImpactPanel";
+import { Calibration } from "@/components/admin/Calibration";
+import { PrivacyPanel } from "@/components/PrivacyPanel";
+import { EnterpriseDirectory } from "@/components/admin/EnterpriseDirectory";
+import { CoachGatewayUsage } from "@/components/admin/CoachGatewayUsage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminWorkspace, WorkspacePanel, type WorkspaceSectionDef } from "@/components/admin/contentEditor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -6,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { AppHeader } from "@/components/AppHeader";
 import { useState, useEffect } from "react";
 import { Activity, BarChart3, Brain, Filter, Heart, Languages, Library, LineChart, ListChecks, RefreshCw, ShoppingBag, Users } from "lucide-react";
-import { authFetch } from "@/lib/authFetch";
+import { authFetch, authFetchRaw } from "@/lib/authFetch";
 import { TranslationDashboard } from "@/components/admin/TranslationDashboard";
 import { StoreRevenueTab } from "@/components/admin/StoreRevenueTab";
 import { OverviewTab } from "@/components/admin/OverviewTab";
@@ -61,6 +66,13 @@ function getRelativeTime(timestamp: number): string {
 export default function AdminDashboard() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { data: studioAvailable } = useQuery({
+    queryKey: ["/api/competency/status", user?.id],
+    enabled: (user?.role === "admin" || user?.role === "operator") && !user.assignedCategoryId,
+    queryFn: async () => (await authFetchRaw("/api/competency/status")).ok,
+    retry: false,
+    staleTime: 60000,
+  });
   const [activeTab, setActiveTab] = useState('participants');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -217,6 +229,7 @@ export default function AdminDashboard() {
         onActiveChange={setActiveTab}
         footerNote="조회 전용 화면입니다. 데이터는 2분마다 자동으로 갱신됩니다."
         headerActions={<>
+          {studioAvailable && <Button asChild variant="outline" size="sm"><a href="/admin/competency">역량모델 관리</a></Button>}
           {oldestUpdatedAt > 0 && (
             <span
               className="hidden text-xs text-slate-500 tabular-nums md:inline"
@@ -273,6 +286,8 @@ export default function AdminDashboard() {
         </> : undefined}
       >
           <WorkspacePanel id="participants">
+            {activeTab === "participants" && user?.role === "admin" && !user.assignedCategoryId && <PrivacyPanel userId={user.id} admin />}
+            {activeTab === "participants" && user?.id && !user.assignedCategoryId && (user.role === "operator" || user.role === "admin") && <EnterpriseDirectory userId={user.id} />}
             <ParticipantsTab
               participantsData={participantsData}
               participantsLoading={participantsLoading}
@@ -288,6 +303,8 @@ export default function AdminDashboard() {
           </WorkspacePanel>
 
           <WorkspacePanel id="performance">
+            {activeTab === "performance" && user?.id && !user.assignedCategoryId && (user.role === "admin" || user.role === "operator") && <ImpactPanel key={user.id} reviewer={user.id} />}
+            {activeTab === "performance" && user?.id && (user.role === "admin" || user.role === "operator") && <Calibration key={user.id} reviewer={user.id} />}
             <PerformanceTab
               performance={performance}
               trends={trends}
@@ -330,6 +347,7 @@ export default function AdminDashboard() {
           </WorkspacePanel>
 
           <WorkspacePanel id="api-usage">
+            {activeTab === "api-usage" && user?.id && !user.assignedCategoryId && (user.role === "admin" || user.role === "operator") && <CoachGatewayUsage userId={user.id} />}
             <ApiUsageTab userRole={user?.role} />
           </WorkspacePanel>
 

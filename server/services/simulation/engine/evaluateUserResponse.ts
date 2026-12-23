@@ -1,3 +1,4 @@
+import { protectedRoleplay } from "../../enterprise/roleplayMode";
 import { GoogleGenAI } from '@google/genai';
 import {
   TurnScore,
@@ -59,7 +60,7 @@ export async function evaluateUserResponse(input: EvaluationInput): Promise<Eval
   }
 
   try {
-    const llmScore = await runLLMEvaluation(input);
+    const llmScore = protectedRoleplay() ? null : await runLLMEvaluation(input);
     if (llmScore) {
       const baseDelta = inferEmotionPatchFromEvaluation(llmScore, simulationState);
       const withHarness = applyNpcBehaviorHarnessModifiers(baseDelta, input.npcBehaviorHarness, simulationState);

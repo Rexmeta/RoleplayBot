@@ -1,3 +1,6 @@
+import { accessAudit } from "../middleware/accessAudit";
+import { reviewerRows } from "../services/enterprise/review";
+import { verifyPersonaRunOwnership } from "./routerHelpers";
 import { Router } from "express";
 import { storage, db } from "../storage";
 import { fileManager } from "../services/fileManager";
@@ -8,6 +11,7 @@ import { gte, lte, and, sql, inArray, asc, desc, eq } from "drizzle-orm";
 
 export default function createAnalyticsRouter(isAuthenticated: any) {
   const router = Router();
+  router.use(["/api/admin/analytics", "/api/admin/users/:userId/scenario-runs", "/api/admin/users/:userId/feedbacks", "/api/admin/bulk-feedback-export"], accessAudit("analytics"));
 
   router.get("/api/users/me/feedback-history", isAuthenticated, asyncHandler(async (req, res) => {
     // @ts-ignore
@@ -1055,6 +1059,7 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
       throw createHttpError(400, "personaRunId is required");
     }
 
+    await verifyPersonaRunOwnership(personaRunId, req.user.id, req.user.role);
     const timeline = await storage.getEmotionTimelineByPersonaRun(personaRunId);
 
     const emotionEmojis: Record<string, string> = {
@@ -1072,14 +1077,11 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
 
   router.get("/api/admin/analytics/participants", isAuthenticated, asyncHandler(async (req: any, res) => {
     const user = req.user;
+    const { allUsers, allScenarioRuns, allPersonaRuns, allFeedbacks } = await reviewerRows(user.id);
     const categoryIdParam = req.query.categoryId as string | undefined;
     const search = (req.query.search as string || '').toLowerCase().trim();
 
-    const allScenarioRuns = await storage.getAllScenarioRuns();
-    const allPersonaRuns = await storage.getAllPersonaRuns();
-    const allFeedbacks = await storage.getAllFeedbacks();
     const allScenarios = await fileManager.getAllScenarios();
-    const allUsers = await storage.getAllUsers();
     const allCategories = await storage.getAllCategories();
 
     let accessibleCategoryIds: string[] = [];
@@ -1228,36 +1230,15 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
       throw createHttpError(403, "Access denied");
     }
 
-    const userScenarioRuns = await storage.getUserScenarioRuns(userId);
+    const { allScenarioRuns, allPersonaRuns, allFeedbacks } = await reviewerRows(requestUser.id, userId);
     const allScenarios = await fileManager.getAllScenarios();
     const allCategories = await storage.getAllCategories();
-
-    let filteredRuns = userScenarioRuns;
-    if (requestUser.role === 'operator') {
-      const accessibleCategoryIds = await getOperatorAccessibleCategoryIds(requestUser);
-      filteredRuns = userScenarioRuns.filter(sr => {
-        const scenario = allScenarios.find(s => s.id === sr.scenarioId);
-        return scenario && accessibleCategoryIds.includes(String(scenario.categoryId));
-      });
-    }
-
-    const runsWithDetails = await Promise.all(filteredRuns.map(async (run: any) => {
-      const scenario = allScenarios.find(s => s.id === run.scenarioId);
+    const runsWithDetails = await Promise.all(allScenarioRuns.map(async (run) => {
+      const scenario = allScenarios.find((s: { id: string }) => s.id === run.scenarioId);
       const category = scenario ? allCategories.find(c => c.id === String(scenario.categoryId)) : null;
-
-      const personaRuns = await storage.getPersonaRunsByScenarioRun(run.id);
-      const personaRunsWithFeedback = await Promise.all(personaRuns.map(async (pr) => {
-        const feedback = await storage.getFeedbackByConversationId(pr.id);
-        return {
-          ...pr,
-          feedback: feedback ? {
-            overallScore: feedback.overallScore,
-            scores: feedback.scores,
-            criteriaSetVersion: feedback.criteriaSetVersion ?? null,
-          } : null
-        };
+      const personaRunsWithFeedback = allPersonaRuns.filter(p => p.scenarioRunId === run.id).map(pr => ({
+        ...pr, feedback: allFeedbacks.find(f => f.personaRunId === pr.id) ?? null,
       }));
-
       let scenarioVersionNumber: number | null = null;
       if ((run as any).scenarioVersionId) {
         try {
@@ -1282,14 +1263,11 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
 
   router.get("/api/admin/analytics/performance", isAuthenticated, asyncHandler(async (req: any, res) => {
     const user = req.user;
+    const { allUsers, allScenarioRuns, allPersonaRuns, allFeedbacks } = await reviewerRows(user.id);
     const categoryIdParam = req.query.categoryId as string | undefined;
 
-    const allFeedbacks = await storage.getAllFeedbacks();
-    const allPersonaRuns = await storage.getAllPersonaRuns();
-    const allScenarioRuns = await storage.getAllScenarioRuns();
     const allScenarios = await fileManager.getAllScenarios();
     const allCategories = await storage.getAllCategories();
-    const allUsers = await storage.getAllUsers();
     const userMap = new Map(allUsers.map(u => [u.id, u.name || u.email || u.id]));
 
     let accessibleCategoryIds: string[] = [];
@@ -1582,34 +1560,12 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
       throw createHttpError(403, "Access denied");
     }
 
-    const userScenarioRuns = await storage.getUserScenarioRuns(userId);
-
-    let filteredRuns = userScenarioRuns;
-    if (requestUser.role === 'operator') {
-      const allScenarios = await fileManager.getAllScenarios();
-      const accessibleCategoryIds = await getOperatorAccessibleCategoryIds(requestUser);
-      filteredRuns = userScenarioRuns.filter(sr => {
-        const scenario = allScenarios.find((s: any) => s.id === sr.scenarioId);
-        return scenario && accessibleCategoryIds.includes(String(scenario.categoryId));
-      });
-    }
-
-    const results: any[] = [];
-    for (const run of filteredRuns) {
-      const personaRuns = await storage.getPersonaRunsByScenarioRun(run.id);
-      for (const pr of personaRuns) {
-        const feedback = await storage.getFeedbackByConversationId(pr.id);
-        if (feedback) {
-          results.push({
-            personaRunId: pr.id,
-            scenarioRunId: run.id,
-            overallScore: feedback.overallScore,
-            scores: feedback.scores,
-          });
-        }
-      }
-    }
-
+    const { allFeedbacks, allPersonaRuns } = await reviewerRows(requestUser.id, userId);
+    const results = allFeedbacks.map(f => ({
+      personaRunId: f.personaRunId,
+      scenarioRunId: allPersonaRuns.find(p => p.id === f.personaRunId)?.scenarioRunId,
+      overallScore: f.overallScore, scores: f.scores,
+    }));
     res.json(results);
   }));
 
@@ -1625,47 +1581,21 @@ export default function createAnalyticsRouter(isAuthenticated: any) {
       throw createHttpError(400, "userIds array is required");
     }
 
-    const allScenarios = await fileManager.getAllScenarios();
-    let accessibleCategoryIds: string[] = [];
-    if (requestUser.role === 'operator') {
-      accessibleCategoryIds = await getOperatorAccessibleCategoryIds(requestUser);
-    }
-
-    const results: any[] = [];
-
-    for (const userId of userIds) {
-      const user = await storage.getUser(userId);
-      if (!user) continue;
-
-      const userScenarioRuns = await storage.getUserScenarioRuns(userId);
-      let filteredRuns = userScenarioRuns;
-      if (requestUser.role === 'operator') {
-        filteredRuns = userScenarioRuns.filter(sr => {
-          const scenario = allScenarios.find((s: any) => s.id === sr.scenarioId);
-          return scenario && accessibleCategoryIds.includes(String(scenario.categoryId));
-        });
-      }
-
-      for (const run of filteredRuns) {
-        const personaRuns = await storage.getPersonaRunsByScenarioRun(run.id);
-        for (const pr of personaRuns) {
-          if (pr.status !== 'completed') continue;
-          const feedback = await storage.getFeedbackByConversationId(pr.id);
-          if (!feedback) continue;
-
-          const scenario = allScenarios.find((s: any) => s.id === run.scenarioId);
-          results.push({
-            user: { id: user.id, name: user.name, email: user.email },
-            scenarioTitle: scenario?.title || run.scenarioId,
-            personaRunId: pr.id,
-            overallScore: feedback.overallScore,
-            scores: feedback.scores,
-            detailedFeedback: feedback.detailedFeedback,
-          });
-        }
-      }
-    }
-
+    if (userIds.some((id: unknown) => typeof id !== "string" || !id)) throw createHttpError(400, "Invalid userIds");
+    const requested = new Set<string>(userIds);
+    const { allFeedbacks, allScenarioRuns, allPersonaRuns, allUsers } = await reviewerRows(requestUser.id);
+    const people = new Map(allUsers.map(u => [u.id, u]));
+    const runs = new Map(allScenarioRuns.map(r => [r.id, r]));
+    const personas = new Map(allPersonaRuns.map(p => [p.id, p]));
+    const results = allFeedbacks.flatMap(f => {
+      const persona = f.personaRunId && personas.get(f.personaRunId);
+      const run = persona && runs.get(persona.scenarioRunId);
+      if (!run || !run.userId || !requested.has(run.userId)) return [];
+      const user = people.get(run.userId);
+      if (!user) return [];
+      return [{ user: { id:user.id, name:user.name, email:user.email }, scenarioTitle:run.scenarioName,
+        personaRunId:f.personaRunId, overallScore:f.overallScore, scores:f.scores, detailedFeedback:null }];
+    });
     res.json({ results });
   }));
 

@@ -1,3 +1,9 @@
+import { managed } from "../services/enterprise/retention";
+import { gatewayReply, runOrg } from "../services/enterprise/roleplayGateway";
+import { protectedRoleplay } from "../services/enterprise/roleplayMode";
+import { bindingFor } from "../services/enterprise/competency";
+import { assessmentOrg } from "../services/enterprise/policy";
+import { accessAudit } from "../middleware/accessAudit";
 import { Router } from "express";
 import { createConversationLedgerRouter } from "./conversationLedger";
 import { ledgerRolloutEnabled, enrollNewWebRun } from "../services/conversationLedger/enrollment";
@@ -122,6 +128,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
   const router = Router();
   router.use("/:id/ledger", createConversationLedgerRouter(isAuthenticated));
 
+  router.use(accessAudit("conversation"));
   router.get("/:id/organization-override", isAuthenticated, asyncHandler(async (req: any, res) => {
     const personaRun = await storage.getPersonaRun(req.params.id);
     const scenarioRun = personaRun && await storage.getScenarioRun(personaRun.scenarioRunId);
@@ -163,6 +170,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
     if (req.body.language != null && !isConversationLanguage(req.body.language)) {
       throw createHttpError(400, 'invalid_conversation_language');
     }
+    if (protectedRoleplay() && validatedData.mode && validatedData.mode !== "text")
+      throw createHttpError(403, "Protected roleplay supports text only");
     const startLanguage = resolveConversationLanguage(undefined, req.body.language, user?.preferredLanguage);
 
     const forceNewRun = req.body.forceNewRun === true;
@@ -187,6 +196,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
       scenarioRun = await storage.findActiveScenarioRun(userId, validatedData.scenarioId);
     }
 
+    if (protectedRoleplay() && scenarioRun && (!user?.organizationId || scenarioRun.gatewayOrgId !== user.organizationId))
+      throw createHttpError(409, "Start a new protected run");
     if (scenarioRun) {
       console.log(`♻️ 기존 Scenario Run 재사용: ${scenarioRun.id} (attempt #${scenarioRun.attemptNumber})`);
     } else {
@@ -195,6 +206,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
       const attemptNumber = sameScenarioRuns.length + 1;
 
       const organizationId = await resolveConversationOrganization(user, validatedData.scenarioId);
+      if (protectedRoleplay() && (!user?.organizationId || organizationId !== user.organizationId))
+        throw createHttpError(403, "Organization mismatch");
       // Check learner content rights before storing any snapshot of private/paid content.
       if (user?.role !== "admin" && user?.role !== "operator") {
         const source = await storage.getScenario(validatedData.scenarioId);
@@ -215,6 +228,8 @@ export default function createConversationsRouter(isAuthenticated: any) {
         difficulty: validatedData.difficulty,
         status: 'active',
         ...binding,
+        competencyBinding: await bindingFor(organizationId, user?.organizationId, validatedData.scenarioId),
+        reviewOrgId: assessmentOrg(organizationId, user?.organizationId, validatedData.scenarioId),
       } as any);
 
       console.log(`📋 새로운 Scenario Run 생성: ${scenarioRun.id} (attempt #${attemptNumber})`);
@@ -461,17 +476,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
     const userId = req.user?.id;
     const personaRunId = req.params.id;
 
-    const personaRun = await storage.getPersonaRun(personaRunId);
-    if (!personaRun) {
-      throw createHttpError(404, "Conversation not found");
-    }
-
-    const scenarioRun = await storage.getScenarioRun(personaRun.scenarioRunId);
-    const requestUser = req.user as any;
-    const isAdminOrOperator = requestUser?.role === 'admin' || requestUser?.role === 'operator';
-    if (!scenarioRun || (!isAdminOrOperator && scenarioRun.userId !== userId)) {
-      throw createHttpError(403, "Unauthorized access");
-    }
+    const { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId, req.user?.role);
 
     const ledgerBinding = await ledgerRuntimeBinding(personaRunId);
     const runtimeLanguage = resolveConversationLanguage(ledgerBinding?.language, personaRun.language);
@@ -499,7 +504,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       voiceTurnId: msg.voiceTurnId ?? undefined,
       voiceTranscriptFinal: msg.voiceTranscriptFinal,
       utteranceId: usesLedger(personaRun) ? msg.id : undefined,
-      ledger: (msg as any).ledger,
+      ledger: scenarioRun.userId === userId ? (msg as any).ledger : undefined,
     }));
 
     const isPersonaXGet = scenarioRun.scenarioId === '__free_chat__' ||
@@ -507,7 +512,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       scenarioRun.scenarioId?.startsWith('__mbti_persona__:');
 
     let simState: import('../services/simulation/simulationTypes').SimulationState | null = getSessionState(personaRun.id);
-    if (!simState && !isPersonaXGet) {
+    if (scenarioRun.userId === userId && !simState && !isPersonaXGet) {
       try {
         const stored = await storage.getSimulationState(personaRun.id);
         if (stored) {
@@ -582,7 +587,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       userId: scenarioRun.userId,
       createdAt: personaRun.startedAt,
       updatedAt: personaRun.completedAt || personaRun.startedAt,
-      simulationState: simState,
+      simulationState: scenarioRun.userId === userId ? simState : undefined,
       terminationReason: personaRun.terminationReason ?? null,
       personaSwitchLog: personaRun.personaSwitchLog ?? [],
       activePersonaIndex: (personaRun.activePersonaIndex as number | null) ?? 0,
@@ -652,6 +657,11 @@ export default function createConversationsRouter(isAuthenticated: any) {
 
     let { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId);
     if (personaRun.mode === "tavus_full") throw createHttpError(409, "tavus_full_pipeline_active");
+    const guarded = protectedRoleplay();
+    if (guarded) {
+      if ((personaRun.mode || scenarioRun.mode) !== "text") throw createHttpError(403, "Protected roleplay supports text only");
+      await runOrg(personaRunId, userId);
+    }
     const ledgerEnabled = usesLedger(personaRun);
     let boundLanguage: unknown;
     if (ledgerEnabled) {
@@ -737,7 +747,7 @@ export default function createConversationsRouter(isAuthenticated: any) {
       }
     }
 
-    if (!isSkipTurn) {
+    if (!isSkipTurn && !guarded) {
       await recordMessage({
         personaRunId,
         sender: "user",
@@ -1052,6 +1062,17 @@ ${userNameLine}
     const conversationMode = personaRun!.mode || scenarioRun!.mode;
     const useStreaming = wantsStream && conversationMode === 'text' && !isSkipTurn;
 
+    // Buffer the masked response before accepting a user turn or sending SSE headers.
+    let protectedReply: Awaited<ReturnType<typeof gatewayReply>> | undefined;
+    if (guarded) {
+      try {
+        protectedReply = await gatewayReply(personaRunId, userId, scenarioForAI, persona, messagesForAI, userLanguage);
+        if (!isSkipTurn) await recordMessage({ personaRunId, sender: "user", message, turnIndex: currentTurnIndex });
+      } catch (error) {
+        await ledgerTurn?.fail();
+        throw error;
+      }
+    }
     if (useStreaming) {
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
@@ -1086,7 +1107,7 @@ ${userNameLine}
 
       let fullContent = '';
       try {
-        const stream = await generateStreamingAIResponse(
+        const stream = protectedReply ? [protectedReply.content] : await generateStreamingAIResponse(
           scenarioForAI, messagesForAI, persona, undefined, userLanguage, userName
         );
         for await (const chunk of stream) {
@@ -1357,7 +1378,7 @@ ${userNameLine}
     }
     // ── End of SSE Streaming path ────────────────────────────────────────────────
 
-    const aiResult = await generateAIResponse(
+    const aiResult = protectedReply ?? await generateAIResponse(
       scenarioForAI,
       messagesForAI,
       persona,
@@ -1654,6 +1675,7 @@ ${userNameLine}
   // handled by GET routes that do pass the role.  See the corresponding test in
   // tests/server/realtimeMessageUpsert.test.ts.
   router.post("/:id/realtime-messages", isAuthenticated, checkTokenQuota, asyncHandler(async (req: any, res) => {
+    if (protectedRoleplay()) throw createHttpError(403, "Voice disabled by organization policy");
     const userId = req.user?.id;
     const personaRunId = req.params.id;
 
@@ -1860,6 +1882,8 @@ ${userNameLine}
 
     const { personaRun } = await verifyPersonaRunOwnership(personaRunId, userId);
 
+    const parent = await storage.getScenarioRun(personaRun.scenarioRunId);
+    if (!parent || await managed(parent.id,parent.gatewayOrgId)) throw createHttpError(409, "조직 보존 정책이 적용되는 대화는 초기화할 수 없습니다.");
     const reset = await resetFeedbackJob(personaRunId, {
       status: personaRun!.feedbackStatus,
       token: personaRun!.feedbackJobToken,
@@ -1999,23 +2023,14 @@ ${userNameLine}
     const personaRunId = req.params.id;
     const { force } = req.body;
 
-    const personaRun = await storage.getPersonaRun(personaRunId);
-    if (!personaRun) {
-      throw createHttpError(404, "Conversation not found");
-    }
-
-    const scenarioRun = await storage.getScenarioRun(personaRun.scenarioRunId);
-    const requestUser = req.user as any;
-    const isAdminOrOperator = requestUser?.role === 'admin' || requestUser?.role === 'operator';
-    if (!scenarioRun || (!isAdminOrOperator && scenarioRun.userId !== userId)) {
-      throw createHttpError(403, "Unauthorized access");
-    }
+    const { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId);
 
     if (personaRun.mode === "tavus_full" && personaRun.status !== "completed") {
       throw createHttpError(409, "tavus_transcript_pending");
     }
 
     if (force) {
+      if (await managed(scenarioRun.id,scenarioRun.gatewayOrgId)) throw createHttpError(409, "조직 보존 정책이 적용되는 평가는 덮어쓸 수 없습니다.");
       const existingFeedback = await storage.getFeedbackByConversationId(personaRunId);
       if (existingFeedback) {
         console.log(`피드백 삭제 (재생성): ${personaRunId}`);
@@ -2033,7 +2048,7 @@ ${userNameLine}
     } else {
       const existingFeedback = await storage.getFeedbackByConversationId(personaRunId);
       if (existingFeedback) {
-        return res.json({ ...existingFeedback, status: "completed" });
+        return res.json({ ...learnerRun(existingFeedback), status: "completed" });
       }
     }
 
@@ -2078,18 +2093,7 @@ ${userNameLine}
     const userId = req.user?.id;
     const personaRunId = req.params.id;
 
-    const personaRun = await storage.getPersonaRun(personaRunId);
-    if (!personaRun) {
-      throw createHttpError(404, "Conversation not found");
-    }
-    const scenarioRun = await storage.getScenarioRun(personaRun.scenarioRunId);
-
-    const requestUser = req.user as any;
-    const isAdminOrOperator = requestUser?.role === 'admin' || requestUser?.role === 'operator';
-
-    if (!scenarioRun || (!isAdminOrOperator && scenarioRun.userId !== userId)) {
-      throw createHttpError(403, "Unauthorized access");
-    }
+    const { personaRun, scenarioRun } = await verifyPersonaRunOwnership(personaRunId, userId, req.user?.role);
 
     const feedback = await storage.getFeedbackByConversationId(personaRunId);
     if (!feedback) {
@@ -2098,7 +2102,7 @@ ${userNameLine}
       throw createHttpError(404, "Feedback not found");
     }
 
-    res.json({ ...(isAdminOrOperator ? feedback : learnerRun(feedback)), status: "completed" });
+    res.json({ ...learnerRun(feedback), status: "completed" });
   }));
 
   return router;

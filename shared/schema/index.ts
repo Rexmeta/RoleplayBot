@@ -16,3 +16,7 @@ export * from "./cultureMap";
 export * from "./personaAvatar";
 export * from "./integrationDevelopers";
 export * from "./lms";
+export * from "./coach";
+export * from "./review";
+export * from "./competency";
+export * from "./coachGateway";

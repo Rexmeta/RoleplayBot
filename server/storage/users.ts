@@ -83,9 +83,9 @@ export function UsersMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     async anonymizeUser(userId: string, performedBy: string | null, triggerType: 'manual' | 'scheduled' | 'self_request'): Promise<User> {
-      const suffix = randomBytes(2).toString('hex').toUpperCase();
+      const suffix = randomBytes(16).toString('hex').toUpperCase();
       const anonEmail = `anonymous-${suffix.toLowerCase()}@anonymized.internal`;
-      const anonName = `익명 사용자 #${suffix}`;
+      const anonName = `익명 사용자 #${suffix.slice(0,8)}`;
       const invalidPassword = `$ANONYMIZED$${randomBytes(32).toString('hex')}`;
 
       const [updated] = await db.update(users).set({
@@ -98,9 +98,12 @@ export function UsersMixin<TBase extends Constructor>(Base: TBase) {
         anonymizedAt: new Date(),
         anonymizedBy: performedBy,
         updatedAt: new Date(),
-      }).where(eq(users.id, userId)).returning();
+      }).where(and(
+        eq(users.id, userId), eq(users.role, "user"), eq(users.isAnonymized, false),
+        triggerType === "scheduled" ? eq(users.isActive, false) : undefined,
+      )).returning();
 
-      if (!updated) throw new Error("User not found");
+      if (!updated) throw new Error("User no longer eligible");
 
       try {
         const { sessions } = await import("@shared/schema");
@@ -108,10 +111,10 @@ export function UsersMixin<TBase extends Constructor>(Base: TBase) {
           drizzleSql`${sessions.sess}->>'userId' = ${userId}`
         );
       } catch (err) {
-        console.warn(`[anonymize] Could not delete sessions for user ${userId}:`, err);
+        console.warn("[anonymize] Could not remove legacy sessions");
       }
 
-      console.log(`[anonymize] User ${userId} anonymized. trigger=${triggerType}, performedBy=${performedBy ?? 'system'}`);
+      console.info("[anonymize] Account anonymized", triggerType);
       return updated;
     }
 
@@ -253,11 +256,11 @@ export class MemUsersStorage implements IUsersStorage {
   async anonymizeUser(userId: string, performedBy: string | null, triggerType: 'manual' | 'scheduled' | 'self_request'): Promise<User> {
     const user = this._users.get(userId);
     if (!user) throw new Error("User not found");
-    const suffix = randomBytes(2).toString('hex').toUpperCase();
+    const suffix = randomBytes(16).toString('hex').toUpperCase();
     const updated: User = {
       ...user,
       email: `anonymous-${suffix.toLowerCase()}@anonymized.internal`,
-      name: `익명 사용자 #${suffix}`,
+      name: `익명 사용자 #${suffix.slice(0,8)}`,
       password: `$ANONYMIZED$${randomBytes(32).toString('hex')}`,
       profileImage: null,
       isActive: false,

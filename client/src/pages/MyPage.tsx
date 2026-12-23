@@ -1,3 +1,6 @@
+import { PrivacyPanel } from "@/components/PrivacyPanel";
+import { DevelopmentPlan } from "@/components/coach/DevelopmentPlan";
+import { MySkills } from "@/components/coach/SkillsCoach";
 import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -434,6 +437,9 @@ export default function MyPage() {
       {/* Main Content */}
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
         <FeedbackGeneratingBanner />
+        {user?.role === "user" && <PrivacyPanel userId={user.id} />}
+        {user?.id && <DevelopmentPlan key={user.id} owner={user.id} />}
+        {user?.id && <MySkills owner={user.id} />}
         <MyUsageWidget className="mb-4 sm:mb-6" />
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ActiveTab)} className="space-y-4 sm:space-y-6">
           <TabsList className="grid w-full grid-cols-3 h-auto">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearch } from "wouter";
 import { useTranslation } from "react-i18next";
 import { LoginForm } from "@/components/auth/LoginForm";
@@ -10,6 +10,15 @@ export function AuthPage() {
   const search = useSearch();
   const [isLoginMode, setIsLoginMode] = useState(() => new URLSearchParams(search).get("mode") !== "register");
   const { t } = useTranslation();
+  const [enterprise, setEnterprise] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/enterprise/status", { signal: controller.signal })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => setEnterprise(data?.enabled === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
 
   return (
@@ -28,6 +37,12 @@ export function AuthPage() {
           </p>
         </div>
 
+        {enterprise && isLoginMode && (
+          <a href="/api/enterprise/start" onClick={() => localStorage.removeItem("authToken")}
+             className="mb-4 block rounded-lg border bg-white px-4 py-3 text-center font-medium text-slate-900 hover:bg-slate-50">
+            Microsoft Entra ID · 회사 계정으로 로그인
+          </a>
+        )}
         {isLoginMode ? (
           <LoginForm onSwitchToRegister={() => setIsLoginMode(false)} />
         ) : (

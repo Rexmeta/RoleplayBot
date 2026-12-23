@@ -2,16 +2,31 @@ import type { Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { UNLIMITED_QUOTA } from "@shared/schema";
 
-export async function checkTokenQuota(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function checkTokenQuota(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   try {
     const userId = (req as any).user?.id;
     if (!userId) {
-      next();
+      res.status(401).json({ error: "authentication_required" });
       return;
     }
 
-    const { subscription, plan } = await storage.getOrCreateSubscription(userId);
+    const { subscription, plan } =
+      await storage.getOrCreateSubscription(userId);
 
+    if (
+      !Number.isFinite(plan.tokenQuotaMonthly) ||
+      (plan.tokenQuotaMonthly !== UNLIMITED_QUOTA &&
+        (plan.tokenQuotaMonthly < 0 ||
+          !Number.isFinite(subscription.tokensUsedThisCycle) ||
+          subscription.tokensUsedThisCycle < 0))
+    ) {
+      res.status(503).json({ error: "quota_unavailable" });
+      return;
+    }
     if (plan.tokenQuotaMonthly === UNLIMITED_QUOTA) {
       next();
       return;
@@ -29,8 +44,7 @@ export async function checkTokenQuota(req: Request, res: Response, next: NextFun
     }
 
     next();
-  } catch (err) {
-    console.error("[tokenQuotaMiddleware] Error checking quota:", err);
-    next();
+  } catch {
+    res.status(503).json({ error: "quota_unavailable" });
   }
 }

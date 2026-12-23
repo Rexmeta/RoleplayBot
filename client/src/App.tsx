@@ -13,6 +13,7 @@ const Intro = lazy(() => import("@/pages/intro"));
 const Home = lazy(() => import("@/pages/home"));
 const MyPage = lazy(() => import("@/pages/MyPage"));
 const Analytics = lazy(() => import("@/pages/Analytics"));
+const CompetencyStudio = lazy(() => import("@/pages/CompetencyStudio"));
 const AdminDashboard = lazy(() => import("@/pages/admin-dashboard"));
 const AdminManagement = lazy(() => import("@/pages/admin-management"));
 const AIGeneratorPage = lazy(() => import("@/pages/ai-generator"));
@@ -114,6 +115,7 @@ function ProtectedRouter() {
       <Route path="/analytics/hr" component={HRAnalytics} />
       <Route path="/chat/:conversationId" component={ConversationView} />
       <Route path="/feedback/:conversationId" component={FeedbackView} />
+      <Route path="/admin/competency" component={CompetencyStudio} />
       <Route path="/admin/participant/:userId" component={ParticipantHistory} />
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin-dashboard" component={AdminDashboard} />

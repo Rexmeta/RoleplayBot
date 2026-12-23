@@ -417,6 +417,9 @@ export type InsertScenarioVersion = z.infer<typeof insertScenarioVersionSchema>;
 export type ScenarioVersion = typeof scenarioVersions.$inferSelect;
 
 export const scenarioRuns = pgTable("scenario_runs", {
+  gatewayOrgId: varchar("gateway_org_id").references(() => organizations.id, { onDelete: "set null" }),
+  competencyBinding: jsonb("competency_binding").$type<import("../competency").Binding>(),
+  reviewOrgId: varchar("review_org_id").references(() => organizations.id, { onDelete: "set null" }),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id),
   scenarioId: text("scenario_id").notNull(),
@@ -451,6 +454,9 @@ export type InsertScenario = z.infer<typeof insertScenarioSchema>;
 export type Scenario = typeof scenarios.$inferSelect;
 
 export const insertScenarioRunSchema = createInsertSchema(scenarioRuns).omit({
+  gatewayOrgId: true,
+  competencyBinding: true,
+  reviewOrgId: true,
   id: true,
   startedAt: true,
   completedAt: true,
