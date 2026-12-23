@@ -4919,7 +4919,13 @@
     "categoryName": "カテゴリー名",
     "categoryNamePlaceholder": "例: 営業シナリオ",
     "parentOrg": "所属組織",
-    "selectOrg": "組織を選択"
+    "selectOrg": "組織を選択",
+    "basicSection": "基本情報",
+    "basicSectionDescription": "名前、コード、説明を入力します。",
+    "itemGroup": "項目",
+    "placementSection": "所属先",
+    "placementSectionDescription": "会社 > 組織 > カテゴリ階層内での位置です。",
+    "contentCount": "コンテンツ {{count}} 件"
   },
   "agentKeys": {
     "webhooks": {

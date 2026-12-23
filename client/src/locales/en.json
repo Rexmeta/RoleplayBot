@@ -5161,7 +5161,13 @@
     "categoryName": "Category name",
     "categoryNamePlaceholder": "e.g. Sales scenarios",
     "parentOrg": "Organization",
-    "selectOrg": "Select an organization"
+    "selectOrg": "Select an organization",
+    "basicSection": "Basic Information",
+    "basicSectionDescription": "Enter a name, code, and description.",
+    "itemGroup": "Fields",
+    "placementSection": "Placement",
+    "placementSectionDescription": "Position in the company > organization > category hierarchy.",
+    "contentCount": "{{count}} items"
   },
   "agentKeys": {
     "webhooks": {

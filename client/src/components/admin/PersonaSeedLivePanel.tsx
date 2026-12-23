@@ -40,6 +40,8 @@ function messageFor(error: unknown): string {
   return i18n.t("admin.contentManagement.persona.seedLive.errGeneric");
 }
 
+const failureStageKey = (stage: string) => `admin.personaSeed.failureStage.${
+  ["create", "status", "delete", "configuration", "inspection", "regeneration", "verification"].includes(stage) ? stage : "unknown"}`;
 const stageLabelKeys: Record<PersonaSeedState["stage"], string> = {
   idle: "admin.contentManagement.persona.seedLive.stageIdle",
   registering: "admin.contentManagement.persona.seedLive.stageRegistering",
@@ -343,7 +345,7 @@ export function PersonaSeedLivePanel({ personaId, source, draft, onDraftChange, 
           {c.failure && <div role="note" className="mt-2 space-y-1 rounded border border-slate-200 bg-slate-50 p-2 text-slate-700" data-testid={`history-seed-failure-${c.avatarAssetId}`}>
             <p className="font-semibold">{t("admin.contentManagement.persona.seedLive.routerResultTitle")}</p>
             <p>{c.failure.messageKo || c.failure.message}</p>
-            <p>{t("admin.contentManagement.persona.seedLive.failureMeta", { code: c.failure.code, stage: c.failure.stage })}{c.failure.trainingImageStage ? t("admin.contentManagement.persona.seedLive.failureImageStage", { stage: c.failure.trainingImageStage }) : ""}{c.failure.providerHttpStatus !== null ? ` · HTTP ${c.failure.providerHttpStatus}` : ""}</p>
+            <p>{t("admin.contentManagement.persona.seedLive.failureMeta", { code: c.failure.code, stage: t(failureStageKey(c.failure.stage)) })}{c.failure.trainingImageStage ? t("admin.contentManagement.persona.seedLive.failureImageStage", { stage: t(failureStageKey(c.failure.trainingImageStage)) }) : ""}{c.failure.providerHttpStatus !== null ? ` · HTTP ${c.failure.providerHttpStatus}` : ""}</p>
           </div>}
           {validateOpen === c.avatarAssetId && c.nextAction === "validate" &&
             <PersonaAvatarValidationPanel assetId={c.avatarAssetId} assetName={t("admin.contentManagement.persona.seedLive.seedLiveAvatarName")} onReported={() => void refresh()} onActivityChange={setValidationBusy} />}

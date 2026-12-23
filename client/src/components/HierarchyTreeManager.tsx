@@ -87,10 +87,6 @@ interface User {
 
 type DialogType = 'company' | 'organization' | 'category' | null;
 
-const HIERARCHY_SECTIONS: readonly EditorSectionDef[] = [
-  { id: 'basic', get label() { return i18n.t("adminConsole.operatorOrg.basic"); }, get description() { return i18n.t("adminConsole.hierarchy.basicDesc"); }, get group() { return i18n.t("adminConsole.hierarchy.group"); }, icon: FolderTree },
-  { id: 'placement', get label() { return i18n.t("adminConsole.hierarchy.placement"); }, get description() { return i18n.t("adminConsole.hierarchy.placementDesc"); }, get group() { return i18n.t("adminConsole.hierarchy.group"); }, icon: MapPin },
-];
 type DialogMode = 'create' | 'edit';
 
 function ActiveStatusToggle({

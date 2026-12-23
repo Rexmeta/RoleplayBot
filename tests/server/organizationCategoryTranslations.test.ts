@@ -8,7 +8,7 @@ const storage = vi.hoisted(() => ({
   upsertOrganizationTranslation: vi.fn(), upsertCategoryTranslation: vi.fn(), deleteCategoryTranslation: vi.fn(),
 }));
 vi.mock("../../server/storage", () => ({ storage }));
-vi.mock("../../server/storage/db", () => ({ db: {} }));
+vi.mock("../../server/storage/db", () => ({ db: { select: () => ({ from: () => ({ where: async () => [] }) }) } }));
 vi.mock("../../server/services/fileManager", () => ({ fileManager: { getScenarioCountsByCategory: async () => new Map() } }));
 vi.mock("../../server/services/aiServiceFactory", () => ({ getAIServiceForFeature: vi.fn() }));
 

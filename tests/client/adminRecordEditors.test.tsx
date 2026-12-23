@@ -98,20 +98,6 @@ it("creates a company through the shared hierarchy editor without changing the A
   await waitFor(() => expect(api).toHaveBeenCalledWith("POST", "/api/system-admin/companies", expect.objectContaining({ name: "테스트 회사" })));
 });
 
-it("shows translated hierarchy names but edits the authored original", async () => {
-  state.tree = true;
-  treeValues["/api/system-admin/companies"] = [{ id: "company-1", name: "운영 회사", isActive: true }];
-  treeValues["/api/system-admin/organizations"] = [{ id: "org-1", name: "Operations team", baseName: "운영 조직", description: "Translated", baseDescription: "기존 설명", companyId: "company-1", isActive: true }];
-  const user = userEvent.setup();
-  render(<HierarchyTreeManager />);
-  await user.click(screen.getByRole("button", { name: "모두 펼치기" }));
-  const row = screen.getByText("Operations team").closest("button")!.parentElement!;
-  await user.click(row.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
-  await user.click(await screen.findByRole("menuitem", { name: "수정" }));
-  expect(document.querySelector<HTMLInputElement>("#hierarchy-name")!.value).toBe("운영 조직");
-  expect(document.querySelector<HTMLInputElement>("#hierarchy-description")!.value).toBe("기존 설명");
-});
-
 it("toggles active status for companies, organizations, and categories from the hierarchy", async () => {
   state.tree = true;
   const user = userEvent.setup();
@@ -130,6 +116,20 @@ it("toggles active status for companies, organizations, and categories from the 
   expect(screen.getByRole("switch", { name: "기존 카테고리 활성" }).textContent).toBe("활성");
   await user.click(screen.getByTestId("toggle-category-active-category-1"));
   await waitFor(() => expect(api).toHaveBeenCalledWith("PATCH", "/api/admin/categories/category-1", { isActive: false }));
+});
+
+it("shows translated hierarchy names but edits the authored original", async () => {
+  state.tree = true;
+  treeValues["/api/system-admin/companies"] = [{ id: "company-1", name: "운영 회사", isActive: true }];
+  treeValues["/api/system-admin/organizations"] = [{ id: "org-1", name: "Operations team", baseName: "운영 조직", description: "Translated", baseDescription: "기존 설명", companyId: "company-1", isActive: true }];
+  const user = userEvent.setup();
+  render(<HierarchyTreeManager />);
+  await user.click(screen.getByRole("button", { name: "모두 펼치기" }));
+  const row = screen.getByText("Operations team").closest("button")!.parentElement!;
+  await user.click(row.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
+  await user.click(await screen.findByRole("menuitem", { name: "수정" }));
+  expect(document.querySelector<HTMLInputElement>("#hierarchy-name")!.value).toBe("운영 조직");
+  expect(document.querySelector<HTMLInputElement>("#hierarchy-description")!.value).toBe("기존 설명");
 });
 
 it("retains difficulty behavior and constraints while changing the definition", async () => {

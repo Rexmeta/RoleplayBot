@@ -4919,7 +4919,13 @@
     "categoryName": "分类名称",
     "categoryNamePlaceholder": "例如：销售场景",
     "parentOrg": "所属组织",
-    "selectOrg": "选择组织"
+    "selectOrg": "选择组织",
+    "basicSection": "基本信息",
+    "basicSectionDescription": "请输入名称、代码和说明。",
+    "itemGroup": "项目",
+    "placementSection": "所属位置",
+    "placementSectionDescription": "此项在公司 > 组织 > 分类层级中的位置。",
+    "contentCount": "{{count}} 个内容"
   },
   "agentKeys": {
     "webhooks": {

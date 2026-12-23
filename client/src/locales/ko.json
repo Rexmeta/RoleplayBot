@@ -498,7 +498,13 @@
     "unassignedCategories": "미할당 카테고리",
     "parentOrg": "소속 조직",
     "selectOrg": "조직 선택",
-    "assignedOperators": "할당된 운영자"
+    "assignedOperators": "할당된 운영자",
+    "basicSection": "기본 정보",
+    "basicSectionDescription": "이름, 코드, 설명을 입력합니다.",
+    "itemGroup": "항목",
+    "placementSection": "소속 위치",
+    "placementSectionDescription": "회사 > 조직 > 카테고리 계층에서의 위치입니다.",
+    "contentCount": "{{count}}개 콘텐츠"
   },
   "home": {
     "welcome": "환영합니다",

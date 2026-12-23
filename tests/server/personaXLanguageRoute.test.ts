@@ -125,7 +125,7 @@ vi.mock("../../server/routes/routerHelpers", () => ({
     Promise.resolve(handler(req, res, next)).catch(next),
   createHttpError: (status: number, message: string) => Object.assign(new Error(message), { status }),
   verifyConversationOwnership: vi.fn(),
-  verifyPersonaRunOwnership: vi.fn(),
+  verifyPersonaRunOwnership: vi.fn(async () => ({ personaRun: mockStore.personaRun, scenarioRun: mockStore.scenarioRun })),
   checkAndCompleteScenario: vi.fn(),
   buildFreeChatPersona: vi.fn(),
   buildFreeChatScenario: vi.fn(),
