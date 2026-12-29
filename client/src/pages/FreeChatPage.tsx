@@ -6,6 +6,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import { AppHeader } from "@/components/AppHeader";
+import { PersonalSettingsPanel } from "@/components/PersonalSettingsPanel";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ChatWindow from "@/components/ChatWindow";
 import PersonaEditorModal from "@/components/PersonaEditorModal";
 import SceneSetupModal, { type PersonaScene } from "@/components/persona/SceneSetupModal";
@@ -246,6 +248,8 @@ function FeaturedBanner({ persona, onClick }: { persona: UserPersona; onClick: (
 
 export default function FreeChatPage() {
   const [, navigate] = useLocation();
+  // Tailwind sm: the width at which this page shows its left sidebar.
+  const hasSidebar = useIsDesktop("(min-width: 640px)");
   const { user } = useAuth();
   const { toast } = useToast();
   const { i18n } = useTranslation();
@@ -619,6 +623,10 @@ export default function FreeChatPage() {
               )}
 
             </div>
+
+            <div className="mt-auto flex-shrink-0 px-2 pb-2">
+              <PersonalSettingsPanel />
+            </div>
           </aside>
 
           {/* Persona Editor Modal (accessible from chat sidebar too) */}
@@ -652,7 +660,7 @@ export default function FreeChatPage() {
   // ── Main 3-column layout ───────────────────────────────────────────
   return (
     <div className="flex flex-col h-[100dvh] bg-slate-50">
-      <AppHeader />
+      <AppHeader hidePersonalSettings={hasSidebar} />
 
       <div className="flex flex-1 overflow-hidden">
 
@@ -758,6 +766,10 @@ export default function FreeChatPage() {
               ))}
             </div>
           )}
+
+          <div className="mt-auto flex-shrink-0 px-2 pb-2">
+            <PersonalSettingsPanel />
+          </div>
         </aside>
 
         {/* ── Center: Browse / Detail ───────────────────── */}

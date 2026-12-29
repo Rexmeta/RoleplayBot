@@ -1591,7 +1591,7 @@ function ConversationChatWindow(props: ChatWindowProps) {
   if (mode === 'checking') {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[#eef2f4] px-6 text-center text-sm text-[#53696d]" role="status">
-        {restoreText("restore", "Restoring conversation mode…", tx("t159"))}
+        {restoreText("restore", "Restoring conversation mode…", "대화 모드를 복원하고 있습니다…")}
       </div>
     );
   }
@@ -1601,17 +1601,17 @@ function ConversationChatWindow(props: ChatWindowProps) {
         <section className="w-full max-w-lg space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold">{props.persona.name}</h2>
           <p className="text-sm text-slate-600">{props.scenario.title}</p>
-          <p>{restoreText("chooseMode", "Choose how to start this conversation.", tx("t160"))}</p>
+          <p>{restoreText("chooseMode", "Choose how to start this conversation.", "대화를 시작할 방식을 선택하세요.")}</p>
           <div className="grid gap-3">
             <Button variant="outline" onClick={() => { setStandardMode("text"); setMode("standard"); }}>
-              {restoreText("textMode", "Text conversation", tx("t161"))}
+              {restoreText("textMode", "Text conversation", "텍스트 대화")}
             </Button>
             <Button variant="outline" onClick={() => { setStandardMode("realtime-voice"); setMode("standard"); }}>
-              {restoreText("voiceMode", "Voice conversation", tx("t162"))}
+              {restoreText("voiceMode", "Voice conversation", "음성 대화")}
             </Button>
             <Button onClick={() => selectLiveAvatar()}>{t("chat.liveAvatar", "라이브 아바타")}</Button>
-            <p className="text-xs text-slate-500">{restoreText("microphoneStartNotice", "Press the microphone in live avatar mode to start a usage-billed connection and send audio, persona, scenario and applicable organization instructions to the external service.", tx("t163"))}</p>
-            <Button variant="ghost" onClick={props.onExit}>{restoreText("exit", "Exit", tx("t164"))}</Button>
+            <p className="text-xs text-slate-500">{restoreText("microphoneStartNotice", "Press the microphone in live avatar mode to start a usage-billed connection and send audio, persona, scenario and applicable organization instructions to the external service.", "라이브 아바타 화면에서 마이크를 누르면 요금이 발생하는 연결을 시작하며, 음성·페르소나·시나리오·적용된 조직 지침을 외부 서비스에 전송합니다.")}</p>
+            <Button variant="ghost" onClick={props.onExit}>{restoreText("exit", "Exit", "나가기")}</Button>
           </div>
         </section>
       </div>
