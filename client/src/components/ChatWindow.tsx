@@ -1,3 +1,4 @@
+import { personaXText as tx } from "@/lib/personaXText";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X, Brain, AlertTriangle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -898,18 +899,18 @@ function StandardChatWindow({ scenario, persona, conversationId, onChatComplete,
   // the same hooks before and after its conversation query resolves.
   if (error) return (
     <div className="text-center py-8">
-      <p className="text-red-600">대화를 불러올 수 없습니다.</p>
-      <Button onClick={onExit} className="mt-4">시나리오 선택으로 돌아가기</Button>
+      <p className="text-red-600">{tx("t150")}</p>
+      <Button onClick={onExit} className="mt-4">{tx("t151")}</Button>
     </div>
   );
-  if (!conversation) return <div className="text-center py-8">로딩 중...</div>;
+  if (!conversation) return <div className="text-center py-8">{tx("t152")}</div>;
 
   if (isGoingToFeedback) return (
     <div className="fixed inset-0 z-50 bg-white flex items-center justify-center">
       <div className="text-center">
         <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-corporate-600 mx-auto mb-4"></div>
-        <h2 className="text-xl font-semibold text-slate-900 mb-2">피드백 준비 중...</h2>
-        <p className="text-slate-600">잠시만 기다려 주세요.</p>
+        <h2 className="text-xl font-semibold text-slate-900 mb-2">{tx("t153")}</h2>
+        <p className="text-slate-600">{tx("t154")}</p>
       </div>
     </div>
   );
@@ -1072,7 +1073,7 @@ function StandardChatWindow({ scenario, persona, conversationId, onChatComplete,
                   )}
                   {realtimeVoice.externalPlaybackUnverified && (
                     <span role="status" data-testid="external-playback-unverified" className="absolute top-12 left-0 right-0 text-center text-xs text-muted-foreground pointer-events-none">
-                      외부 음성의 실제 재생 상태는 확인할 수 없습니다
+                      {tx("t155")}
                     </span>
                   )}
                   <AISpeechParticleLayer amplitude={realtimeVoice.audioAmplitude} isActive={realtimeVoice.isAISpeaking && !realtimeVoice.isReconnecting} />
@@ -1133,7 +1134,7 @@ function StandardChatWindow({ scenario, persona, conversationId, onChatComplete,
                         <PersonaSessionStrip
                           name={activePersonaHeaderLabel}
                           imageUrl={displayImageUrl || (activePersona.image ? toMediaUrl(activePersona.image) : null)}
-                          description={personaSwitchAnnounced ? '연결 대기 중…' : ((activePersona as { description?: string }).description || activePersonaSubLabel || null)}
+                          description={personaSwitchAnnounced ? tx("t156") : ((activePersona as { description?: string }).description || activePersonaSubLabel || null)}
                           pending={personaSwitchAnnounced}
                           progressPercentage={progressPercentage}
                           progressBarClass={progressInfo.progressBarClass}
@@ -1329,7 +1330,7 @@ function StandardChatWindow({ scenario, persona, conversationId, onChatComplete,
                               <div className="flex justify-center space-x-3">
                                 {!isPersonaMode && onPersonaChange && <Button onClick={onPersonaChange} className="bg-blue-600 hover:bg-blue-700 text-white" data-testid="button-change-persona" size="sm"><i className="fas fa-user-friends mr-1"></i>{t('chat.chatWithAnother')}</Button>}
                                 {!isPersonaMode && <Button onClick={handleGoToFeedback} className="bg-purple-600 hover:bg-purple-700 text-white" data-testid="button-final-feedback" size="sm"><i className="fas fa-chart-bar mr-1"></i>{t('chat.finalFeedback')}</Button>}
-                                <Button onClick={onExit} variant="outline" data-testid="button-exit-completed" size="sm"><i className={`fas ${isPersonaMode ? 'fa-sign-out-alt' : 'fa-home'} mr-1`}></i>{isPersonaMode ? '대화방 나가기' : t('chat.goHome')}</Button>
+                                <Button onClick={onExit} variant="outline" data-testid="button-exit-completed" size="sm"><i className={`fas ${isPersonaMode ? 'fa-sign-out-alt' : 'fa-home'} mr-1`}></i>{isPersonaMode ? tx("t157") : t('chat.goHome')}</Button>
                               </div>
                             </div>
                           )}
@@ -1565,7 +1566,7 @@ function ConversationChatWindow(props: ChatWindowProps) {
         if (session.state && session.state !== "idle") {
           // Recovery belongs to the paid session, never today's selection.
           const actor = props.scenario.personas.find(p => String(p.id) === session.personaId);
-          setLivePersona(actor ?? { ...props.persona, name: "기존 라이브 세션", role: "", department: "", image: undefined });
+          setLivePersona(actor ?? { ...props.persona, name: tx("t158"), role: "", department: "", image: undefined });
           setMode("tavus");
           return;
         }
@@ -1590,7 +1591,7 @@ function ConversationChatWindow(props: ChatWindowProps) {
   if (mode === 'checking') {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[#eef2f4] px-6 text-center text-sm text-[#53696d]" role="status">
-        {restoreText("restore", "Restoring conversation mode…", "대화 모드를 복원하고 있습니다…")}
+        {restoreText("restore", "Restoring conversation mode…", tx("t159"))}
       </div>
     );
   }
@@ -1600,17 +1601,17 @@ function ConversationChatWindow(props: ChatWindowProps) {
         <section className="w-full max-w-lg space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold">{props.persona.name}</h2>
           <p className="text-sm text-slate-600">{props.scenario.title}</p>
-          <p>{restoreText("chooseMode", "Choose how to start this conversation.", "대화를 시작할 방식을 선택하세요.")}</p>
+          <p>{restoreText("chooseMode", "Choose how to start this conversation.", tx("t160"))}</p>
           <div className="grid gap-3">
             <Button variant="outline" onClick={() => { setStandardMode("text"); setMode("standard"); }}>
-              {restoreText("textMode", "Text conversation", "텍스트 대화")}
+              {restoreText("textMode", "Text conversation", tx("t161"))}
             </Button>
             <Button variant="outline" onClick={() => { setStandardMode("realtime-voice"); setMode("standard"); }}>
-              {restoreText("voiceMode", "Voice conversation", "음성 대화")}
+              {restoreText("voiceMode", "Voice conversation", tx("t162"))}
             </Button>
             <Button onClick={() => selectLiveAvatar()}>{t("chat.liveAvatar", "라이브 아바타")}</Button>
-            <p className="text-xs text-slate-500">{restoreText("microphoneStartNotice", "Press the microphone in live avatar mode to start a usage-billed connection and send audio, persona, scenario and applicable organization instructions to the external service.", "라이브 아바타 화면에서 마이크를 누르면 요금이 발생하는 연결을 시작하며, 음성·페르소나·시나리오·적용된 조직 지침을 외부 서비스에 전송합니다.")}</p>
-            <Button variant="ghost" onClick={props.onExit}>{restoreText("exit", "Exit", "나가기")}</Button>
+            <p className="text-xs text-slate-500">{restoreText("microphoneStartNotice", "Press the microphone in live avatar mode to start a usage-billed connection and send audio, persona, scenario and applicable organization instructions to the external service.", tx("t163"))}</p>
+            <Button variant="ghost" onClick={props.onExit}>{restoreText("exit", "Exit", tx("t164"))}</Button>
           </div>
         </section>
       </div>

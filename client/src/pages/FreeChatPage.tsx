@@ -1,3 +1,4 @@
+import { personaXText as tx } from "@/lib/personaXText";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, Link } from "wouter";
@@ -49,18 +50,18 @@ function buildUserPersonaScenario(p: UserPersona, difficulty: number): ComplexSc
   const pers = p.personality || { traits: [], communicationStyle: "", background: "", speechStyle: "" };
   return {
     id: `__user_persona__:${p.id}`,
-    title: `${p.name}와의 대화`,
+    title: tx("t223", { p0: p.name }),
     description: p.description,
     context: {
-      situation: p.description || "자유로운 대화",
-      timeline: "현재",
-      stakes: "자유 대화",
-      playerRole: { position: "대화 참여자", department: "", experience: "", responsibility: "편하게 대화하기" },
+      situation: p.description || tx("t224"),
+      timeline: tx("t225"),
+      stakes: tx("t226"),
+      playerRole: { position: tx("t227"), department: "", experience: "", responsibility: tx("t228") },
     },
-    objectives: ["자유롭게 대화하기"],
+    objectives: [tx("t229")],
     personas: [],
     difficulty,
-    successCriteria: { optimal: "자연스러운 대화", good: "적극적인 소통", acceptable: "기본 대화 유지", failure: "대화 거부" },
+    successCriteria: { optimal: tx("t230"), good: tx("t231"), acceptable: tx("t232"), failure: tx("t233") },
     _userPersonaMode: true,
   } as any;
 }
@@ -75,7 +76,7 @@ function buildUserPersonaForChat(p: UserPersona): ScenarioPersona {
   return {
     id: p.id,
     name: p.name,
-    role: "대화 상대",
+    role: tx("t234"),
     department: "",
     mbti: "" as any,
     gender: "male" as any,
@@ -107,6 +108,7 @@ function UserPersonaCard({ persona, isSelected, isMine, onSelect, onEdit, onDele
   persona: UserPersona; isSelected: boolean; isMine: boolean;
   onSelect: () => void; onEdit: () => void; onDelete: () => void; onLike: () => void;
 }) {
+  useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const tags = persona.tags?.slice(0, 3) || [];
@@ -119,7 +121,7 @@ function UserPersonaCard({ persona, isSelected, isMine, onSelect, onEdit, onDele
           <span className="font-semibold text-slate-800 text-sm truncate">{persona.name}</span>
           {persona.isPublic ? <Globe className="w-3 h-3 text-emerald-500 flex-shrink-0" /> : <Lock className="w-3 h-3 text-slate-400 flex-shrink-0" />}
         </div>
-        <p className="text-xs text-slate-500 truncate mt-0.5">{persona.description || "설명 없음"}</p>
+        <p className="text-xs text-slate-500 truncate mt-0.5">{persona.description || tx("t235")}</p>
         {tags.length > 0 && (
           <div className="flex gap-1 mt-1 flex-wrap">
             {tags.map(tag => <span key={tag} className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">{tag}</span>)}
@@ -139,10 +141,10 @@ function UserPersonaCard({ persona, isSelected, isMine, onSelect, onEdit, onDele
             {menuOpen && (
               <div className="absolute right-0 top-6 bg-white border border-slate-200 rounded-lg shadow-lg z-20 w-32" onMouseLeave={() => setMenuOpen(false)}>
                 <button onClick={() => { onEdit(); setMenuOpen(false); }} className="flex items-center gap-2 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                  <Pencil className="w-3.5 h-3.5" />수정
+                  <Pencil className="w-3.5 h-3.5" />{tx("t236")}
                 </button>
                 <button onClick={() => { onDelete(); setMenuOpen(false); }} className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50">
-                  <Trash2 className="w-3.5 h-3.5" />삭제
+                  <Trash2 className="w-3.5 h-3.5" />{tx("t237")}
                 </button>
               </div>
             )}
@@ -155,6 +157,7 @@ function UserPersonaCard({ persona, isSelected, isMine, onSelect, onEdit, onDele
 
 // ────────── PosterPersonaCard ──────────
 function PosterPersonaCard({ persona, onClick }: { persona: UserPersona; onClick: () => void }) {
+  useTranslation();
   const avatarUrl = persona.avatarUrl ? toMediaUrl(persona.avatarUrl) : null;
   const initials = persona.name.slice(0, 2).toUpperCase();
   return (
@@ -192,7 +195,7 @@ function PosterPersonaCard({ persona, onClick }: { persona: UserPersona; onClick
         <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center mb-2 ring-2 ring-white/40">
           <Play className="w-5 h-5 text-white ml-0.5" />
         </div>
-        <p className="text-white font-semibold text-sm">대화 시작</p>
+        <p className="text-white font-semibold text-sm">{tx("t149")}</p>
         {persona.tags?.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2 justify-center px-3">
             {persona.tags.slice(0, 2).map(tag => (
@@ -207,6 +210,7 @@ function PosterPersonaCard({ persona, onClick }: { persona: UserPersona; onClick
 
 // ────────── FeaturedBanner ──────────
 function FeaturedBanner({ persona, onClick }: { persona: UserPersona; onClick: () => void }) {
+  useTranslation();
   const avatarUrl = persona.avatarUrl ? toMediaUrl(persona.avatarUrl) : null;
   return (
     <div
@@ -221,13 +225,13 @@ function FeaturedBanner({ persona, onClick }: { persona: UserPersona; onClick: (
         <div className="flex-1">
           <div className="flex items-center gap-1.5 mb-2">
             <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
-            <span className="text-yellow-400 text-[10px] font-bold uppercase tracking-wider">오늘의 추천</span>
+            <span className="text-yellow-400 text-[10px] font-bold uppercase tracking-wider">{tx("t238")}</span>
           </div>
           <h3 className="text-xl font-bold text-white mb-1">{persona.name}</h3>
           <p className="text-white/75 text-xs line-clamp-2 leading-relaxed">{persona.description}</p>
           <div className="flex items-center gap-3 mt-2 text-white/55 text-[10px]">
             <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{persona.likeCount}</span>
-            <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" />{persona.chatCount}번 대화</span>
+            <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" />{tx("t239", { p0: persona.chatCount })}</span>
           </div>
         </div>
       </div>
@@ -323,7 +327,7 @@ export default function FreeChatPage() {
       setting: urlScene.setting || "",
       mood: urlScene.mood || "",
       openingLine: urlScene.openingLine || "",
-      genre: urlScene.genre || "일상",
+      genre: urlScene.genre || tx("t102"),
     };
     setSelectedUserPersona(urlPersona);
     apiRequest("POST", `/api/user-personas/${personaIdFromUrl}/start-chat`, {
@@ -339,7 +343,7 @@ export default function FreeChatPage() {
       setActiveScene(scene);
       setMainView("chat");
     }).catch(err => {
-      toast({ title: "대화 시작 실패", description: err.message, variant: "destructive" });
+      toast({ title: tx("t240"), description: err.message, variant: "destructive" });
     });
   }, [sceneIdFromUrl, personaIdFromUrl, urlScene, urlPersona, sceneAutoStartDone, conversationLanguage]);
 
@@ -357,7 +361,7 @@ export default function FreeChatPage() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/user-personas/${id}`).then(r => r.json()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas"] });
-      toast({ title: "페르소나가 삭제됐어요" });
+      toast({ title: tx("t241") });
       if (selectedUserPersona) setSelectedUserPersona(null);
     },
   });
@@ -383,7 +387,7 @@ export default function FreeChatPage() {
       setActiveScene(variables.scene || null);
       setMainView("chat");
     },
-    onError: (err: any) => toast({ title: "대화 시작 실패", description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: tx("t240"), description: err.message, variant: "destructive" }),
   });
 
   const handleStartChat = () => {
@@ -436,7 +440,7 @@ export default function FreeChatPage() {
           setActiveScene(snap.scene);
         }
       } catch {
-        toast({ title: "장면 정보를 불러오지 못했습니다.", variant: "destructive", duration: 3000 });
+        toast({ title: tx("t242"), variant: "destructive", duration: 3000 });
       }
     }
   };
@@ -506,7 +510,7 @@ export default function FreeChatPage() {
           <button
             onClick={() => setChatSidebarOpen(true)}
             className="fixed left-0 top-1/2 -translate-y-1/2 z-50 flex flex-col items-center justify-center gap-1 w-5 h-20 bg-white/90 backdrop-blur border border-l-0 border-slate-200 rounded-r-xl shadow-md hover:w-6 hover:bg-white transition-all group"
-            title="메뉴 열기"
+            title={tx("t15")}
           >
             <span className="w-0.5 h-3 bg-slate-400 group-hover:bg-emerald-500 rounded-full transition-colors" />
             <span className="w-0.5 h-3 bg-slate-400 group-hover:bg-emerald-500 rounded-full transition-colors" />
@@ -532,7 +536,7 @@ export default function FreeChatPage() {
                 className="flex-1 flex items-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                페르소나 만들기
+                {tx("t243")}
               </button>
               <button
                 onClick={() => setChatSidebarOpen(false)}
@@ -545,8 +549,8 @@ export default function FreeChatPage() {
             {/* Tabs */}
             <div className="flex border-b border-slate-100">
               {([
-                { key: "discover", icon: Compass, label: "탐색" },
-                { key: "my", icon: User, label: "내 것" },
+                { key: "discover", icon: Compass, label: tx("t244") },
+                { key: "my", icon: User, label: tx("t245") },
               ] as const).map(tab => (
                 <button
                   key={tab.key}
@@ -574,7 +578,7 @@ export default function FreeChatPage() {
                   <Input
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="검색..."
+                    placeholder={tx("t246")}
                     className="pl-8 h-8 text-sm bg-slate-50 border-slate-200"
                   />
                 </div>
@@ -586,7 +590,7 @@ export default function FreeChatPage() {
               {sidebarTab === "discover" && (
                 <div className="text-center py-6 px-3">
                   <Compass className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs text-slate-400">탐색 탭을 선택하면<br />홈 화면으로 돌아갑니다</p>
+                  <p className="text-xs text-slate-400">{tx("t247")}<br />{tx("t248")}</p>
                 </div>
               )}
 
@@ -594,7 +598,7 @@ export default function FreeChatPage() {
                 filteredMy.length === 0 ? (
                   <div className="text-center py-8 px-3">
                     <Sparkles className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <p className="text-xs text-slate-400">아직 만든 페르소나가 없어요</p>
+                    <p className="text-xs text-slate-400">{tx("t249")}</p>
                   </div>
                 ) : filteredMy.map(p => (
                   <UserPersonaCard
@@ -661,7 +665,7 @@ export default function FreeChatPage() {
               className="w-full flex items-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors"
             >
               <Plus className="w-4 h-4" />
-              페르소나 만들기
+              {tx("t243")}
             </button>
           </div>
 
@@ -669,7 +673,7 @@ export default function FreeChatPage() {
           {recentConversations.length > 0 && (
             <div className="px-3 py-2.5 border-b border-slate-100">
               <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Clock className="w-3 h-3" />최근 대화
+                <Clock className="w-3 h-3" />{tx("t250")}
               </p>
               <div className="space-y-0.5">
                 {recentConversations.map(p => (
@@ -686,7 +690,7 @@ export default function FreeChatPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-slate-700 truncate group-hover:text-emerald-700">{p.name}</p>
-                      <p className="text-[10px] text-slate-400">이어서 대화하기</p>
+                      <p className="text-[10px] text-slate-400">{tx("t251")}</p>
                     </div>
                     <ArrowRight className="w-3 h-3 text-slate-300 group-hover:text-emerald-500 flex-shrink-0" />
                   </button>
@@ -698,8 +702,8 @@ export default function FreeChatPage() {
           {/* Tabs */}
           <div className="flex border-b border-slate-100">
             {([
-              { key: "discover", icon: Compass, label: "탐색" },
-              { key: "my", icon: User, label: "내 것" },
+              { key: "discover", icon: Compass, label: tx("t244") },
+              { key: "my", icon: User, label: tx("t245") },
             ] as const).map(tab => (
               <button
                 key={tab.key}
@@ -725,7 +729,7 @@ export default function FreeChatPage() {
                 <Input
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="검색..."
+                  placeholder={tx("t246")}
                   className="pl-8 h-8 text-sm bg-slate-50 border-slate-200"
                 />
               </div>
@@ -738,7 +742,7 @@ export default function FreeChatPage() {
               {filteredMy.length === 0 ? (
                 <div className="text-center py-8 px-3">
                   <Sparkles className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs text-slate-400">아직 만든 페르소나가 없어요</p>
+                  <p className="text-xs text-slate-400">{tx("t249")}</p>
                 </div>
               ) : filteredMy.map(p => (
                 <UserPersonaCard
@@ -768,24 +772,24 @@ export default function FreeChatPage() {
                   className="flex-1 flex items-center justify-center gap-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors min-h-[44px]"
                 >
                   <Plus className="w-4 h-4" />
-                  페르소나 만들기
+                  {tx("t243")}
                 </button>
                 <button
                   onClick={() => setChatSidebarOpen(true)}
                   className="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-medium transition-colors min-h-[44px]"
                 >
                   <User className="w-4 h-4" />
-                  내 것
+                  {tx("t245")}
                 </button>
               </div>
 
               <div className="text-center mb-10">
                 <MessageCircle className="w-14 h-14 text-emerald-500 mx-auto mb-3" />
                 <h1 className="text-2xl font-bold text-slate-800 mb-2">PersonaX</h1>
-                <p className="text-slate-500">AI 캐릭터와 자유롭게 대화하세요. 직접 나만의 캐릭터를 만들어 공유할 수도 있어요.</p>
+                <p className="text-slate-500">{tx("t252")}</p>
                 <Link href="/persona">
                   <Button variant="outline" size="sm" className="mt-3 gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50">
-                    <Compass className="w-3.5 h-3.5" />PersonaX 탐색 허브
+                    <Compass className="w-3.5 h-3.5" />{tx("t253")}
                   </Button>
                 </Link>
               </div>
@@ -805,7 +809,7 @@ export default function FreeChatPage() {
                         onClick={() => setCategoryFilter(null)}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${!categoryFilter ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"}`}
                       >
-                        전체
+                        {tx("t254")}
                       </button>
                       {allTags.map(tag => (
                         <button
@@ -823,11 +827,11 @@ export default function FreeChatPage() {
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="text-sm font-bold text-slate-700 flex items-center gap-2">
                       {discoverSort === "likes"
-                        ? <><Flame className="w-4 h-4 text-orange-500" />인기 페르소나</>
-                        : <><Sparkles className="w-4 h-4 text-emerald-500" />최신 페르소나</>}
+                        ? <><Flame className="w-4 h-4 text-orange-500" />{tx("t255")}</>
+                        : <><Sparkles className="w-4 h-4 text-emerald-500" />{tx("t256")}</>}
                     </h2>
                     <div className="flex gap-1 bg-slate-100 rounded-lg p-0.5">
-                      {([["likes", "인기"], ["recent", "최신"]] as const).map(([val, label]) => (
+                      {([["likes", tx("t257")], ["recent", tx("t258")]] as const).map(([val, label]) => (
                         <button
                           key={val}
                           onClick={() => setDiscoverSort(val)}
@@ -843,7 +847,7 @@ export default function FreeChatPage() {
                   {filteredDiscoverByCategory.length === 0 ? (
                     <div className="text-center py-12 text-slate-400">
                       <Compass className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      <p className="text-sm">해당 카테고리의 페르소나가 없어요</p>
+                      <p className="text-sm">{tx("t259")}</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -877,7 +881,7 @@ export default function FreeChatPage() {
                         className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-lg text-xs font-medium transition-colors border border-white/30"
                       >
                         <Pencil className="w-3 h-3" />
-                        이미지·정보 편집
+                        {tx("t260")}
                       </button>
                     )}
                     <div className="absolute bottom-4 left-4 flex items-end gap-3">
@@ -888,12 +892,12 @@ export default function FreeChatPage() {
                         <div className="flex items-center gap-2">
                           <h2 className="text-xl font-bold text-white">{selectedUserPersona.name}</h2>
                           {selectedUserPersona.isPublic
-                            ? <span className="text-[9px] bg-emerald-500/80 text-white px-1.5 py-0.5 rounded-full font-medium">공개</span>
-                            : <span className="text-[9px] bg-slate-500/80 text-white px-1.5 py-0.5 rounded-full font-medium">비공개</span>}
+                            ? <span className="text-[9px] bg-emerald-500/80 text-white px-1.5 py-0.5 rounded-full font-medium">{tx("t261")}</span>
+                            : <span className="text-[9px] bg-slate-500/80 text-white px-1.5 py-0.5 rounded-full font-medium">{tx("t262")}</span>}
                         </div>
                         <div className="flex items-center gap-3 mt-1 text-white/70 text-[11px]">
                           <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{selectedUserPersona.likeCount}</span>
-                          <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" />{selectedUserPersona.chatCount}번 대화</span>
+                          <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" />{tx("t239", { p0: selectedUserPersona.chatCount })}</span>
                         </div>
                       </div>
                     </div>
@@ -929,7 +933,7 @@ export default function FreeChatPage() {
                   {/* Personality traits chips */}
                   {(selectedUserPersona.personality?.traits?.length ?? 0) > 0 && (
                     <div className="mb-4">
-                      <p className="text-xs font-semibold text-slate-500 mb-2">성격 특성</p>
+                      <p className="text-xs font-semibold text-slate-500 mb-2">{tx("t61")}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {(selectedUserPersona.personality?.traits ?? []).map((trait, i) => {
                           const colors = ["bg-blue-50 text-blue-700 border-blue-100", "bg-purple-50 text-purple-700 border-purple-100", "bg-pink-50 text-pink-700 border-pink-100", "bg-amber-50 text-amber-700 border-amber-100", "bg-teal-50 text-teal-700 border-teal-100"];
@@ -946,19 +950,19 @@ export default function FreeChatPage() {
                     <div className="bg-slate-50 rounded-xl p-3 mb-5 space-y-2">
                       {selectedUserPersona.personality?.communicationStyle && (
                         <div>
-                          <p className="text-[10px] font-semibold text-slate-400 uppercase">대화 스타일</p>
+                          <p className="text-[10px] font-semibold text-slate-400 uppercase">{tx("t263")}</p>
                           <p className="text-xs text-slate-600 mt-0.5">{selectedUserPersona.personality.communicationStyle}</p>
                         </div>
                       )}
                       {selectedUserPersona.personality?.speechStyle && (
                         <div>
-                          <p className="text-[10px] font-semibold text-slate-400 uppercase">말투</p>
+                          <p className="text-[10px] font-semibold text-slate-400 uppercase">{tx("t264")}</p>
                           <p className="text-xs text-slate-600 mt-0.5">{selectedUserPersona.personality.speechStyle}</p>
                         </div>
                       )}
                       {selectedUserPersona.personality?.background && (
                         <div>
-                          <p className="text-[10px] font-semibold text-slate-400 uppercase">배경</p>
+                          <p className="text-[10px] font-semibold text-slate-400 uppercase">{tx("t145")}</p>
                           <p className="text-xs text-slate-600 mt-0.5">{selectedUserPersona.personality.background}</p>
                         </div>
                       )}
@@ -969,14 +973,14 @@ export default function FreeChatPage() {
 
               {/* Chat settings */}
               <div className="bg-white rounded-xl border border-slate-200 p-4 mb-5">
-                <p className="text-sm font-semibold text-slate-800 mb-3">대화 설정</p>
+                <p className="text-sm font-semibold text-slate-800 mb-3">{tx("t265")}</p>
                 <div className="space-y-3">
                   <div>
-                    <p className="text-xs text-slate-500 mb-2">모드</p>
+                    <p className="text-xs text-slate-500 mb-2">{tx("t266")}</p>
                     <div className="flex gap-2">
                       {([
-                        { v: "text", icon: MessageSquare, label: "텍스트" },
-                        { v: "realtime_voice", icon: Mic, label: "음성" },
+                        { v: "text", icon: MessageSquare, label: tx("t267") },
+                        { v: "realtime_voice", icon: Mic, label: tx("t268") },
                       ] as const).map(opt => (
                         <button key={opt.v} onClick={() => setChatMode(opt.v)}
                           className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all border ${chatMode === opt.v ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>
@@ -986,12 +990,12 @@ export default function FreeChatPage() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-xs text-slate-500 mb-2">난이도</p>
+                    <p className="text-xs text-slate-500 mb-2">{tx("t269")}</p>
                     <div className="flex gap-1">
                       {[1, 2, 3, 4].map(d => (
                         <button key={d} onClick={() => setChatDifficulty(d)}
                           className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all ${chatDifficulty === d ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}>
-                          {d}단계
+                          {tx("t270", { p0: d })}
                         </button>
                       ))}
                     </div>
@@ -1003,10 +1007,10 @@ export default function FreeChatPage() {
               <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-xl p-3 mb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                  <p className="text-xs font-semibold text-emerald-700">장면 설정</p>
+                  <p className="text-xs font-semibold text-emerald-700">{tx("t128")}</p>
                 </div>
                 <p className="text-[11px] text-emerald-600/80 leading-relaxed">
-                  배경·분위기를 설정하면 페르소나가 그 상황에 맞게 반응합니다.
+                  {tx("t271")}
                 </p>
               </div>
 
@@ -1019,8 +1023,8 @@ export default function FreeChatPage() {
                     className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-colors"
                   >
                     {isPending
-                      ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />대화 준비 중...</>
-                      : <><MessageSquare className="w-4 h-4" />이어서 대화하기</>}
+                      ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />{tx("t272")}</>
+                      : <><MessageSquare className="w-4 h-4" />{tx("t251")}</>}
                   </button>
                   <button
                     onClick={handleStartNewChat}
@@ -1028,7 +1032,7 @@ export default function FreeChatPage() {
                     className="w-full flex items-center justify-center gap-2 py-2.5 bg-white hover:bg-emerald-50 disabled:opacity-50 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-medium transition-colors"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    장면 설정하고 새 대화
+                    {tx("t273")}
                   </button>
                 </div>
               ) : (
@@ -1039,8 +1043,8 @@ export default function FreeChatPage() {
                     className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-colors"
                   >
                     {isPending
-                      ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />대화 준비 중...</>
-                      : <><Sparkles className="w-4 h-4" />장면 설정하고 시작</>}
+                      ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />{tx("t272")}</>
+                      : <><Sparkles className="w-4 h-4" />{tx("t274")}</>}
                   </button>
                   <button
                     onClick={() => handleSceneConfirmed(null)}
@@ -1048,14 +1052,14 @@ export default function FreeChatPage() {
                     className="w-full flex items-center justify-center gap-2 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-500 border border-slate-200 rounded-xl text-sm transition-colors"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
-                    바로 시작하기
+                    {tx("t275")}
                   </button>
                 </div>
               )}
 
               <button onClick={() => setSelectedUserPersona(null)}
                 className="w-full mt-2 py-2 text-sm text-slate-400 hover:text-slate-600 transition-colors">
-                취소
+                {tx("t80")}
               </button>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { personaXText as tx } from "@/lib/personaXText";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, MessageCircle, X, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -146,7 +147,7 @@ export function TranscriptPanel({
           <div className="font-semibold mb-0.5 opacity-60 text-[10px]">{personaName}</div>
           <div className="flex items-center gap-1">
             <i className="fas fa-volume-up animate-pulse text-blue-400 text-[10px]"></i>
-            <span className="text-blue-500">{t('chat.aiSpeaking') || 'AI가 말하는 중...'}</span>
+            <span className="text-blue-500">{t('chat.aiSpeaking') || tx("t166")}</span>
           </div>
         </div>
       )}
@@ -158,7 +159,7 @@ export function TranscriptPanel({
           ) : (
             <div className="flex items-center gap-1">
               <i className="fas fa-microphone animate-pulse text-purple-400 text-[10px]"></i>
-              <span className="text-purple-500">{t('chat.recognizing') || '음성 인식 중...'}</span>
+              <span className="text-purple-500">{t('chat.recognizing') || tx("t167")}</span>
             </div>
           )}
         </div>
@@ -170,7 +171,7 @@ export function TranscriptPanel({
     <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-slate-200/50">
       <span className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
         <MessageCircle className="w-3.5 h-3.5 text-purple-500" />
-        대화 내역
+        {tx("t174")}
       </span>
       <button
         onClick={onClose}
@@ -205,7 +206,7 @@ export function TranscriptPanel({
           right: isOpen ? panelWidth : '0',
           transition: 'right 300ms cubic-bezier(0.4, 0, 0.2, 1)',
         }}
-        title={isOpen ? '대화 내역 닫기' : '대화 내역 보기'}
+        title={isOpen ? tx("t175") : tx("t176")}
         data-testid="button-toggle-transcript"
       >
         {isOpen ? <ChevronRight className="w-4 h-4" /> : <MessageCircle className="w-4 h-4" />}

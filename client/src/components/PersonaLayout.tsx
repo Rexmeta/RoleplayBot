@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -6,6 +8,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import { Input } from "@/components/ui/input";
 import { UserProfileMenu } from "@/components/UserProfileMenu";
+import { PersonalSettingsPanel } from "@/components/PersonalSettingsPanel";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import {
   Home, Plus, User, Search,
   PanelLeftClose, PanelLeft, Clock,
@@ -29,15 +33,15 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { key: "home", label: "홈", icon: Home, href: "/persona" },
-  { key: "scenes", label: "장면", icon: Film, href: "/persona/scenes" },
-  { key: "create", label: "만들기", icon: Plus, href: "/persona/create" },
-  { key: "mine", label: "내 캐릭터", icon: User, href: "/persona?tab=mine" },
+  { key: "home", get label() { return tx("t0"); }, icon: Home, href: "/persona" },
+  { key: "scenes", get label() { return tx("t1"); }, icon: Film, href: "/persona/scenes" },
+  { key: "create", get label() { return tx("t2"); }, icon: Plus, href: "/persona/create" },
+  { key: "mine", get label() { return tx("t3"); }, icon: User, href: "/persona?tab=mine" },
 ];
 
 const CREATE_SUBITEMS = [
-  { key: "create-character", label: "캐릭터 만들기", icon: UserPlus, href: "/persona/create" },
-  { key: "create-scene", label: "장면 만들기", icon: Clapperboard, href: "/persona/scene/create" },
+  { key: "create-character", get label() { return tx("t4"); }, icon: UserPlus, href: "/persona/create" },
+  { key: "create-scene", get label() { return tx("t5"); }, icon: Clapperboard, href: "/persona/scene/create" },
 ];
 
 function getActiveNav(location: string): string {
@@ -51,7 +55,7 @@ function getActiveNav(location: string): string {
 function chatDisplayName(c: RecentChat): string {
   if (c.personaSnapshot?.name) return c.personaSnapshot.name;
   const title = c.scenarioName || "";
-  return title.replace(/와의 대화$|와의 자유 대화$/, "") || "캐릭터";
+  return title.replace(/와의 대화$|와의 자유 대화$/, "") || tx("t6");
 }
 
 function chatPersonaId(c: RecentChat): string {
@@ -62,16 +66,20 @@ function chatPersonaId(c: RecentChat): string {
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "방금";
-  if (mins < 60) return `${mins}분 전`;
+  if (mins < 1) return tx("t7");
+  if (mins < 60) return tx("t8", { p0: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}시간 전`;
+  if (hours < 24) return tx("t9", { p0: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}일 전`;
-  return `${Math.floor(days / 7)}주 전`;
+  if (days < 7) return tx("t10", { p0: days });
+  return tx("t11", { p0: Math.floor(days / 7) });
 }
 
+/** Tailwind md breakpoint: the width at which this layout shows its left sidebar. */
+const SIDEBAR_QUERY = "(min-width: 768px)";
+
 function SwitchingHeader() {
+  const hasSidebar = useIsDesktop(SIDEBAR_QUERY);
   const [, navigate] = useLocation();
   const [isHovered, setIsHovered] = useState(false);
 
@@ -102,13 +110,14 @@ function SwitchingHeader() {
             </button>
           </div>
         </div>
-        <UserProfileMenu />
+        <UserProfileMenu hidePersonalSettings={hasSidebar} />
       </div>
     </header>
   );
 }
 
 export default function PersonaLayout({ children, chatMode = false }: { children: React.ReactNode; chatMode?: boolean }) {
+  useTranslation();
   const [location] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -122,6 +131,8 @@ export default function PersonaLayout({ children, chatMode = false }: { children
   useEffect(() => {
     if (!drawerOpen) return;
     function handleClick(e: MouseEvent) {
+      // Menus and dialogs opened from the drawer are portaled outside of it.
+      if ((e.target as Element).closest?.('[data-radix-popper-content-wrapper],[role="dialog"]')) return;
       if (drawerRef.current && !drawerRef.current.contains(e.target as Node)) {
         setDrawerOpen(false);
       }
@@ -194,7 +205,7 @@ export default function PersonaLayout({ children, chatMode = false }: { children
             <Input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="채팅 검색..."
+              placeholder={tx("t12")}
               className="pl-9 h-9 bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 focus:ring-emerald-500 focus:border-emerald-500 text-sm"
             />
           </div>
@@ -287,7 +298,7 @@ export default function PersonaLayout({ children, chatMode = false }: { children
       <div className="flex-1 overflow-y-auto px-2 space-y-1 scrollbar-thin">
         {(isOverlay || !collapsed) && (
           <>
-            <p className="px-3 pt-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">최근 채팅</p>
+            <p className="px-3 pt-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">{tx("t13")}</p>
             {filteredChats.length > 0 ? (
               filteredChats.map(c => {
                 const name = chatDisplayName(c);
@@ -313,7 +324,7 @@ export default function PersonaLayout({ children, chatMode = false }: { children
                 );
               })
             ) : (
-              <p className="px-3 py-4 text-xs text-slate-600 text-center">아직 채팅 기록이 없어요</p>
+              <p className="px-3 py-4 text-xs text-slate-600 text-center">{tx("t14")}</p>
             )}
           </>
         )}
@@ -336,6 +347,11 @@ export default function PersonaLayout({ children, chatMode = false }: { children
           </div>
         )}
       </div>
+
+      {/* Same account bar as the RoleplayX sidebar, kept on its light background. */}
+      <div className="flex-shrink-0 bg-white px-2 pb-2 text-slate-900">
+        <PersonalSettingsPanel collapsed={!isOverlay && collapsed} expand={() => setCollapsed(false)} />
+      </div>
     </>
   );
 
@@ -346,7 +362,7 @@ export default function PersonaLayout({ children, chatMode = false }: { children
         <button
           onClick={() => setDrawerOpen(true)}
           className="fixed top-3 left-3 z-40 p-2 rounded-xl bg-slate-900/80 backdrop-blur-sm text-white shadow-lg hover:bg-slate-800 transition-all duration-200"
-          title="메뉴 열기"
+          title={tx("t15")}
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -381,7 +397,7 @@ export default function PersonaLayout({ children, chatMode = false }: { children
                   <span>PersonaX</span>
                 </button>
               </div>
-              <UserProfileMenu />
+              <UserProfileMenu hidePersonalSettings />
             </div>
           </div>
           {sidebarContent(true)}
@@ -489,7 +505,7 @@ export default function PersonaLayout({ children, chatMode = false }: { children
           className="flex flex-col items-center gap-0.5 px-4 py-2 rounded-xl min-w-[44px] min-h-[44px] justify-center text-slate-400"
         >
           <Menu className="w-5 h-5" />
-          <span className="text-[10px] font-medium">더보기</span>
+          <span className="text-[10px] font-medium">{tx("t16")}</span>
         </button>
       </nav>
     </div>

@@ -1,3 +1,5 @@
+import { personaXText as tx, genreLabel } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -94,6 +96,7 @@ function PersonaAvatar({ url, name, size = 12 }: { url?: string | null; name: st
 }
 
 export default function PersonaSceneDetailPage() {
+  useTranslation();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -109,11 +112,11 @@ export default function PersonaSceneDetailPage() {
     mutationFn: () => apiRequest("DELETE", `/api/persona-user-scenes/${id}`).then(r => r.json()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/persona-user-scenes"] });
-      toast({ title: "장면이 삭제됐어요." });
+      toast({ title: tx("t370") });
       navigate("/persona/scenes");
     },
     onError: (err: any) => {
-      toast({ title: "삭제 실패", description: err.message, variant: "destructive" });
+      toast({ title: tx("t371"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -133,9 +136,9 @@ export default function PersonaSceneDetailPage() {
     return (
       <PersonaLayout>
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
-          <p className="text-slate-500 mb-4">장면을 찾을 수 없어요.</p>
+          <p className="text-slate-500 mb-4">{tx("t372")}</p>
           <Link href="/persona/scenes">
-            <Button variant="outline">장면 목록으로</Button>
+            <Button variant="outline">{tx("t373")}</Button>
           </Link>
         </div>
       </PersonaLayout>
@@ -167,7 +170,7 @@ export default function PersonaSceneDetailPage() {
           <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 pt-5 z-10">
             <Link href="/persona/scenes">
               <button className="flex items-center gap-1.5 text-sm text-white/90 hover:text-white bg-black/35 backdrop-blur-md px-3.5 py-2 rounded-full border border-white/20 transition-colors">
-                <ChevronLeft className="w-4 h-4" />장면 목록
+                <ChevronLeft className="w-4 h-4" />{tx("t374")}
               </button>
             </Link>
             {isMine && (
@@ -179,7 +182,7 @@ export default function PersonaSceneDetailPage() {
                 </Link>
                 <button
                   className="p-2.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20 text-red-300 hover:text-red-200 transition-colors"
-                  onClick={() => { if (confirm("이 장면을 삭제하시겠어요?")) deleteMutation.mutate(); }}
+                  onClick={() => { if (confirm(tx("t375"))) deleteMutation.mutate(); }}
                   disabled={deleteMutation.isPending}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -196,14 +199,14 @@ export default function PersonaSceneDetailPage() {
           <div className="py-5">
             <div className="flex items-center gap-2 mb-2.5">
               <Badge className="bg-emerald-500/90 text-white text-xs font-semibold px-2.5 py-1">
-                {scene.genre}
+                {genreLabel(scene.genre)}
               </Badge>
               {scene.isPublic
-                ? <span className="flex items-center gap-1 text-xs text-white/50"><Globe className="w-3 h-3" />공개</span>
-                : <span className="flex items-center gap-1 text-xs text-white/50"><Lock className="w-3 h-3" />비공개</span>
+                ? <span className="flex items-center gap-1 text-xs text-white/50"><Globe className="w-3 h-3" />{tx("t261")}</span>
+                : <span className="flex items-center gap-1 text-xs text-white/50"><Lock className="w-3 h-3" />{tx("t262")}</span>
               }
               <span className="flex items-center gap-1 text-xs text-white/35 ml-auto">
-                <MessageSquare className="w-3 h-3" />{scene.useCount}회 사용
+                <MessageSquare className="w-3 h-3" />{tx("t376", { p0: scene.useCount })}
               </span>
             </div>
             <h1 className="text-xl font-bold text-white leading-tight tracking-tight">
@@ -218,7 +221,7 @@ export default function PersonaSceneDetailPage() {
           {scene.mood && (
             <div className="border-t border-white/[0.06] py-5">
               <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <Wind className="w-3 h-3" />분위기
+                <Wind className="w-3 h-3" />{tx("t146")}
               </p>
               <span className="inline-flex items-center bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full text-sm">
                 {scene.mood}
@@ -230,7 +233,7 @@ export default function PersonaSceneDetailPage() {
           {scene.setting && (
             <div className="border-t border-white/[0.06] py-5">
               <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <MapPin className="w-3 h-3" />배경 상황
+                <MapPin className="w-3 h-3" />{tx("t358")}
               </p>
               <div className="border-l-2 border-emerald-500/40 pl-4">
                 <p className="text-slate-300 text-sm leading-relaxed">{scene.setting}</p>
@@ -271,7 +274,7 @@ export default function PersonaSceneDetailPage() {
           className="w-full h-14 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-white text-base font-bold gap-2.5 rounded-2xl shadow-2xl shadow-emerald-500/25 transition-all pointer-events-auto"
         >
           <Play className="w-5 h-5 fill-white stroke-none" />
-          이 장면으로 대화 시작
+          {tx("t377")}
         </Button>
       </div>
 
@@ -288,6 +291,7 @@ export default function PersonaSceneDetailPage() {
 }
 
 function CharacterSelectModal({ sceneId, scene, onClose }: { sceneId: string; scene: PersonaUserScene; onClose: () => void }) {
+  useTranslation();
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
@@ -317,9 +321,9 @@ function CharacterSelectModal({ sceneId, scene, onClose }: { sceneId: string; sc
       <div className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[85dvh] flex flex-col shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-800">캐릭터 선택</h2>
+            <h2 className="text-base font-bold text-slate-800">{tx("t378")}</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              <span className="font-medium text-emerald-600">"{scene.title}"</span> 장면에서 대화할 캐릭터를 선택하세요
+              {tx("t379", { p0: scene.title })}
             </p>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:bg-slate-100">
@@ -333,7 +337,7 @@ function CharacterSelectModal({ sceneId, scene, onClose }: { sceneId: string; sc
             <Input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="캐릭터 검색..."
+              placeholder={tx("t301")}
               className="pl-9 h-9"
             />
           </div>
@@ -347,7 +351,7 @@ function CharacterSelectModal({ sceneId, scene, onClose }: { sceneId: string; sc
           ) : filtered.length === 0 ? (
             <div className="text-center py-12">
               <User className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm text-slate-500">캐릭터가 없어요</p>
+              <p className="text-sm text-slate-500">{tx("t380")}</p>
             </div>
           ) : (
             <div className="space-y-1">
@@ -360,7 +364,7 @@ function CharacterSelectModal({ sceneId, scene, onClose }: { sceneId: string; sc
                   <PersonaAvatar url={persona.avatarUrl} name={persona.name} size={10} />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-slate-800 text-sm truncate group-hover:text-emerald-700">{persona.name}</p>
-                    <p className="text-xs text-slate-500 truncate">{persona.description || "설명 없음"}</p>
+                    <p className="text-xs text-slate-500 truncate">{persona.description || tx("t235")}</p>
                     <div className="flex items-center gap-3 mt-0.5 text-[10px] text-slate-400">
                       <span className="flex items-center gap-0.5"><Heart className="w-2.5 h-2.5" />{persona.likeCount}</span>
                       <span className="flex items-center gap-0.5"><MessageSquare className="w-2.5 h-2.5" />{persona.chatCount}</span>

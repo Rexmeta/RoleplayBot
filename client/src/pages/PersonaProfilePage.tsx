@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useLocation, useParams, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -51,18 +53,18 @@ function buildUserPersonaScenario(p: UserPersona, difficulty: number) {
   const pers = p.personality ?? { traits: [], communicationStyle: "", background: "", speechStyle: "" };
   return {
     id: `__user_persona__:${p.id}`,
-    title: `${p.name}와의 대화`,
+    title: tx("t223", { p0: p.name }),
     description: p.description,
     difficulty,
     personas: [],
     context: {
-      situation: p.description || "자유로운 대화",
-      timeline: "현재",
-      stakes: "자유 대화",
-      playerRole: { position: "대화 참여자", department: "", experience: "", responsibility: "편하게 대화하기" },
+      situation: p.description || tx("t224"),
+      timeline: tx("t225"),
+      stakes: tx("t226"),
+      playerRole: { position: tx("t227"), department: "", experience: "", responsibility: tx("t228") },
     },
-    objectives: ["자유롭게 대화하기"],
-    successCriteria: { optimal: "자연스러운 대화", good: "적극적인 소통", acceptable: "기본 대화 유지", failure: "대화 거부" },
+    objectives: [tx("t229")],
+    successCriteria: { optimal: tx("t230"), good: tx("t231"), acceptable: tx("t232"), failure: tx("t233") },
     _userPersonaMode: true,
   } as any;
 }
@@ -70,18 +72,18 @@ function buildUserPersonaScenario(p: UserPersona, difficulty: number) {
 function buildMbtiScenario(mbtiPersona: FreeChatMbtiPersonaDetail, difficulty: number) {
   return {
     id: `__mbti_persona__:${mbtiPersona.id}`,
-    title: `${mbtiPersona.mbti}와의 자유 대화`,
-    description: mbtiPersona.freeChatDescription ?? `${mbtiPersona.mbti} 유형과의 자유 대화`,
+    title: tx("t312", { p0: mbtiPersona.mbti }),
+    description: mbtiPersona.freeChatDescription ?? tx("t313", { p0: mbtiPersona.mbti }),
     difficulty,
     personas: [],
     context: {
-      situation: "자유 대화",
-      timeline: "현재",
-      stakes: "소통 연습",
-      playerRole: { position: "직원", department: "", experience: "", responsibility: "대화" },
+      situation: tx("t226"),
+      timeline: tx("t225"),
+      stakes: tx("t314"),
+      playerRole: { position: tx("t315"), department: "", experience: "", responsibility: tx("t316") },
     },
-    objectives: ["자유롭게 소통하기"],
-    successCriteria: { optimal: "깊이 있는 대화", good: "적극적 소통", acceptable: "기본 대화 유지", failure: "대화 거부" },
+    objectives: [tx("t317")],
+    successCriteria: { optimal: tx("t318"), good: tx("t319"), acceptable: tx("t232"), failure: tx("t233") },
     _userPersonaMode: true,
   } as any;
 }
@@ -94,6 +96,7 @@ function getMbtiImage(persona: FreeChatMbtiPersonaDetail, gender: "male" | "fema
 }
 
 export default function PersonaProfilePage() {
+  useTranslation();
   const [, navigate] = useLocation();
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -170,7 +173,7 @@ export default function PersonaProfilePage() {
     return {
       id: p.id,
       name: p.name,
-      role: "대화 상대",
+      role: tx("t234"),
       department: "",
       image: p.avatarUrl ? toMediaUrl(p.avatarUrl) : undefined,
       expressions,
@@ -190,7 +193,7 @@ export default function PersonaProfilePage() {
   useEffect(() => {
     if (resumeError) {
       setResumeHandled(true);
-      toast({ title: "대화를 불러올 수 없어요", description: "이전 대화를 로드하는 데 실패했습니다.", variant: "destructive" });
+      toast({ title: tx("t320"), description: tx("t321"), variant: "destructive" });
       return;
     }
     if (!resumeConversation || resumeHandled || chatWindow) return;
@@ -198,7 +201,7 @@ export default function PersonaProfilePage() {
       if (!mbtiPersona) {
         if (!mbtiLoading) {
           setResumeHandled(true);
-          toast({ title: "캐릭터를 찾을 수 없어요", description: "이전 대화를 불러올 수 없습니다.", variant: "destructive" });
+          toast({ title: tx("t322"), description: tx("t323"), variant: "destructive" });
         }
         return;
       }
@@ -208,7 +211,7 @@ export default function PersonaProfilePage() {
       const chatPersona = {
         id: mbtiPersona.id,
         name: mbtiPersona.mbti,
-        role: "AI 캐릭터",
+        role: tx("t324"),
         department: "",
         gender: mbtiGender,
         mbti: mbtiPersona.mbti,
@@ -234,7 +237,7 @@ export default function PersonaProfilePage() {
       if (!persona) {
         if (!personaLoading) {
           setResumeHandled(true);
-          toast({ title: "캐릭터를 찾을 수 없어요", description: "이전 대화를 불러올 수 없습니다.", variant: "destructive" });
+          toast({ title: tx("t322"), description: tx("t323"), variant: "destructive" });
         }
         return;
       }
@@ -358,7 +361,7 @@ export default function PersonaProfilePage() {
         const chatPersona = {
           id: mbtiPersona.id,
           name: mbtiPersona.mbti,
-          role: "AI 캐릭터",
+          role: tx("t324"),
           department: "",
           gender: mbtiGender,
           mbti: mbtiPersona.mbti,
@@ -404,7 +407,7 @@ export default function PersonaProfilePage() {
   if (!isMbti && !persona) {
     return (
       <PersonaLayout>
-        <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">캐릭터를 찾을 수 없어요</div>
+        <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">{tx("t322")}</div>
       </PersonaLayout>
     );
   }
@@ -412,7 +415,7 @@ export default function PersonaProfilePage() {
   if (isMbti && !mbtiPersona) {
     return (
       <PersonaLayout>
-        <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">MBTI 캐릭터를 찾을 수 없어요</div>
+        <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">{tx("t325")}</div>
       </PersonaLayout>
     );
   }
@@ -442,7 +445,7 @@ export default function PersonaProfilePage() {
               </div>
               <h1 className="text-3xl font-bold">{mbtiPersona.mbti}</h1>
               <p className="text-indigo-200 mt-2 text-center max-w-xs">{mbtiPersona.freeChatDescription}</p>
-              <Badge className="mt-3 bg-white/20 text-white border-white/30">MBTI 캐릭터</Badge>
+              <Badge className="mt-3 bg-white/20 text-white border-white/30">{tx("t326")}</Badge>
               <div className="flex gap-2 mt-4">
                 {(["male", "female"] as const).map(g => (
                   <button
@@ -450,7 +453,7 @@ export default function PersonaProfilePage() {
                     onClick={() => setMbtiGender(g)}
                     className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${mbtiGender === g ? "bg-white text-indigo-700" : "bg-white/20 text-white hover:bg-white/30"}`}
                   >
-                    {g === "male" ? "남성" : "여성"}
+                    {g === "male" ? tx("t327") : tx("t328")}
                   </button>
                 ))}
               </div>
@@ -463,13 +466,13 @@ export default function PersonaProfilePage() {
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 text-base font-semibold gap-2 rounded-xl mb-6"
           >
             <MessageCircle className="w-5 h-5" />
-            {isPending ? "대화 시작 중..." : "대화 시작하기"}
+            {isPending ? tx("t329") : tx("t330")}
           </Button>
 
           <div className="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
-            <p className="text-xs text-indigo-600 font-medium mb-1">💬 인사말 미리보기</p>
+            <p className="text-xs text-indigo-600 font-medium mb-1">{tx("t331")}</p>
             <p className="text-slate-700 text-sm italic">
-              "{mbtiPersona.freeChatDescription ?? `안녕하세요! 저는 ${mbtiPersona.mbti} 유형입니다.`}"
+              "{mbtiPersona.freeChatDescription ?? tx("t332", { p0: mbtiPersona.mbti })}"
             </p>
           </div>
         </div>
@@ -505,14 +508,14 @@ export default function PersonaProfilePage() {
             <p className="text-emerald-200 mt-2 text-center max-w-xs">{p.description}</p>
             <div className="flex items-center gap-4 mt-4 text-sm text-emerald-100">
               <span className="flex items-center gap-1"><Heart className="w-4 h-4" />{p.likeCount}</span>
-              <span className="flex items-center gap-1"><MessageSquare className="w-4 h-4" />{p.chatCount}번 대화</span>
+              <span className="flex items-center gap-1"><MessageSquare className="w-4 h-4" />{tx("t239", { p0: p.chatCount })}</span>
               {p.isPublic
-                ? <span className="flex items-center gap-1"><Globe className="w-4 h-4" />공개</span>
-                : <span className="flex items-center gap-1"><Lock className="w-4 h-4" />비공개</span>
+                ? <span className="flex items-center gap-1"><Globe className="w-4 h-4" />{tx("t261")}</span>
+                : <span className="flex items-center gap-1"><Lock className="w-4 h-4" />{tx("t262")}</span>
               }
             </div>
             {p.creatorName && (
-              <p className="text-xs text-emerald-200 mt-2">제작: {p.creatorName}</p>
+              <p className="text-xs text-emerald-200 mt-2">{tx("t333", { p0: p.creatorName })}</p>
             )}
             {user?.id === p.creatorId && (
               <button
@@ -520,7 +523,7 @@ export default function PersonaProfilePage() {
                 className="mt-3 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-medium transition-colors"
               >
                 <Pencil className="w-3 h-3" />
-                편집
+                {tx("t311")}
               </button>
             )}
             {p.tags?.length > 0 && (
@@ -540,7 +543,7 @@ export default function PersonaProfilePage() {
             className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 text-base font-semibold gap-2 rounded-xl"
           >
             <MessageCircle className="w-5 h-5" />
-            {isPending ? "대화 시작 중..." : "대화 시작하기"}
+            {isPending ? tx("t329") : tx("t330")}
           </Button>
           <Button
             variant="outline"
@@ -554,7 +557,7 @@ export default function PersonaProfilePage() {
 
         {p.greeting && (
           <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100 mb-4">
-            <p className="text-xs text-emerald-600 font-medium mb-1">💬 첫 인사말</p>
+            <p className="text-xs text-emerald-600 font-medium mb-1">{tx("t334")}</p>
             <p className="text-slate-700 text-sm italic">"{p.greeting}"</p>
           </div>
         )}
@@ -567,11 +570,11 @@ export default function PersonaProfilePage() {
         ) && (
           <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-3">
             <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-emerald-500" />캐릭터 정보
+              <Sparkles className="w-4 h-4 text-emerald-500" />{tx("t335")}
             </h3>
             {p.personality.traits?.length > 0 && (
               <div>
-                <p className="text-xs text-slate-500 mb-1.5">성격 특성</p>
+                <p className="text-xs text-slate-500 mb-1.5">{tx("t61")}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {p.personality.traits.map(trait => (
                     <span key={trait} className="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-100">{trait}</span>
@@ -581,19 +584,19 @@ export default function PersonaProfilePage() {
             )}
             {p.personality.communicationStyle && (
               <div>
-                <p className="text-xs text-slate-500 mb-1">대화 방식</p>
+                <p className="text-xs text-slate-500 mb-1">{tx("t63")}</p>
                 <p className="text-sm text-slate-700">{p.personality.communicationStyle}</p>
               </div>
             )}
             {p.personality.speechStyle && (
               <div>
-                <p className="text-xs text-slate-500 mb-1">말투 스타일</p>
+                <p className="text-xs text-slate-500 mb-1">{tx("t65")}</p>
                 <p className="text-sm text-slate-700">{p.personality.speechStyle}</p>
               </div>
             )}
             {p.personality.background && (
               <div>
-                <p className="text-xs text-slate-500 mb-1">배경 스토리</p>
+                <p className="text-xs text-slate-500 mb-1">{tx("t59")}</p>
                 <p className="text-sm text-slate-700">{p.personality.background}</p>
               </div>
             )}

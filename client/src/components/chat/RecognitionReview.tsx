@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -52,6 +54,7 @@ function RecognitionConversationReview({ runId, personaName, personaSwitchEvents
   personaSwitchEvents: PersonaSwitchEvent[];
   onSubmitted?: () => void | Promise<unknown>;
 }) {
+  useTranslation();
   const query = useRecognitionEvidence(runId);
   const history = useQuery<{ messages: ConversationMessage[] }>({
     queryKey: ['/api/conversations', runId],
@@ -132,7 +135,7 @@ function RecognitionConversationReview({ runId, personaName, personaSwitchEvents
       if (onSubmitted) await onSubmitted();
       else await cache.invalidateQueries({ queryKey: feedbackQueryKey(runId) });
     } catch {
-      setError('일부 기록을 저장하지 못했거나 인식 기록이 변경되었습니다. 수정 내용은 유지됩니다. 말풍선을 다시 확인한 뒤 제출해 주세요.');
+      setError(tx("t177"));
       await cache.invalidateQueries({ queryKey: ['/api/conversations', runId, 'voice-recognition'] });
     } finally {
       inFlight.current = false;
@@ -141,32 +144,32 @@ function RecognitionConversationReview({ runId, personaName, personaSwitchEvents
   };
   if (query.isError || history.isError || (!history.isPending && !history.data)) return (
     <div role="alert" className="space-y-2 p-2 text-sm">
-      <p>대화 기록과 인식 확인 상태를 불러오지 못했습니다. 수정 내용은 유지됩니다.</p>
-      <Button variant="outline" onClick={() => { void query.refetch(); void history.refetch(); }}>다시 불러오기</Button>
+      <p>{tx("t178")}</p>
+      <Button variant="outline" onClick={() => { void query.refetch(); void history.refetch(); }}>{tx("t179")}</Button>
     </div>
   );
-  if (query.isPending || history.isPending) return <p role="status">대화 기록을 불러오는 중입니다.</p>;
+  if (query.isPending || history.isPending) return <p role="status">{tx("t180")}</p>;
   return (
     <div className="space-y-4" data-testid="recognition-conversation-review">
-      <p className="text-sm text-slate-600">내 말풍선에서 실제로 말한 내용을 수정한 뒤 한 번에 제출하세요. AI 대사는 수정되지 않습니다. 기억이 불확실한 내용은 추측해서 입력하지 마세요.</p>
+      <p className="text-sm text-slate-600">{tx("t181")}</p>
       <ConversationHistoryPanel messages={displayed} personaName={personaName}
         personaSwitchEvents={personaSwitchEvents}
         renderUserMessage={(message, index) => {
           const row = byId.get(recognitionMessageId(message) ?? '');
           if (!row) return message.message;
-          return <textarea aria-label={`내 발화 ${index + 1} 수정`}
+          return <textarea aria-label={tx("t182", { p0: index + 1 })}
             data-testid={`recognition-edit-${row.id}`}
             rows={Math.min(8, Math.max(2, valueFor(row).split('\n').length))}
             className="block w-full min-w-[min(12rem,50vw)] resize-y rounded-lg border border-white/40 bg-white/10 p-2 text-sm text-white placeholder:text-blue-100 focus:outline-none focus:ring-2 focus:ring-white"
             value={valueFor(row)} maxLength={10000} disabled={busy}
             onChange={event => setDrafts(current => ({ ...current, [row.id]: event.target.value }))} />;
         }} />
-      {missingEvidence && <p role="status" className="text-sm text-amber-800">일부 발화의 인식 확인 정보를 기다리고 있습니다.</p>}
-      {invalid && <p role="status" className="text-sm text-amber-800">비어 있는 말풍선에 실제로 말한 내용을 입력해 주세요.</p>}
+      {missingEvidence && <p role="status" className="text-sm text-amber-800">{tx("t183")}</p>}
+      {invalid && <p role="status" className="text-sm text-amber-800">{tx("t184")}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <Button onClick={() => void submit()} disabled={busy || invalid || missingEvidence}
         data-testid="submit-recognition-review">
-        {busy ? '기록 저장 중…' : onSubmitted ? '확인한 기록 제출 및 피드백 생성' : '확인한 기록 한 번에 제출'}
+        {busy ? tx("t185") : onSubmitted ? tx("t186") : tx("t187")}
       </Button>
     </div>
   );

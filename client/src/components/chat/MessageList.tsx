@@ -1,3 +1,4 @@
+import { personaXText as tx } from "@/lib/personaXText";
 import { useTranslation } from "react-i18next";
 import { toMediaUrl } from "@/lib/mediaUrl";
 import type { ConversationMessage } from "@shared/schema";
@@ -42,7 +43,7 @@ export function MessageList({
   scenarioPersonas,
   containerRef,
 }: MessageListProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Sort switch events by timestamp so late-arriving events don't corrupt label order
   const sortedSwitchEvents = [...personaSwitchEvents].sort(
@@ -143,7 +144,7 @@ export function MessageList({
                         </div>
                         {si === joinSegments.length - 1 && (
                           <span className="text-[10px] text-slate-400 mt-1 mx-1">
-                            {new Date(message.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                            {new Date(message.timestamp).toLocaleTimeString(i18n?.language, { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         )}
                       </div>
@@ -218,13 +219,13 @@ export function MessageList({
                 </p>
               </div>
               <span className="text-[10px] text-slate-400 mt-1 mx-1">
-                {new Date(message.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                {new Date(message.timestamp).toLocaleTimeString(i18n?.language, { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
 
             {message.sender === "user" && (
               <div className="w-10 h-10 bg-gradient-to-br from-corporate-500 to-corporate-700 rounded-full flex items-center justify-center text-white text-sm font-semibold shadow-md ring-2 ring-white flex-shrink-0">
-                나
+                {tx("t165")}
               </div>
             )}
           </div>
@@ -263,7 +264,7 @@ export function MessageList({
             <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl rounded-bl-md px-4 py-3 shadow-md border border-blue-100 mt-1">
               <div className="flex items-center space-x-2 text-blue-600">
                 <i className="fas fa-volume-up animate-pulse"></i>
-                <span className="text-sm">{t('chat.aiSpeaking') || 'AI가 말하는 중...'}</span>
+                <span className="text-sm">{t('chat.aiSpeaking') || tx("t166")}</span>
               </div>
             </div>
           </div>
@@ -279,13 +280,13 @@ export function MessageList({
               ) : (
                 <div className="flex items-center space-x-2 text-white">
                   <i className="fas fa-microphone animate-pulse"></i>
-                  <span className="text-sm">{t('chat.recognizing') || '음성 인식 중...'}</span>
+                  <span className="text-sm">{t('chat.recognizing') || tx("t167")}</span>
                 </div>
               )}
             </div>
           </div>
           <div className="w-10 h-10 bg-gradient-to-br from-corporate-500 to-corporate-700 rounded-full flex items-center justify-center text-white text-sm font-semibold shadow-md ring-2 ring-white flex-shrink-0">
-            나
+            {tx("t165")}
           </div>
         </div>
       )}

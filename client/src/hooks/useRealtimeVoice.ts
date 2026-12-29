@@ -1,3 +1,4 @@
+import { personaXText as tx } from "@/lib/personaXText";
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useToast } from './use-toast';
@@ -507,8 +508,8 @@ export function useRealtimeVoice({
       const swapped = await swapMicrophoneStreamRef.current?.(deviceId);
       if (swapped) {
         const device = inputDevicesRef.current.find(d => d.deviceId === deviceId);
-        const label = device?.label ?? '블루투스 마이크';
-        toast({ title: `${label}로 전환되었습니다`, duration: 3000 });
+        const label = device?.label ?? tx("t388");
+        toast({ title: tx("t389", { p0: label }), duration: 3000 });
       } else if (swapped === false) {
         // swapMicrophoneStream failed — the audio pipeline kept the old stream.
         // Roll back the persisted selection so it matches what is actually in use.
@@ -563,13 +564,13 @@ export function useRealtimeVoice({
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
-      if (!response.ok) throw new Error('인증 토큰을 가져올 수 없습니다. 다시 로그인해주세요.');
+      if (!response.ok) throw new Error(tx("t390"));
       const data = await response.json();
       console.log('✅ Realtime token received, expires in:', data.expiresIn, 'seconds');
       return data.token;
     } catch (error) {
       console.error('❌ Failed to get realtime token:', error);
-      throw new Error('인증 토큰을 가져올 수 없습니다. 다시 로그인해주세요.');
+      throw new Error(tx("t390"));
     }
   }, []);
 
@@ -1115,15 +1116,15 @@ export function useRealtimeVoice({
               break;
 
             case 'session.warning':
-              setSessionWarning(data.message || '연결이 곧 종료됩니다. 대화를 마무리해 주세요.');
+              setSessionWarning(data.message || tx("t391"));
               break;
 
             case 'session.refreshing':
-              setSessionWarning('연결을 자동으로 갱신하고 있습니다...');
+              setSessionWarning(tx("t392"));
               break;
 
             case 'session.reconnecting':
-              setError(`AI 연결 재시도 중... (${data.attempt}/${data.maxAttempts})`);
+              setError(tx("t393", { p0: data.attempt, p1: data.maxAttempts }));
               setIsReconnecting(true);
               break;
 
@@ -1241,7 +1242,7 @@ export function useRealtimeVoice({
               break;
 
             case 'character.error':
-              setError('캐릭터 감정 상태를 갱신하지 못했습니다. 이전 감정 상태를 유지합니다.');
+              setError(tx("t394"));
               break;
             case 'error':
               if (lifecycleEnabledRef.current) stopCurrentPlayback('failed');
@@ -1581,7 +1582,7 @@ export function useRealtimeVoice({
           discardStaleStream(stream);
           return;
         }
-        persistInputSelection('', '선택한 마이크를 사용할 수 없어 기본 마이크로 전환했습니다.');
+        persistInputSelection('', tx("t395"));
       }
 
       micStreamRef.current = stream;
@@ -1894,7 +1895,7 @@ export function useRealtimeVoice({
       }
     } catch (err) {
       console.warn('🎙️ Microphone swap failed:', err);
-      reportInputError('선택한 마이크로 전환하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도하세요.');
+      reportInputError(tx("t396"));
       return false;
     }
 
@@ -1921,7 +1922,7 @@ export function useRealtimeVoice({
     } catch (err) {
       console.warn('🎙️ Microphone swap wiring failed:', err);
       newStream.getTracks().forEach(track => track.stop());
-      reportInputError('마이크 전환 중 오류가 발생했습니다. 다시 시도하세요.');
+      reportInputError(tx("t397"));
       return false;
     }
   }, [vadProcessorRef, reportInputError, recalibrateNoiseFloor]);
@@ -1934,16 +1935,16 @@ export function useRealtimeVoice({
   // auto-Bluetooth selection never overrides it on future devicechange events.
   const selectInputDevice = useCallback(async (deviceId: string): Promise<boolean> => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      reportInputError('이 브라우저에서는 마이크를 선택할 수 없습니다.');
+      reportInputError(tx("t398"));
       return false;
     }
     if (isRecordingRef.current && captureContextRef.current) {
       const swapped = await swapMicrophoneStream(deviceId);
       if (!swapped) return false;
-      persistInputSelectionByUser(deviceId, deviceId ? '선택한 마이크로 녹음합니다.' : '기본 마이크로 녹음합니다.');
+      persistInputSelectionByUser(deviceId, deviceId ? tx("t399") : tx("t400"));
       return true;
     }
-    persistInputSelectionByUser(deviceId, deviceId ? '다음 녹음부터 선택한 마이크를 사용합니다.' : '기본 마이크를 사용합니다.');
+    persistInputSelectionByUser(deviceId, deviceId ? tx("t401") : tx("t402"));
     return true;
   }, [swapMicrophoneStream, persistInputSelectionByUser, reportInputError]);
 

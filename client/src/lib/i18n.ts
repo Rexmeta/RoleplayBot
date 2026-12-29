@@ -16,6 +16,7 @@ import myPageTranslations from '@/locales/my-page';
 import adminManagementTranslations from '@/locales/admin-management';
 import cultureMapTranslations from '@/locales/culture-map';
 import personaAdminTranslations from '@/locales/persona-admin';
+import personaXTranslations from '@/locales/persona-x';
 
 function mergeTranslations(
   base: Record<string, any>,
@@ -58,10 +59,10 @@ export type LanguageCode = typeof SUPPORTED_LANGUAGES[number]['code'];
 const supportedLanguageCodes = SUPPORTED_LANGUAGES.map(({ code }) => code);
 
 const resources = {
-  ko: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(ko, koExtra), expandFlatTranslations(myPageTranslations.ko)), expandFlatTranslations(adminManagementTranslations.ko)), expandFlatTranslations(cultureMapTranslations.ko)), expandFlatTranslations(personaAdminTranslations.ko)) },
-  en: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(en, enExtra), expandFlatTranslations(myPageTranslations.en)), expandFlatTranslations(adminManagementTranslations.en)), expandFlatTranslations(cultureMapTranslations.en)), expandFlatTranslations(personaAdminTranslations.en)) },
-  ja: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)), expandFlatTranslations(myPageTranslations.ja)), expandFlatTranslations(adminManagementTranslations.ja)), expandFlatTranslations(cultureMapTranslations.ja)), expandFlatTranslations(personaAdminTranslations.ja)) },
-  zh: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)), expandFlatTranslations(myPageTranslations.zh)), expandFlatTranslations(adminManagementTranslations.zh)), expandFlatTranslations(cultureMapTranslations.zh)), expandFlatTranslations(personaAdminTranslations.zh)) },
+  ko: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(ko, koExtra), expandFlatTranslations(myPageTranslations.ko)), expandFlatTranslations(adminManagementTranslations.ko)), expandFlatTranslations(cultureMapTranslations.ko)), expandFlatTranslations(personaAdminTranslations.ko)), personaXTranslations.ko) },
+  en: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(en, enExtra), expandFlatTranslations(myPageTranslations.en)), expandFlatTranslations(adminManagementTranslations.en)), expandFlatTranslations(cultureMapTranslations.en)), expandFlatTranslations(personaAdminTranslations.en)), personaXTranslations.en) },
+  ja: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(ja, jaExtra), expandFlatTranslations(jaAutoTranslations)), expandFlatTranslations(myPageTranslations.ja)), expandFlatTranslations(adminManagementTranslations.ja)), expandFlatTranslations(cultureMapTranslations.ja)), expandFlatTranslations(personaAdminTranslations.ja)), personaXTranslations.ja) },
+  zh: { translation: mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(mergeTranslations(zh, zhExtra), expandFlatTranslations(zhAutoTranslations)), expandFlatTranslations(myPageTranslations.zh)), expandFlatTranslations(adminManagementTranslations.zh)), expandFlatTranslations(cultureMapTranslations.zh)), expandFlatTranslations(personaAdminTranslations.zh)), personaXTranslations.zh) },
 };
 
 i18n

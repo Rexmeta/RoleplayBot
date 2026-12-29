@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -14,6 +16,7 @@ const DISMISS_THRESHOLD = 80;
 const FLICK_VELOCITY = 0.4;
 
 export function TopMenuPanel({ isOpen, onToggle, onClose, children }: TopMenuPanelProps) {
+  useTranslation();
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
@@ -109,7 +112,7 @@ export function TopMenuPanel({ isOpen, onToggle, onClose, children }: TopMenuPan
         <button
           onClick={onToggle}
           data-testid="button-toggle-top-menu"
-          title={isOpen ? '메뉴 닫기' : '메뉴 열기'}
+          title={isOpen ? tx("t168") : tx("t15")}
           className={`fixed top-0 left-1/2 -translate-x-1/2 z-[9999] flex flex-col items-center justify-center gap-[3px] px-6 h-[22px] rounded-b-xl shadow-md transition-all duration-200 border border-t-0 group active:scale-95
             ${isOpen
               ? 'bg-emerald-500 border-emerald-400'
@@ -148,7 +151,7 @@ export function TopMenuPanel({ isOpen, onToggle, onClose, children }: TopMenuPan
       <button
         onClick={onToggle}
         data-testid="button-toggle-top-menu"
-        title={isOpen ? '메뉴 닫기' : '메뉴 열기'}
+        title={isOpen ? tx("t168") : tx("t15")}
         className={`fixed top-0 left-1/2 -translate-x-1/2 z-[9999] flex flex-col items-center justify-center gap-[3px] px-5 h-[18px] rounded-b-xl shadow-md transition-all duration-200 border border-t-0 group
           ${isOpen
             ? 'bg-emerald-500 border-emerald-400'

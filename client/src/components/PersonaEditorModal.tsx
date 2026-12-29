@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -39,15 +41,15 @@ const EMPTY_FORM: EditorForm = {
 
 export const EXPRESSION_KEYS = [
   { key: 'neutral', label: '중립', emoji: '😐' },
-  { key: 'happy', label: '기쁨', emoji: '😊' },
-  { key: 'sad', label: '슬픔', emoji: '😢' },
-  { key: 'angry', label: '분노', emoji: '😠' },
-  { key: 'surprised', label: '놀람', emoji: '😲' },
-  { key: 'curious', label: '호기심', emoji: '🤔' },
-  { key: 'anxious', label: '불안', emoji: '😰' },
-  { key: 'tired', label: '피로', emoji: '😩' },
-  { key: 'disappointed', label: '실망', emoji: '😞' },
-  { key: 'confused', label: '당혹', emoji: '😕' },
+  { key: 'happy', get label() { return tx("t17"); }, emoji: '😊' },
+  { key: 'sad', get label() { return tx("t18"); }, emoji: '😢' },
+  { key: 'angry', get label() { return tx("t19"); }, emoji: '😠' },
+  { key: 'surprised', get label() { return tx("t20"); }, emoji: '😲' },
+  { key: 'curious', get label() { return tx("t21"); }, emoji: '🤔' },
+  { key: 'anxious', get label() { return tx("t22"); }, emoji: '😰' },
+  { key: 'tired', get label() { return tx("t23"); }, emoji: '😩' },
+  { key: 'disappointed', get label() { return tx("t24"); }, emoji: '😞' },
+  { key: 'confused', get label() { return tx("t25"); }, emoji: '😕' },
 ];
 
 export default function PersonaEditorModal({ persona, onClose, onSaved }: {
@@ -55,6 +57,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (p: PersonaEditData) => void;
 }) {
+  useTranslation();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const expressionInputRef = useRef<HTMLInputElement>(null);
@@ -120,7 +123,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
       setAvatarUrl(result.objectPath);
       syncNeutralExpression(result.objectPath, toMediaUrl(result.objectPath));
     } else {
-      toast({ title: "이미지 업로드 실패", variant: "destructive" });
+      toast({ title: tx("t26"), variant: "destructive" });
     }
     e.target.value = "";
   };
@@ -148,7 +151,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
     if (result) {
       setExpressions(prev => ({ ...prev, [emotionKey]: result.objectPath }));
     } else {
-      toast({ title: "표정 이미지 업로드 실패", variant: "destructive" });
+      toast({ title: tx("t27"), variant: "destructive" });
       setExpressionPreviews(prev => { const n = { ...prev }; delete n[emotionKey]; return n; });
     }
     e.target.value = "";
@@ -173,7 +176,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.details || err.error || "이미지 생성에 실패했습니다.");
+        throw new Error(err.details || err.error || tx("t28"));
       }
       const data = await res.json();
       setAvatarUrl(data.objectPath);
@@ -183,11 +186,11 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas/discover"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas/featured"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas", persona.id] });
-      toast({ title: "AI 초상화 생성 완료!" });
+      toast({ title: tx("t29") });
     } catch (err: any) {
       toast({
-        title: "이미지 생성 실패",
-        description: err.message || "잠시 후 다시 시도해주세요.",
+        title: tx("t30"),
+        description: err.message || tx("t31"),
         variant: "destructive"
       });
     } finally {
@@ -213,7 +216,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
         const res = await apiRequest("POST", `/api/user-personas/${persona.id}/generate-expression/${emotion}`, {});
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.details || err.error || `${emotion} 생성 실패`);
+          throw new Error(err.details || err.error || tx("t32", { p0: emotion }));
         }
         const data = await res.json();
         setExpressions(prev => ({ ...prev, [emotion]: data.objectPath }));
@@ -231,11 +234,11 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
     setExpressionProgress(null);
 
     if (successCount === total) {
-      toast({ title: `표정 이미지 ${successCount}개 생성 완료!` });
+      toast({ title: tx("t33", { p0: successCount }) });
     } else if (successCount > 0) {
-      toast({ title: `표정 이미지 ${successCount}/${total}개 생성 완료`, description: lastError || undefined, variant: "destructive" });
+      toast({ title: tx("t34", { p0: successCount, p1: total }), description: lastError || undefined, variant: "destructive" });
     } else {
-      toast({ title: "표정 생성 실패", description: lastError || "잠시 후 다시 시도해주세요.", variant: "destructive" });
+      toast({ title: tx("t35"), description: lastError || tx("t31"), variant: "destructive" });
     }
   };
 
@@ -247,16 +250,16 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
       const res = await apiRequest("POST", `/api/user-personas/${persona.id}/generate-expression/${emotionKey}`, {});
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.details || err.error || "재생성에 실패했습니다.");
+        throw new Error(err.details || err.error || tx("t36"));
       }
       const data = await res.json();
       setExpressions(prev => ({ ...prev, [emotionKey]: data.objectPath }));
       setExpressionPreviews(prev => ({ ...prev, [emotionKey]: toMediaUrl(data.objectPath) }));
-      toast({ title: "표정 이미지 재생성 완료" });
+      toast({ title: tx("t37") });
     } catch (err: any) {
       toast({
-        title: "재생성 실패",
-        description: err.message || "잠시 후 다시 시도해주세요.",
+        title: tx("t38"),
+        description: err.message || tx("t31"),
         variant: "destructive"
       });
     } finally {
@@ -273,10 +276,10 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas/discover"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas/featured"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas", persona?.id] });
-      toast({ title: persona ? "페르소나가 수정됐어요" : "페르소나가 만들어졌어요!" });
+      toast({ title: persona ? tx("t39") : tx("t40") });
       onSaved(data);
     },
-    onError: () => toast({ title: "저장 실패", variant: "destructive" }),
+    onError: () => toast({ title: tx("t41"), variant: "destructive" }),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -285,7 +288,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
     saveMutation.mutate({
       name: form.name.trim(),
       description: form.description.trim(),
-      greeting: form.greeting.trim() || `안녕하세요! 저는 ${form.name.trim()}입니다.`,
+      greeting: form.greeting.trim() || tx("t42", { p0: form.name.trim() }),
       avatarUrl,
       expressions: Object.keys(expressions).length > 0 ? expressions : null,
       personality: {
@@ -308,7 +311,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
         <div className="flex items-center justify-between p-5 border-b">
-          <h2 className="text-lg font-bold text-slate-900">{persona ? "페르소나 수정" : "새 페르소나 만들기"}</h2>
+          <h2 className="text-lg font-bold text-slate-900">{persona ? tx("t43") : tx("t44")}</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
@@ -344,7 +347,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
                 className="text-xs text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1 disabled:opacity-50"
               >
                 <ImageIcon className="w-3 h-3" />
-                {isUploading && !uploadingEmotion ? "업로드 중..." : avatarPreview ? "이미지 변경" : "이미지 추가"}
+                {isUploading && !uploadingEmotion ? tx("t45") : avatarPreview ? tx("t46") : tx("t47")}
               </button>
 
               {persona?.id && (
@@ -354,19 +357,19 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
                     type="button"
                     onClick={handleGenerateImage}
                     disabled={!canGenerateImage}
-                    title={!persona?.id ? "저장 후 AI 생성을 사용할 수 있어요" : "AI로 캐릭터 초상화 생성"}
+                    title={!persona?.id ? tx("t48") : tx("t49")}
                     className="text-xs text-violet-600 hover:text-violet-700 font-medium flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {isGeneratingImage
-                      ? <><Loader2 className="w-3 h-3 animate-spin" /> 생성 중...</>
-                      : <><Wand2 className="w-3 h-3" /> AI 초상화 생성</>}
+                      ? <><Loader2 className="w-3 h-3 animate-spin" />{" "}{tx("t50")}</>
+                      : <><Wand2 className="w-3 h-3" />{" "}{tx("t51")}</>}
                   </button>
                 </>
               )}
             </div>
 
             {isGeneratingImage && (
-              <p className="text-xs text-violet-500 animate-pulse">Gemini AI가 캐릭터 이미지를 생성하고 있어요...</p>
+              <p className="text-xs text-violet-500 animate-pulse">{tx("t52")}</p>
             )}
 
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
@@ -374,36 +377,36 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
           </div>
 
           <div>
-            <Label>이름 *</Label>
-            <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder="예: 친절한 멘토, 역사학자 김박사" className="mt-1" required />
+            <Label>{tx("t53")}</Label>
+            <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder={tx("t54")} className="mt-1" required />
           </div>
           <div>
-            <Label>소개</Label>
-            <AutoResizeTextarea value={form.description} onChange={e => set("description", e.target.value)} placeholder="이 페르소나는 어떤 캐릭터인가요?" className="mt-1" />
+            <Label>{tx("t55")}</Label>
+            <AutoResizeTextarea value={form.description} onChange={e => set("description", e.target.value)} placeholder={tx("t56")} className="mt-1" />
           </div>
           <div>
-            <Label>첫 인사말</Label>
-            <AutoResizeTextarea value={form.greeting} onChange={e => set("greeting", e.target.value)} placeholder="대화 시작 시 AI가 먼저 하는 말" className="mt-1" />
+            <Label>{tx("t57")}</Label>
+            <AutoResizeTextarea value={form.greeting} onChange={e => set("greeting", e.target.value)} placeholder={tx("t58")} className="mt-1" />
           </div>
           <div>
-            <Label>배경 스토리</Label>
-            <AutoResizeTextarea value={form.background} onChange={e => set("background", e.target.value)} placeholder="캐릭터의 직업, 경험, 세계관 등" className="mt-1" />
+            <Label>{tx("t59")}</Label>
+            <AutoResizeTextarea value={form.background} onChange={e => set("background", e.target.value)} placeholder={tx("t60")} className="mt-1" />
           </div>
           <div>
-            <Label>성격 특성</Label>
-            <Input value={form.traits} onChange={e => set("traits", e.target.value)} placeholder="예: 유머러스, 직설적, 공감 능력 뛰어남 (쉼표로 구분)" className="mt-1" />
+            <Label>{tx("t61")}</Label>
+            <Input value={form.traits} onChange={e => set("traits", e.target.value)} placeholder={tx("t62")} className="mt-1" />
           </div>
           <div>
-            <Label>대화 방식</Label>
-            <Input value={form.communicationStyle} onChange={e => set("communicationStyle", e.target.value)} placeholder="예: 따뜻하고 격려적인 말투로 소통" className="mt-1" />
+            <Label>{tx("t63")}</Label>
+            <Input value={form.communicationStyle} onChange={e => set("communicationStyle", e.target.value)} placeholder={tx("t64")} className="mt-1" />
           </div>
           <div>
-            <Label>말투 스타일</Label>
-            <Input value={form.speechStyle} onChange={e => set("speechStyle", e.target.value)} placeholder='예: "~네요", "~죠?" 같은 편안한 존댓말 사용' className="mt-1" />
+            <Label>{tx("t65")}</Label>
+            <Input value={form.speechStyle} onChange={e => set("speechStyle", e.target.value)} placeholder={tx("t66")} className="mt-1" />
           </div>
           <div>
-            <Label>태그</Label>
-            <Input value={form.tags} onChange={e => set("tags", e.target.value)} placeholder="예: 멘토, 역사, 철학 (쉼표로 구분)" className="mt-1" />
+            <Label>{tx("t67")}</Label>
+            <Input value={form.tags} onChange={e => set("tags", e.target.value)} placeholder={tx("t68")} className="mt-1" />
           </div>
 
           {/* ── 표정 이미지 설정 ── */}
@@ -415,7 +418,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
                 className="flex-1 flex items-center gap-2 px-4 py-3 text-left"
               >
                 <Sparkles className="w-4 h-4 text-violet-500 flex-shrink-0" />
-                <span className="text-sm font-medium text-slate-700">표정 이미지 설정</span>
+                <span className="text-sm font-medium text-slate-700">{tx("t69")}</span>
                 {expressionCount > 0 && (
                   <span className="text-xs bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded-full">{expressionCount}/10</span>
                 )}
@@ -426,12 +429,12 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
                   type="button"
                   onClick={handleGenerateExpressions}
                   disabled={!canGenerateExpressions}
-                  title={!avatarUrl ? "기본 이미지를 먼저 등록하거나 생성해주세요" : "AI로 10가지 표정 이미지 자동 생성"}
+                  title={!avatarUrl ? tx("t70") : tx("t71")}
                   className="flex items-center gap-1 px-3 py-3 text-xs font-medium text-violet-600 hover:text-violet-700 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 whitespace-nowrap"
                 >
                   {isGeneratingExpressions
-                    ? <><Loader2 className="w-3 h-3 animate-spin" />{expressionProgress ? `${expressionProgress.done}/${expressionProgress.total}` : "생성 중..."}</>
-                    : <><Wand2 className="w-3 h-3" />AI 일괄 생성</>}
+                    ? <><Loader2 className="w-3 h-3 animate-spin" />{expressionProgress ? `${expressionProgress.done}/${expressionProgress.total}` : tx("t50")}</>
+                    : <><Wand2 className="w-3 h-3" />{tx("t72")}</>}
                 </button>
               )}
 
@@ -449,20 +452,20 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
                 {isGeneratingExpressions && (
                   <div className="flex items-center gap-2 text-xs text-violet-600 bg-violet-50 px-3 py-2 rounded-lg">
                     <Loader2 className="w-3.5 h-3.5 animate-spin flex-shrink-0" />
-                    <span>Gemini AI가 표정 이미지를 순서대로 생성하고 있어요. 약 2~3분 소요됩니다...</span>
+                    <span>{tx("t73")}</span>
                   </div>
                 )}
                 {!persona?.id && (
                   <p className="text-xs text-amber-600 bg-amber-50 px-3 py-2 rounded-lg">
-                    저장 후 AI 자동 생성 기능을 사용할 수 있어요.
+                    {tx("t74")}
                   </p>
                 )}
                 {!avatarUrl && persona?.id && (
                   <p className="text-xs text-slate-500 bg-slate-50 px-3 py-2 rounded-lg">
-                    기본 이미지를 업로드하거나 AI 초상화를 생성하면 표정 이미지 자동 생성을 사용할 수 있어요.
+                    {tx("t75")}
                   </p>
                 )}
-                <p className="text-xs text-slate-500">각 감정에 맞는 캐릭터 이미지를 업로드하면 대화 중 AI 감정에 따라 자동으로 전환됩니다.</p>
+                <p className="text-xs text-slate-500">{tx("t76")}</p>
                 <div className="grid grid-cols-5 gap-2">
                   {EXPRESSION_KEYS.map(({ key, label, emoji }) => {
                     const preview = expressionPreviews[key];
@@ -502,7 +505,7 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
                                     type="button"
                                     onClick={(ev) => handleRegenerateExpression(key, ev)}
                                     className="p-0.5 rounded hover:bg-white/20"
-                                    title="AI로 재생성"
+                                    title={tx("t77")}
                                   >
                                     <RefreshCw className="w-3 h-3 text-white" />
                                   </button>
@@ -531,14 +534,14 @@ export default function PersonaEditorModal({ persona, onClose, onSaved }: {
             <Switch id="isPublic" checked={form.isPublic} onCheckedChange={v => set("isPublic", v)} />
             <Label htmlFor="isPublic" className="cursor-pointer">
               {form.isPublic
-                ? <span className="text-emerald-600 flex items-center gap-1"><Globe className="w-3.5 h-3.5" />공개 — 누구나 대화 가능</span>
-                : <span className="text-slate-500 flex items-center gap-1"><Lock className="w-3.5 h-3.5" />비공개 — 나만 사용</span>}
+                ? <span className="text-emerald-600 flex items-center gap-1"><Globe className="w-3.5 h-3.5" />{tx("t78")}</span>
+                : <span className="text-slate-500 flex items-center gap-1"><Lock className="w-3.5 h-3.5" />{tx("t79")}</span>}
             </Label>
           </div>
           <div className="flex gap-3 pt-2">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>취소</Button>
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>{tx("t80")}</Button>
             <Button type="submit" className="flex-1 bg-emerald-600 hover:bg-emerald-700" disabled={saveMutation.isPending || isUploading || isGeneratingImage || isGeneratingExpressions}>
-              {saveMutation.isPending ? "저장 중..." : persona ? "수정 완료" : "만들기"}
+              {saveMutation.isPending ? tx("t81") : persona ? tx("t82") : tx("t2")}
             </Button>
           </div>
         </form>

@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
@@ -26,27 +28,29 @@ import {
   Globe, Lock, User, Sparkles
 } from "lucide-react";
 
-const personaFormSchema = z.object({
-  name: z.string().min(1, "이름을 입력해 주세요").max(50, "이름은 50자 이하로 입력해 주세요"),
-  description: z.string().max(300, "소개는 300자 이하로 입력해 주세요").default(""),
-  greeting: z.string().max(500, "첫 인사말은 500자 이하로 입력해 주세요").default(""),
-  tags: z.string().max(200, "태그는 200자 이하로 입력해 주세요").default(""),
+const buildPersonaFormSchema = () => z.object({
+  name: z.string().min(1, tx("t276")).max(50, tx("t277")),
+  description: z.string().max(300, tx("t278")).default(""),
+  greeting: z.string().max(500, tx("t279")).default(""),
+  tags: z.string().max(200, tx("t280")).default(""),
   isPublic: z.boolean().default(false),
-  traits: z.string().max(200, "성격 특성은 200자 이하로 입력해 주세요").default(""),
-  communicationStyle: z.string().max(200, "대화 방식은 200자 이하로 입력해 주세요").default(""),
-  background: z.string().max(500, "배경 스토리는 500자 이하로 입력해 주세요").default(""),
-  speechStyle: z.string().max(200, "말투 스타일은 200자 이하로 입력해 주세요").default(""),
+  traits: z.string().max(200, tx("t281")).default(""),
+  communicationStyle: z.string().max(200, tx("t282")).default(""),
+  background: z.string().max(500, tx("t283")).default(""),
+  speechStyle: z.string().max(200, tx("t284")).default(""),
 });
 
-type PersonaFormData = z.infer<typeof personaFormSchema>;
+type PersonaFormSchema = ReturnType<typeof buildPersonaFormSchema>;
+type PersonaFormData = z.infer<PersonaFormSchema>;
 
 const STEPS = [
-  { label: "기본 정보", icon: User },
-  { label: "성격·배경", icon: Sparkles },
-  { label: "아바타", icon: Camera },
+  { get label() { return tx("t285"); }, icon: User },
+  { get label() { return tx("t286"); }, icon: Sparkles },
+  { get label() { return tx("t287"); }, icon: Camera },
 ];
 
 export default function PersonaCreatePage() {
+  useTranslation();
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,8 +60,8 @@ export default function PersonaCreatePage() {
   const [avatarObjectPath, setAvatarObjectPath] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
-  const form = useForm<z.input<typeof personaFormSchema>, unknown, PersonaFormData>({
-    resolver: zodResolver(personaFormSchema),
+  const form = useForm<z.input<PersonaFormSchema>, unknown, PersonaFormData>({
+    resolver: zodResolver(buildPersonaFormSchema()),
     defaultValues: {
       name: "",
       description: "",
@@ -86,7 +90,7 @@ export default function PersonaCreatePage() {
     if (result) {
       setAvatarObjectPath(result.objectPath);
     } else {
-      toast({ title: "이미지 업로드 실패", variant: "destructive" });
+      toast({ title: tx("t26"), variant: "destructive" });
     }
   };
 
@@ -95,7 +99,7 @@ export default function PersonaCreatePage() {
       apiRequest("POST", "/api/user-personas", {
         name: data.name.trim(),
         description: data.description.trim(),
-        greeting: data.greeting.trim() || `안녕하세요! 저는 ${data.name.trim()}입니다.`,
+        greeting: data.greeting.trim() || tx("t42", { p0: data.name.trim() }),
         avatarUrl: avatarObjectPath,
         personality: {
           traits: data.traits.split(",").map(t => t.trim()).filter(Boolean),
@@ -110,10 +114,10 @@ export default function PersonaCreatePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas/discover"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user-personas/featured"] });
-      toast({ title: "캐릭터가 만들어졌어요!" });
+      toast({ title: tx("t288") });
       navigate(`/persona/${created.id}`);
     },
-    onError: () => toast({ title: "저장 실패", variant: "destructive" }),
+    onError: () => toast({ title: tx("t41"), variant: "destructive" }),
   });
 
   const handleNextStep = async () => {
@@ -138,7 +142,7 @@ export default function PersonaCreatePage() {
     <PersonaLayout>
       <div className="max-w-xl mx-auto w-full px-6 py-6">
 
-        <h1 className="text-2xl font-bold text-slate-800 mb-6">새 캐릭터 만들기</h1>
+        <h1 className="text-2xl font-bold text-slate-800 mb-6">{tx("t289")}</h1>
 
         <div className="flex items-center gap-2 mb-8">
           {STEPS.map((s, i) => (
@@ -170,9 +174,9 @@ export default function PersonaCreatePage() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>이름 <span className="text-red-500">*</span></FormLabel>
+                      <FormLabel>{tx("t290")}{" "}<span className="text-red-500">*</span></FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="예: 친절한 멘토, 역사학자 김박사" autoFocus />
+                        <Input {...field} placeholder={tx("t54")} autoFocus />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -183,9 +187,9 @@ export default function PersonaCreatePage() {
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>소개</FormLabel>
+                      <FormLabel>{tx("t55")}</FormLabel>
                       <FormControl>
-                        <AutoResizeTextarea {...field} placeholder="이 캐릭터는 어떤 AI인가요?" />
+                        <AutoResizeTextarea {...field} placeholder={tx("t291")} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -196,11 +200,11 @@ export default function PersonaCreatePage() {
                   name="greeting"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>첫 인사말</FormLabel>
+                      <FormLabel>{tx("t57")}</FormLabel>
                       <FormControl>
                         <AutoResizeTextarea
                           {...field}
-                          placeholder="대화 시작 시 AI가 먼저 하는 말 (비워두면 자동 설정)"
+                          placeholder={tx("t292")}
                         />
                       </FormControl>
                       <FormMessage />
@@ -212,9 +216,9 @@ export default function PersonaCreatePage() {
                   name="tags"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>태그</FormLabel>
+                      <FormLabel>{tx("t67")}</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="예: 멘토, 역사, 철학 (쉼표로 구분)" />
+                        <Input {...field} placeholder={tx("t68")} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -231,8 +235,8 @@ export default function PersonaCreatePage() {
                         </FormControl>
                         <Label className="cursor-pointer">
                           {field.value
-                            ? <span className="text-emerald-600 flex items-center gap-1"><Globe className="w-3.5 h-3.5" />공개 — 누구나 대화 가능</span>
-                            : <span className="text-slate-500 flex items-center gap-1"><Lock className="w-3.5 h-3.5" />비공개 — 나만 사용</span>
+                            ? <span className="text-emerald-600 flex items-center gap-1"><Globe className="w-3.5 h-3.5" />{tx("t78")}</span>
+                            : <span className="text-slate-500 flex items-center gap-1"><Lock className="w-3.5 h-3.5" />{tx("t79")}</span>
                           }
                         </Label>
                       </div>
@@ -249,9 +253,9 @@ export default function PersonaCreatePage() {
                   name="traits"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>성격 특성</FormLabel>
+                      <FormLabel>{tx("t61")}</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="예: 유머러스, 직설적, 공감 능력 뛰어남 (쉼표로 구분)" />
+                        <Input {...field} placeholder={tx("t62")} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -262,9 +266,9 @@ export default function PersonaCreatePage() {
                   name="communicationStyle"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>대화 방식</FormLabel>
+                      <FormLabel>{tx("t63")}</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="예: 따뜻하고 격려적인 말투로 소통" />
+                        <Input {...field} placeholder={tx("t64")} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -275,9 +279,9 @@ export default function PersonaCreatePage() {
                   name="speechStyle"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>말투 스타일</FormLabel>
+                      <FormLabel>{tx("t65")}</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder='예: "~네요", "~죠?" 같은 편안한 존댓말 사용' />
+                        <Input {...field} placeholder={tx("t66")} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -288,9 +292,9 @@ export default function PersonaCreatePage() {
                   name="background"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>배경 스토리</FormLabel>
+                      <FormLabel>{tx("t59")}</FormLabel>
                       <FormControl>
-                        <AutoResizeTextarea {...field} placeholder="캐릭터의 직업, 경험, 세계관 등" />
+                        <AutoResizeTextarea {...field} placeholder={tx("t60")} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -327,7 +331,7 @@ export default function PersonaCreatePage() {
                     className="text-sm text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <ImageIcon className="w-4 h-4" />
-                    {isUploading ? "업로드 중..." : avatarPreview ? "이미지 변경" : "이미지 추가"}
+                    {isUploading ? tx("t45") : avatarPreview ? tx("t46") : tx("t47")}
                   </button>
                   <input
                     ref={fileInputRef}
@@ -338,13 +342,13 @@ export default function PersonaCreatePage() {
                   />
                   {!avatarPreview && (
                     <p className="text-sm text-slate-400 text-center">
-                      이미지를 추가하지 않으면<br />이름 첫 두 글자로 자동 생성됩니다
+                      {tx("t293")}<br />{tx("t294")}
                     </p>
                   )}
                 </div>
 
                 <div className="mt-6 p-4 bg-slate-50 rounded-xl">
-                  <p className="text-xs text-slate-500 mb-2 font-medium">캐릭터 요약</p>
+                  <p className="text-xs text-slate-500 mb-2 font-medium">{tx("t295")}</p>
                   <p className="font-semibold text-slate-800">{watchedName}</p>
                   {watchedDescription && <p className="text-sm text-slate-500 mt-0.5">{watchedDescription}</p>}
                   {tagsPreview.length > 0 && (
@@ -356,7 +360,7 @@ export default function PersonaCreatePage() {
                   )}
                   <div className="flex items-center gap-1.5 mt-2 text-xs text-slate-500">
                     {watchedIsPublic ? <Globe className="w-3 h-3 text-emerald-500" /> : <Lock className="w-3 h-3" />}
-                    {watchedIsPublic ? "공개" : "비공개"}
+                    {watchedIsPublic ? tx("t261") : tx("t262")}
                   </div>
                 </div>
               </div>
@@ -365,12 +369,12 @@ export default function PersonaCreatePage() {
             <div className="flex gap-3 mt-6">
               {step > 0 && (
                 <Button type="button" variant="outline" onClick={() => setStep(s => s - 1)} className="flex-1 gap-2">
-                  <ArrowLeft className="w-4 h-4" />이전
+                  <ArrowLeft className="w-4 h-4" />{tx("t296")}
                 </Button>
               )}
               {step < STEPS.length - 1 ? (
                 <Button type="button" onClick={handleNextStep} className="flex-1 bg-emerald-600 hover:bg-emerald-700 gap-2">
-                  다음 <ArrowRight className="w-4 h-4" />
+                  {tx("t297")}{" "}<ArrowRight className="w-4 h-4" />
                 </Button>
               ) : (
                 <Button
@@ -378,7 +382,7 @@ export default function PersonaCreatePage() {
                   disabled={saveMutation.isPending || isUploading}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700 gap-2"
                 >
-                  {saveMutation.isPending ? "저장 중..." : <><Check className="w-4 h-4" />캐릭터 완성하기</>}
+                  {saveMutation.isPending ? tx("t81") : <><Check className="w-4 h-4" />{tx("t298")}</>}
                 </Button>
               )}
             </div>

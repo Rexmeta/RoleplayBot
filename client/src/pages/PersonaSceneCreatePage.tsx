@@ -1,3 +1,5 @@
+import { personaXText as tx, genreLabel } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useLocation, useParams } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -38,6 +40,7 @@ const defaultForm: SceneFormData = {
 };
 
 export default function PersonaSceneCreatePage() {
+  useTranslation();
   const [, navigate] = useLocation();
   const params = useParams<{ id?: string }>();
   const editId = params.id || null;
@@ -63,7 +66,7 @@ export default function PersonaSceneCreatePage() {
       setForm({
         title: existingScene.title || "",
         description: existingScene.description || "",
-        genre: existingScene.genre || "일상",
+        genre: existingScene.genre || tx("t102"),
         setting: existingScene.setting || "",
         mood: existingScene.mood || "",
         openingLine: existingScene.openingLine || "",
@@ -92,11 +95,11 @@ export default function PersonaSceneCreatePage() {
         : apiRequest("POST", "/api/persona-user-scenes", payload).then(r => r.json()),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/persona-user-scenes"] });
-      toast({ title: isEditMode ? "장면이 수정됐어요!" : "장면이 생성됐어요!" });
+      toast({ title: isEditMode ? tx("t336") : tx("t337") });
       navigate(`/persona/scene/${isEditMode ? editId : data.id}`);
     },
     onError: (err: any) => {
-      toast({ title: isEditMode ? "장면 수정 실패" : "장면 생성 실패", description: err.message, variant: "destructive" });
+      toast({ title: isEditMode ? tx("t338") : tx("t339"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -104,7 +107,7 @@ export default function PersonaSceneCreatePage() {
     mutationFn: () =>
       apiRequest("POST", "/api/persona-user-scenes/generate", {
         idea: aiIdea,
-        personaName: "캐릭터",
+        personaName: tx("t6"),
       }).then(r => r.json()),
     onSuccess: (data) => {
       setForm(prev => ({
@@ -116,10 +119,10 @@ export default function PersonaSceneCreatePage() {
         genre: data.genre || prev.genre,
       }));
       setShowAiGenerator(false);
-      toast({ title: "AI가 장면을 생성했어요!", description: "내용을 확인하고 필요하면 수정하세요." });
+      toast({ title: tx("t340"), description: tx("t341") });
     },
     onError: (err: any) => {
-      toast({ title: "AI 생성 실패", description: err.message, variant: "destructive" });
+      toast({ title: tx("t342"), description: err.message, variant: "destructive" });
     },
   });
 
@@ -149,7 +152,7 @@ export default function PersonaSceneCreatePage() {
     else createMutation.mutate();
   };
 
-  const stepLabels = ["기본 정보", "장면 설정", "태그 & 공개"];
+  const stepLabels = [tx("k_basic"), tx("k_sceneSetup"), tx("k_tagsPublic")];
 
   return (
     <PersonaLayout>
@@ -163,8 +166,8 @@ export default function PersonaSceneCreatePage() {
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">{isEditMode ? "장면 수정" : "장면 만들기"}</h1>
-            <p className="text-sm text-slate-500">{isEditMode ? "장면 내용을 수정해요" : "캐릭터와의 대화에 사용할 장면을 만들어요"}</p>
+            <h1 className="text-xl font-bold text-slate-900">{isEditMode ? tx("t343") : tx("t5")}</h1>
+            <p className="text-sm text-slate-500">{isEditMode ? tx("t344") : tx("t345")}</p>
           </div>
         </div>
 
@@ -198,7 +201,7 @@ export default function PersonaSceneCreatePage() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Wand2 className="w-4 h-4 text-emerald-600" />
-                <h3 className="text-sm font-semibold text-emerald-800">AI 장면 자동 생성</h3>
+                <h3 className="text-sm font-semibold text-emerald-800">{tx("t346")}</h3>
               </div>
               <button onClick={() => setShowAiGenerator(false)} className="p-1 rounded-lg hover:bg-white/50 text-slate-400">
                 <X className="w-4 h-4" />
@@ -207,7 +210,7 @@ export default function PersonaSceneCreatePage() {
             <AutoResizeTextarea
               value={aiIdea}
               onChange={e => setAiIdea(e.target.value)}
-              placeholder="예: '카페에서 우연히 만난 소설 속 탐정', '우주선에서 갑작스러운 조난 상황', '첫 출근날 만난 선배'"
+              placeholder={tx("t347")}
               className="text-sm bg-white border-emerald-200 focus:border-emerald-400 mb-3"
               disabled={aiGenerateMutation.isPending}
             />
@@ -217,9 +220,9 @@ export default function PersonaSceneCreatePage() {
               className="w-full bg-emerald-600 hover:bg-emerald-700 gap-2"
             >
               {aiGenerateMutation.isPending ? (
-                <><Loader2 className="w-4 h-4 animate-spin" />AI가 장면을 만드는 중...</>
+                <><Loader2 className="w-4 h-4 animate-spin" />{tx("t348")}</>
               ) : (
-                <><Sparkles className="w-4 h-4" />AI로 장면 생성</>
+                <><Sparkles className="w-4 h-4" />{tx("t349")}</>
               )}
             </Button>
           </div>
@@ -232,7 +235,7 @@ export default function PersonaSceneCreatePage() {
           {step === 1 && (
             <div className="space-y-5">
               <div className="flex items-center justify-between mb-2">
-                <h2 className="text-base font-bold text-slate-800">기본 정보</h2>
+                <h2 className="text-base font-bold text-slate-800">{tx("t285")}</h2>
                 <Button
                   variant="outline"
                   size="sm"
@@ -240,35 +243,35 @@ export default function PersonaSceneCreatePage() {
                   className="gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
-                  AI로 생성
+                  {tx("t350")}
                 </Button>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">장면 제목 <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{tx("t351")}{" "}<span className="text-red-500">*</span></label>
                 <Input
                   value={form.title}
                   onChange={e => update("title", e.target.value)}
-                  placeholder="예: 카페에서의 우연한 만남"
+                  placeholder={tx("t352")}
                   maxLength={100}
                 />
-                <p className="text-[11px] text-slate-400 mt-1">{form.title.length}/100자</p>
+                <p className="text-[11px] text-slate-400 mt-1">{tx("t353", { p0: form.title.length })}</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">장면 설명</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{tx("t354")}</label>
                 <AutoResizeTextarea
                   value={form.description}
                   onChange={e => update("description", e.target.value)}
-                  placeholder="이 장면에 대해 간략하게 설명해주세요"
+                  placeholder={tx("t355")}
                   maxLength={500}
                   className="text-sm"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">{form.description.length}/500자</p>
+                <p className="text-[11px] text-slate-400 mt-1">{tx("t356", { p0: form.description.length })}</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">장르 선택</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">{tx("t357")}</label>
                 <div className="flex flex-wrap gap-2">
                   {GENRES.map(g => (
                     <button
@@ -280,7 +283,7 @@ export default function PersonaSceneCreatePage() {
                           : "bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700"
                       }`}
                     >
-                      {g}
+                      {genreLabel(g)}
                     </button>
                   ))}
                 </div>
@@ -291,46 +294,46 @@ export default function PersonaSceneCreatePage() {
           {/* Step 2: 장면 설정 */}
           {step === 2 && (
             <div className="space-y-5">
-              <h2 className="text-base font-bold text-slate-800 mb-2">장면 설정</h2>
+              <h2 className="text-base font-bold text-slate-800 mb-2">{tx("t128")}</h2>
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />배경 상황
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />{tx("t358")}
                 </label>
                 <AutoResizeTextarea
                   value={form.setting}
                   onChange={e => update("setting", e.target.value)}
-                  placeholder="장면의 배경과 상황을 구체적으로 설명해주세요. 예: '비 오는 오후, 작은 카페의 창가 자리. 두 사람은 우연히 우산을 바꿔 가져갔다는 걸 알게 되었다.'"
+                  placeholder={tx("t359")}
                   maxLength={1000}
                   className="text-sm"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">{form.setting.length}/1000자</p>
+                <p className="text-[11px] text-slate-400 mt-1">{tx("t137", { p0: form.setting.length })}</p>
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                  <Wind className="w-3.5 h-3.5 text-slate-400" />분위기
+                  <Wind className="w-3.5 h-3.5 text-slate-400" />{tx("t146")}
                 </label>
                 <Input
                   value={form.mood}
                   onChange={e => update("mood", e.target.value)}
-                  placeholder="예: 설레고 따뜻한, 긴장감 넘치는, 신비롭고 음산한"
+                  placeholder={tx("t360")}
                   maxLength={100}
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-slate-400" />AI 캐릭터 첫 대사
+                  <MessageSquare className="w-3.5 h-3.5 text-slate-400" />{tx("t361")}
                 </label>
                 <AutoResizeTextarea
                   value={form.openingLine}
                   onChange={e => update("openingLine", e.target.value)}
-                  placeholder="장면이 시작될 때 AI 캐릭터가 건넬 첫 마디를 작성해주세요. 비워두면 AI가 자동으로 생성합니다."
+                  placeholder={tx("t362")}
                   maxLength={500}
                   className="text-sm"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">{form.openingLine.length}/500자</p>
+                <p className="text-[11px] text-slate-400 mt-1">{tx("t356", { p0: form.openingLine.length })}</p>
               </div>
             </div>
           )}
@@ -338,16 +341,16 @@ export default function PersonaSceneCreatePage() {
           {/* Step 3: 태그 & 공개 */}
           {step === 3 && (
             <div className="space-y-5">
-              <h2 className="text-base font-bold text-slate-800 mb-2">태그 & 공개 설정</h2>
+              <h2 className="text-base font-bold text-slate-800 mb-2">{tx("t363")}</h2>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">태그</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{tx("t67")}</label>
                 <div className="flex gap-2 mb-2">
                   <Input
                     value={tagInput}
                     onChange={e => setTagInput(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addTag(); }}}
-                    placeholder="태그 입력 후 Enter"
+                    placeholder={tx("t364")}
                     maxLength={30}
                     className="flex-1"
                   />
@@ -367,7 +370,7 @@ export default function PersonaSceneCreatePage() {
                     ))}
                   </div>
                 )}
-                <p className="text-[11px] text-slate-400 mt-1">최대 10개 ({form.tags.length}/10)</p>
+                <p className="text-[11px] text-slate-400 mt-1">{tx("t365", { p0: form.tags.length })}</p>
               </div>
 
               <div className="border border-slate-200 rounded-xl p-4">
@@ -384,10 +387,10 @@ export default function PersonaSceneCreatePage() {
                     )}
                     <div>
                       <p className="text-sm font-semibold text-slate-800">
-                        {form.isPublic ? "공개" : "비공개"}
+                        {form.isPublic ? tx("t261") : tx("t262")}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {form.isPublic ? "다른 사용자가 이 장면을 탐색하고 사용할 수 있어요" : "나만 사용할 수 있어요"}
+                        {form.isPublic ? tx("t366") : tx("t367")}
                       </p>
                     </div>
                   </div>
@@ -403,9 +406,9 @@ export default function PersonaSceneCreatePage() {
               {/* Preview */}
               {(form.title || form.setting) && (
                 <div className="bg-slate-50 rounded-xl p-4 space-y-3">
-                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">미리보기</h4>
+                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{tx("t368")}</h4>
                   {form.title && <p className="font-bold text-slate-800">{form.title}</p>}
-                  {form.genre && <Badge className="bg-emerald-100 text-emerald-700 text-[10px]">{form.genre}</Badge>}
+                  {form.genre && <Badge className="bg-emerald-100 text-emerald-700 text-[10px]">{genreLabel(form.genre)}</Badge>}
                   {form.setting && (
                     <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">{form.setting}</p>
                   )}
@@ -431,7 +434,7 @@ export default function PersonaSceneCreatePage() {
               onClick={() => setStep(step - 1)}
               className="flex-1"
             >
-              <ChevronLeft className="w-4 h-4 mr-1" />이전
+              <ChevronLeft className="w-4 h-4 mr-1" />{tx("t296")}
             </Button>
           )}
           <Button
@@ -440,11 +443,11 @@ export default function PersonaSceneCreatePage() {
             className="flex-1 bg-emerald-600 hover:bg-emerald-700"
           >
             {createMutation.isPending ? (
-              <><Loader2 className="w-4 h-4 animate-spin mr-1" />저장 중...</>
+              <><Loader2 className="w-4 h-4 animate-spin mr-1" />{tx("t81")}</>
             ) : step === totalSteps ? (
-              <>장면 저장하기 <Check className="w-4 h-4 ml-1" /></>
+              <>{tx("t369")}{" "}<Check className="w-4 h-4 ml-1" /></>
             ) : (
-              <>다음 <ChevronRight className="w-4 h-4 ml-1" /></>
+              <>{tx("t297")}{" "}<ChevronRight className="w-4 h-4 ml-1" /></>
             )}
           </Button>
         </div>

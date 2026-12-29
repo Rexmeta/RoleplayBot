@@ -1,3 +1,5 @@
+import { personaXText as tx } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { MapPin, Target, UserRound, Quote } from "lucide-react";
 import type { ComplexScenario } from "@/lib/scenario-system";
 
@@ -24,6 +26,7 @@ export function ScenarioContextBar({ scenario, closeNotice = "starts" }: {
   /** "starts": closing begins the conversation. "explicit": start stays an explicit action (e.g. live avatar mic). */
   closeNotice?: "starts" | "explicit";
 }) {
+  useTranslation();
   const scene = getScenarioScene(scenario);
   const isUserPersona = Boolean((scenario as any)?._userPersonaMode);
   const situation = scenario.context?.situation;
@@ -31,12 +34,12 @@ export function ScenarioContextBar({ scenario, closeNotice = "starts" }: {
   const objectives = isUserPersona ? [] : (scenario.objectives ?? []).filter(Boolean).slice(0, 4);
 
   return (
-    <section data-testid="scenario-context-bar" aria-label="대화 상황" className="mx-auto max-w-3xl space-y-3 text-slate-700">
+    <section data-testid="scenario-context-bar" aria-label={tx("t169")} className="mx-auto max-w-3xl space-y-3 text-slate-700">
       <header className="flex items-start gap-2">
         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-            {scene ? "장면" : "상황"}
+            {scene ? tx("t1") : tx("t170")}
           </p>
           <h2 className="text-sm font-semibold text-slate-900" data-testid="scenario-context-title">
             {scene?.title || scenario.title}
@@ -59,12 +62,12 @@ export function ScenarioContextBar({ scenario, closeNotice = "starts" }: {
       )}
 
       {!isUserPersona && (scenario.context as any)?.playerRoleText && (
-        <p className="text-xs leading-5 text-slate-600"><span className="font-semibold text-slate-800">내 역할 </span>{(scenario.context as any).playerRoleText}</p>
+        <p className="text-xs leading-5 text-slate-600"><span className="font-semibold text-slate-800">{tx("t171")}{" "}</span>{(scenario.context as any).playerRoleText}</p>
       )}
       {!isUserPersona && !(scenario.context as any)?.playerRoleText && role?.position && (
         <p className="flex items-start gap-2 text-xs leading-5 text-slate-600">
           <UserRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-          <span><span className="font-semibold text-slate-800">내 역할 </span>{role.position}{role.department ? ` · ${role.department}` : ""}{role.responsibility ? ` — ${role.responsibility}` : ""}</span>
+          <span><span className="font-semibold text-slate-800">{tx("t171")}{" "}</span>{role.position}{role.department ? ` · ${role.department}` : ""}{role.responsibility ? ` — ${role.responsibility}` : ""}</span>
         </p>
       )}
 
@@ -77,8 +80,8 @@ export function ScenarioContextBar({ scenario, closeNotice = "starts" }: {
 
       <p className="text-[11px] text-slate-400" data-testid="scenario-context-notice">
         {closeNotice === "starts"
-          ? "이 창을 닫으면 대화가 시작됩니다. 상단 손잡이로 언제든 다시 볼 수 있어요."
-          : "이 창을 닫아도 연결은 시작되지 않습니다. 준비되면 마이크 버튼을 눌러 시작하세요."}
+          ? tx("t172")
+          : tx("t173")}
       </p>
     </section>
   );

@@ -1,3 +1,5 @@
+import { personaXText as tx, genreLabel } from "@/lib/personaXText";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -52,7 +54,7 @@ const GENRE_FALLBACK_MAP: Record<string, string> = {
 function getSceneImage(scene: PersonaUserScene): string {
   if (SCENE_IMAGE_MAP[scene.id]) return SCENE_IMAGE_MAP[scene.id];
   const genreKey = Object.keys(GENRE_FALLBACK_MAP).find(k => scene.genre.includes(k));
-  return genreKey ? GENRE_FALLBACK_MAP[genreKey] : GENRE_FALLBACK_MAP["일상"];
+  return genreKey ? GENRE_FALLBACK_MAP[genreKey] : GENRE_FALLBACK_MAP[tx("t102")];
 }
 
 interface UserPersona {
@@ -75,12 +77,13 @@ interface UserPersona {
 type CategoryTab = "all" | "community" | "mine";
 
 const CATEGORY_TABS: { key: CategoryTab; label: string; icon: React.ElementType }[] = [
-  { key: "all", label: "전체", icon: Compass },
-  { key: "community", label: "커뮤니티", icon: Globe },
-  { key: "mine", label: "내 캐릭터", icon: User },
+  { key: "all", get label() { return tx("t254"); }, icon: Compass },
+  { key: "community", get label() { return tx("t299"); }, icon: Globe },
+  { key: "mine", get label() { return tx("t3"); }, icon: User },
 ];
 
 export default function PersonaDiscoveryPage() {
+  useTranslation();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
 
@@ -184,12 +187,12 @@ export default function PersonaDiscoveryPage() {
                   <p className="text-emerald-100 text-sm mt-1 line-clamp-2">{featured.description}</p>
                   <div className="flex items-center gap-4 mt-3 text-sm text-emerald-200">
                     <span className="flex items-center gap-1"><Heart className="w-3.5 h-3.5" />{featured.likeCount}</span>
-                    <span className="flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5" />{featured.chatCount}번 대화</span>
+                    <span className="flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5" />{tx("t239", { p0: featured.chatCount })}</span>
                   </div>
                   <div className="mt-4">
                     <Link href={`/persona/${featured.id}`}>
                       <Button size="sm" className="bg-white text-emerald-700 hover:bg-emerald-50 font-semibold">
-                        프로필 보기 <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                        {tx("t300")}{" "}<ChevronRight className="w-3.5 h-3.5 ml-1" />
                       </Button>
                     </Link>
                   </div>
@@ -217,14 +220,14 @@ export default function PersonaDiscoveryPage() {
             <Input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="캐릭터 검색..."
+              placeholder={tx("t301")}
               className="pl-10 bg-white"
             />
           </div>
           <Link href="/persona/create">
             <Button className="bg-emerald-600 hover:bg-emerald-700 gap-2 whitespace-nowrap">
               <Plus className="w-4 h-4" />
-              캐릭터 만들기
+              {tx("t4")}
             </Button>
           </Link>
         </div>
@@ -252,11 +255,11 @@ export default function PersonaDiscoveryPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                    <Film className="w-4 h-4 text-emerald-500" />인기 장면
+                    <Film className="w-4 h-4 text-emerald-500" />{tx("t302")}
                   </h3>
                   <Link href="/persona/scenes">
                     <span className="text-xs text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-0.5 cursor-pointer">
-                      전체 보기<ChevronRight className="w-3.5 h-3.5" />
+                      {tx("t303")}<ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </Link>
                 </div>
@@ -270,7 +273,7 @@ export default function PersonaDiscoveryPage() {
                       <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center">
                         <ChevronRight className="w-5 h-5 text-emerald-600" />
                       </div>
-                      <span className="text-xs text-slate-500 font-medium text-center leading-snug px-2">장면<br/>더 보기</span>
+                      <span className="text-xs text-slate-500 font-medium text-center leading-snug px-2">{tx("t1")}<br/>{tx("t304")}</span>
                     </div>
                   </Link>
                 </div>
@@ -281,7 +284,7 @@ export default function PersonaDiscoveryPage() {
             {filteredCommunity.length > 0 && (
               <div>
                 <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-emerald-500" />커뮤니티 캐릭터
+                  <Globe className="w-4 h-4 text-emerald-500" />{tx("t305")}
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {filteredCommunity.map(p => (
@@ -297,7 +300,7 @@ export default function PersonaDiscoveryPage() {
               </div>
             )}
             {filteredCommunity.length === 0 && (
-              <EmptyState message="검색 결과가 없어요" />
+              <EmptyState message={tx("t306")} />
             )}
           </div>
         )}
@@ -310,7 +313,7 @@ export default function PersonaDiscoveryPage() {
                   onClick={() => setTagFilter("")}
                   className={`text-xs px-3 py-1 rounded-full border transition-colors ${!tagFilter ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-600 border-slate-200 hover:border-emerald-300"}`}
                 >
-                  전체
+                  {tx("t254")}
                 </button>
                 {Array.from(new Set(discoverPersonas.flatMap(p => p.tags ?? []))).slice(0, 10).map(tag => (
                   <button
@@ -324,7 +327,7 @@ export default function PersonaDiscoveryPage() {
               </div>
             )}
             {filteredCommunity.length === 0 ? (
-              <EmptyState message="공개된 커뮤니티 캐릭터가 없어요" />
+              <EmptyState message={tx("t307")} />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {filteredCommunity.map(p => (
@@ -345,10 +348,10 @@ export default function PersonaDiscoveryPage() {
           filteredMine.length === 0 ? (
             <div className="text-center py-16">
               <Sparkles className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <p className="text-slate-500 mb-4">아직 만든 캐릭터가 없어요</p>
+              <p className="text-slate-500 mb-4">{tx("t308")}</p>
               <Link href="/persona/create">
                 <Button className="bg-emerald-600 hover:bg-emerald-700 gap-2">
-                  <Plus className="w-4 h-4" />첫 캐릭터 만들기
+                  <Plus className="w-4 h-4" />{tx("t309")}
                 </Button>
               </Link>
             </div>
@@ -391,6 +394,7 @@ function PersonaCard({ persona, onLike, isMine, onEdit }: {
   isMine?: boolean;
   onEdit?: (e: React.MouseEvent) => void;
 }) {
+  useTranslation();
   const isSystem = persona.creatorId === 'system';
   return (
     <Link href={`/persona/${persona.id}`}>
@@ -416,13 +420,13 @@ function PersonaCard({ persona, onLike, isMine, onEdit }: {
           {isMine && (
             <div className="absolute top-2 left-2 flex items-center gap-1">
               <Badge className={`${isSystem ? "bg-violet-600" : "bg-emerald-600"} text-white text-[10px] px-1.5 py-0.5`}>
-                {isSystem ? "샘플" : "내 캐릭터"}
+                {isSystem ? tx("t310") : tx("t3")}
               </Badge>
               {onEdit && (
                 <button
                   onClick={onEdit}
                   className="p-1 rounded-full bg-white/90 text-emerald-700 hover:bg-white shadow-sm transition-colors"
-                  title="편집"
+                  title={tx("t311")}
                 >
                   <Pencil className="w-2.5 h-2.5" />
                 </button>
@@ -432,7 +436,7 @@ function PersonaCard({ persona, onLike, isMine, onEdit }: {
         </div>
         <div className="p-3">
           <h4 className="font-semibold text-slate-800 text-sm truncate">{persona.name}</h4>
-          <p className="text-xs text-slate-500 truncate mt-0.5">{persona.description || "설명 없음"}</p>
+          <p className="text-xs text-slate-500 truncate mt-0.5">{persona.description || tx("t235")}</p>
           {persona.tags?.length > 0 && (
             <div className="flex gap-1 mt-1.5 flex-wrap">
               {persona.tags.slice(0, 2).map(tag => (
@@ -465,7 +469,7 @@ function SceneMiniCard({ scene }: { scene: PersonaUserScene }) {
           {/* 상단 장르 뱃지 */}
           <div className="absolute top-2 left-2 right-2">
             <Badge className="bg-emerald-500/90 text-white text-[9px] font-medium px-1.5 py-0.5 backdrop-blur-sm w-fit max-w-full truncate">
-              {scene.genre.split("/")[0]}
+              {genreLabel(scene.genre.split("/")[0])}
             </Badge>
           </div>
           {/* 하단 제목 */}
