@@ -66,6 +66,13 @@ function getRelativeTime(timestamp: number): string {
   return i18n.t("adminConsole.dashboard.updatedHours", { hours });
 }
 
+/** A refused or failed request must not be read as statistics. */
+async function fetchAnalytics(url: string) {
+  const response = await authFetchRaw(url);
+  if (!response.ok) throw new Error(`${response.status}: ${url}`);
+  return response.json();
+}
+
 export default function AdminDashboard() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -104,7 +111,7 @@ export default function AdminDashboard() {
 
   const { data: overview, isLoading: overviewLoading, isFetching: overviewFetching, dataUpdatedAt: overviewUpdatedAt } = useQuery<AnalyticsOverview>({
     queryKey: ["/api/admin/analytics/overview", selectedCategoryId],
-    queryFn: () => authFetch(`/api/admin/analytics/overview${categoryParam}`),
+    queryFn: () => fetchAnalytics(`/api/admin/analytics/overview${categoryParam}`),
     staleTime: ANALYTICS_STALE_TIME,
     gcTime: 1000 * 60 * 30,
     refetchInterval: ANALYTICS_REFETCH_INTERVAL,
@@ -112,7 +119,7 @@ export default function AdminDashboard() {
 
   const { data: performance, isLoading: performanceLoading, isFetching: performanceFetching, dataUpdatedAt: performanceUpdatedAt } = useQuery<PerformanceData>({
     queryKey: ["/api/admin/analytics/performance", selectedCategoryId],
-    queryFn: () => authFetch(`/api/admin/analytics/performance${categoryParam}`),
+    queryFn: () => fetchAnalytics(`/api/admin/analytics/performance${categoryParam}`),
     staleTime: ANALYTICS_STALE_TIME,
     gcTime: 1000 * 60 * 30,
     refetchInterval: ANALYTICS_REFETCH_INTERVAL,
@@ -120,7 +127,7 @@ export default function AdminDashboard() {
 
   const { data: trends, isLoading: trendsLoading, isFetching: trendsFetching, dataUpdatedAt: trendsUpdatedAt } = useQuery<TrendsData>({
     queryKey: ["/api/admin/analytics/trends", selectedCategoryId],
-    queryFn: () => authFetch(`/api/admin/analytics/trends${categoryParam}`),
+    queryFn: () => fetchAnalytics(`/api/admin/analytics/trends${categoryParam}`),
     staleTime: ANALYTICS_STALE_TIME,
     gcTime: 1000 * 60 * 30,
     refetchInterval: ANALYTICS_REFETCH_INTERVAL,
@@ -142,7 +149,7 @@ export default function AdminDashboard() {
 
   const { data: participantsData, isLoading: participantsLoading } = useQuery<{ participants: Participant[] }>({
     queryKey: ['/api/admin/analytics/participants', selectedCategoryId],
-    queryFn: () => authFetch(`/api/admin/analytics/participants${categoryParam}`),
+    queryFn: () => fetchAnalytics(`/api/admin/analytics/participants${categoryParam}`),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 15,
   });
